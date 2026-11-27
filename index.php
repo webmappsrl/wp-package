@@ -3,7 +3,7 @@
 Plugin Name: WP Package
 Plugin URI: https://github.com/webmappsrl/wp-package
 Description: Unified site search and detail pages for Webmapp shards: tracks and POIs from the shard APIs, sources added by the theme.
-Version: 0.7.0
+Version: 0.8.0
 Author: Webmapp
 Author URI: https://webmapp.it
 License: GPL2
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WMWP_VERSION', '0.7.0' );
+define( 'WMWP_VERSION', '0.8.0' );
 define( 'WMWP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WMWP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -33,6 +33,7 @@ require_once WMWP_PATH . 'includes/detail-data.php';
 require_once WMWP_PATH . 'includes/app-config.php';
 require_once WMWP_PATH . 'includes/app-filters.php';
 require_once WMWP_PATH . 'includes/app-overlays.php';
+require_once WMWP_PATH . 'includes/area-map.php';
 require_once WMWP_PATH . 'includes/status.php';
 require_once WMWP_PATH . 'includes/detail-status.php';
 require_once WMWP_PATH . 'includes/detail-seo.php';

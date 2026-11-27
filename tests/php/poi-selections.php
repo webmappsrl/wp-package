@@ -1,0 +1,126 @@
+<?php
+/**
+ * Test (oc:9005): POI scelti dal tema. La copia dei POI conserva i campi che il tema chiede
+ * (`wmwp_poi_copy_extra_fields`, percorsi a punti dentro `properties`); al commit il plugin calcola, per lingua, le
+ * selezioni del tema (`wmwp_poi_selections`): filtro su un campo vero (anche per lingua), ordine decrescente su un
+ * altro campo con i POI senza valore in testa, numero massimo, immagine obbligatoria sempre o solo quando il filtro
+ * si ignora perché nessun POI ha quel campo. wmwp_poi_selection() le legge; senza copia è null.
+ * Si lancia con: wp eval-file tests/php/poi-selections.php
+ * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1. Rimette le opzioni com'erano.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$failures = [];
+$check    = function ( bool $ok, string $what ) use ( &$failures ) {
+	if ( ! $ok ) {
+		$failures[] = $what;
+	}
+};
+
+$saved = [];
+foreach ( [ WMWP_POI_SEARCH_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_LAYERS_OPTION ] as $name ) {
+	$saved[ $name ] = get_option( $name, null );
+}
+$extra      = fn( array $fields ): array => array_merge( $fields, [ 'forestas.created_at', 'forestas.promote' ] );
+$selections = fn( array $list ): array => $list + [
+	'home' => [ 'filter' => 'forestas.promote', 'order' => 'forestas.created_at', 'limit' => 5, 'image' => 'fallback' ],
+];
+$restore = function () use ( $saved, $extra, $selections ) {
+	remove_filter( 'wmwp_poi_copy_extra_fields', $extra );
+	remove_filter( 'wmwp_poi_selections', $selections );
+	foreach ( $saved as $name => $value ) {
+		null === $value ? delete_option( $name ) : update_option( $name, $value, false );
+	}
+	wmwp_poi_search_pending( null, true );
+};
+set_exception_handler(
+	function ( Throwable $e ) use ( $restore ) {
+		$restore();
+		echo 'FAIL: errore nel test: ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ")\n";
+		exit( 1 );
+	}
+);
+add_filter( 'wmwp_poi_copy_extra_fields', $extra );
+add_filter( 'wmwp_poi_selections', $selections );
+
+// Feature di pois.geojson finte: `created` è la data di creazione su Drupal, `promote` la spunta (per lingua o no)
+$feature = function ( int $id, ?string $created, $promote = null, bool $image = true ): array {
+	$forestas = array_filter( [ 'created_at' => $created, 'promote' => $promote ], fn( $v ) => null !== $v );
+	return [
+		'type'       => 'Feature',
+		'geometry'   => [ 'type' => 'Point', 'coordinates' => [ 9.0, 40.0 ] ],
+		'properties' => [
+			'id'            => $id,
+			'name'          => [ 'it' => "POI {$id}", 'en' => "POI {$id} en" ],
+			'feature_image' => $image ? [ 'thumbnail' => "https://img.test/{$id}.jpg" ] : [],
+			'forestas'      => $forestas,
+		],
+	];
+};
+$ids = fn( ?array $list ): array => array_map( fn( array $poi ): int => (int) $poi['id'], (array) $list );
+
+// La copia conserva i campi chiesti dal tema
+$copy = wmwp_poi_search_build( [ $feature( 1, '2025-04-02 07:30:06', true ) ] );
+$check( '2025-04-02 07:30:06' === ( $copy[0]['extra']['forestas.created_at'] ?? null ) && true === ( $copy[0]['extra']['forestas.promote'] ?? null ), 'campi in più nella copia: ' . wp_json_encode( $copy[0]['extra'] ?? null ) );
+
+// Con la spunta: solo i promossi, dal più recente
+wmwp_poi_search_pending(
+	[
+		$feature( 1, '2023-07-17 15:21:13', true ),
+		$feature( 2, '2025-04-02 07:30:06', true ),
+		$feature( 3, '2026-11-23 12:26:34', false ),
+		$feature( 4, '2026-11-23 09:08:46' ),
+	]
+);
+wmwp_poi_search_commit();
+$check( [ 2, 1 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'promossi dal più recente: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+$first = wmwp_poi_selection( 'home', 'it' )[0] ?? [];
+$check( 'POI 2' === ( $first['name'] ?? null ) && 'https://img.test/2.jpg' === ( $first['image'] ?? null ) && array_key_exists( 'url', $first ), 'campi della voce: ' . wp_json_encode( $first ) );
+$check( 'POI 2 en' === ( wmwp_poi_selection( 'home', 'en' )[0]['name'] ?? null ), 'nome nella lingua chiesta' );
+
+// Spunta per lingua: c'è in italiano, non in inglese
+wmwp_poi_search_pending( [ $feature( 5, '2024-01-01 00:00:00', [ 'it' => true, 'en' => false ] ), $feature( 6, '2023-01-01 00:00:00', [ 'it' => true, 'en' => true ] ) ] );
+wmwp_poi_search_commit();
+$check( [ 5, 6 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ) && [ 6 ] === $ids( wmwp_poi_selection( 'home', 'en' ) ), 'spunta per lingua: ' . wp_json_encode( [ $ids( wmwp_poi_selection( 'home', 'it' ) ), $ids( wmwp_poi_selection( 'home', 'en' ) ) ] ) );
+
+// Nessun POI con la spunta: filtro ignorato, i più recenti con immagine; uno senza data (nato in Nova) va in testa
+wmwp_poi_search_pending(
+	[
+		$feature( 10, '2026-11-23 12:26:34' ),
+		$feature( 11, '2026-10-12 09:34:59', null, false ),
+		$feature( 12, null ),
+		$feature( 13, '2026-10-12 09:21:41' ),
+		$feature( 14, '2026-10-01 00:00:00' ),
+		$feature( 15, '2026-09-01 00:00:00' ),
+		$feature( 16, '2026-08-01 00:00:00' ),
+	]
+);
+wmwp_poi_search_commit();
+$check( [ 12, 10, 13, 14, 15 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'ripiego sui più recenti con immagine: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+
+// Codice WPML con la regione («en-us»): la selezione è quella inglese e l'indirizzo è quello del dettaglio inglese
+// (POI 248, nell'indice dei dettagli del sito di prova con «it» ed «en-us»)
+wmwp_poi_search_pending( [ $feature( 248, '2026-01-01 00:00:00', true ) ] );
+wmwp_poi_search_commit();
+$en = wmwp_poi_selection( 'home', 'en-us' );
+$check( 'POI 248 en' === ( $en[0]['name'] ?? null ), 'selezione inglese con il codice en-us: ' . wp_json_encode( $en ) );
+$check( '' !== ( $en[0]['url'] ?? '' ) && '' !== ( wmwp_poi_selection( 'home', 'it' )[0]['url'] ?? '' ), 'indirizzo del dettaglio in inglese e in italiano: ' . wp_json_encode( [ $en[0]['url'] ?? null, wmwp_poi_selection( 'home', 'it' )[0]['url'] ?? null ] ) );
+
+// Copia scritta senza commit: le selezioni la seguono
+update_option( WMWP_POI_SEARCH_OPTION, wmwp_poi_search_build( [ $feature( 20, '2026-01-01 00:00:00' ) ] ), false );
+$check( [ 20 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'selezioni aggiornate con la copia scritta senza commit: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+
+// Selezione che il tema non ha dichiarato, e copia assente
+$check( null === wmwp_poi_selection( 'missing', 'it' ), 'selezione non dichiarata: null' );
+delete_option( WMWP_POI_SEARCH_OPTION );
+$check( null === wmwp_poi_selection( 'home', 'it' ), 'senza copia: null' );
+
+$restore();
+if ( $failures ) {
+	echo 'FAIL: ' . implode( "\nFAIL: ", $failures ) . "\n";
+	exit( 1 );
+}
+echo "PASS\n";

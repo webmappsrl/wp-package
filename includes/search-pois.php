@@ -24,6 +24,9 @@ const WMWP_POI_SEARCH_PER_MAX  = 48;
 const WMWP_POI_SEARCH_PAGE_MAX = 10000;
 const WMWP_POI_EXCERPT_LENGTH  = 160;
 
+/** Selezioni di POI del tema (oc:9005), calcolate al commit della copia: option piccola letta dalle pagine. */
+const WMWP_POI_SELECTIONS_OPTION = 'wmwp_poi_selections_v1';
+
 /** Testo per il confronto: minuscolo e senza accenti. */
 function wmwp_poi_search_normalize( string $text ): string {
 	return mb_strtolower( remove_accents( $text ), 'UTF-8' );
@@ -157,9 +160,124 @@ function wmwp_poi_search_build( array $features ): array {
 			'wheres'     => array_values( array_unique( array_filter( array_map( fn( $where ) => is_scalar( $where ) ? trim( (string) $where ) : '', wmwp_poi_search_array( $props['taxonomyWheres'] ?? [] ) ), 'strlen' ) ) ),
 			// Punto del POI, per l'appartenenza alle aree degli overlay (oc:9018)
 			'point'      => wmwp_poi_search_point( is_array( $feature ) ? ( $feature['geometry'] ?? null ) : null ),
+			// Campi chiesti dal tema per le sue selezioni (oc:9005), per percorso a punti dentro `properties`
+			'extra'      => wmwp_poi_extra_fields( $props ),
 		];
 	}
 	return $copy;
+}
+
+/**
+ * Valori dei campi che il tema chiede di conservare nella copia (filter `wmwp_poi_copy_extra_fields`, percorsi a punti
+ * dentro `properties`, es. `forestas.created_at`), oc:9005. Un campo assente non entra.
+ *
+ * @param array<string, mixed> $props Proprietà della feature.
+ * @return array<string, mixed>
+ */
+function wmwp_poi_extra_fields( array $props ): array {
+	$extra = [];
+	foreach ( (array) apply_filters( 'wmwp_poi_copy_extra_fields', [] ) as $path ) {
+		$value = $props;
+		foreach ( explode( '.', (string) $path ) as $key ) {
+			$value = is_array( $value ) && array_key_exists( $key, $value ) ? $value[ $key ] : null;
+		}
+		if ( null !== $value ) {
+			$extra[ (string) $path ] = $value;
+		}
+	}
+	return $extra;
+}
+
+/**
+ * Selezioni del tema calcolate su una copia (oc:9005), per id e lingua: liste di POI ridotti (id, nome, estratto,
+ * immagine). Una selezione (filter `wmwp_poi_selections`) ha:
+ * - `filter`: campo della copia che deve essere vero, o vero nella lingua se è un array per lingua; se nessun POI ha
+ *   quel campo il filtro si ignora (il dato non c'è ancora nello shard) e vale il ripiego;
+ * - `order`: campo per l'ordine decrescente; un POI senza valore va in testa (nato dopo, senza la data della fonte);
+ *   a pari valore, id più alto prima;
+ * - `limit`: quanti;
+ * - `image`: `always` solo POI con immagine, `fallback` solo quando il filtro si ignora, `never` tutti.
+ *
+ * @param list<array<string, mixed>>  $copy       Copia dei POI.
+ * @param array<string, array>         $selections Selezioni del tema.
+ * @return array<string, array<string, list<array{id: int, name: string, excerpt: string, image: ?string}>>>
+ */
+function wmwp_poi_selections_build( array $copy, array $selections ): array {
+	$langs = [];
+	foreach ( $copy as $poi ) {
+		$langs += array_fill_keys( array_keys( (array) ( $poi['name'] ?? [] ) ), true );
+	}
+	$out = [];
+	foreach ( $selections as $id => $selection ) {
+		$filter  = (string) ( $selection['filter'] ?? '' );
+		$order   = (string) ( $selection['order'] ?? '' );
+		$limit   = max( 1, (int) ( $selection['limit'] ?? 5 ) );
+		$image   = (string) ( $selection['image'] ?? 'never' );
+		$present = '' !== $filter && (bool) array_filter( $copy, fn( $poi ): bool => array_key_exists( $filter, (array) ( $poi['extra'] ?? [] ) ) );
+		$needs   = 'always' === $image || ( 'fallback' === $image && ! $present );
+		foreach ( array_keys( $langs ) as $lang ) {
+			$list = array_filter(
+				$copy,
+				function ( $poi ) use ( $filter, $present, $needs, $lang ): bool {
+					if ( ! isset( $poi['name'][ $lang ] ) || ( $needs && empty( $poi['image'] ) ) ) {
+						return false;
+					}
+					if ( ! $present ) {
+						return true;
+					}
+					$value = $poi['extra'][ $filter ] ?? null;
+					return (bool) ( is_array( $value ) ? ( $value[ $lang ] ?? false ) : $value );
+				}
+			);
+			usort(
+				$list,
+				function ( $a, $b ) use ( $order ): int {
+					$va = $a['extra'][ $order ] ?? null;
+					$vb = $b['extra'][ $order ] ?? null;
+					if ( null === $va || null === $vb ) {
+						return ( null === $va ? 0 : 1 ) <=> ( null === $vb ? 0 : 1 ) ?: (int) $b['id'] <=> (int) $a['id'];
+					}
+					return strcmp( (string) $vb, (string) $va ) ?: (int) $b['id'] <=> (int) $a['id'];
+				}
+			);
+			$out[ (string) $id ][ $lang ] = array_map(
+				fn( $poi ): array => [
+					'id'      => (int) $poi['id'],
+					'name'    => (string) $poi['name'][ $lang ],
+					'excerpt' => (string) ( $poi['excerpt'][ $lang ] ?? '' ),
+					'image'   => $poi['image'] ?? null,
+				],
+				array_slice( $list, 0, $limit )
+			);
+		}
+	}
+	return $out;
+}
+
+/**
+ * Una selezione del tema nella lingua chiesta (oc:9005), con l'indirizzo del dettaglio; null se la copia non c'è o il
+ * tema non ha dichiarato la selezione. Legge l'option piccola delle selezioni; la copia solo se le selezioni mancano
+ * (copia salvata da una versione precedente).
+ *
+ * @return list<array{id: int, name: string, excerpt: string, image: ?string, url: string}>|null
+ */
+function wmwp_poi_selection( string $id, string $lang ): ?array {
+	$all = get_option( WMWP_POI_SELECTIONS_OPTION, null );
+	if ( ! is_array( $all ) ) {
+		$copy = get_option( WMWP_POI_SEARCH_OPTION, null );
+		if ( ! is_array( $copy ) ) {
+			return null;
+		}
+		$all = wmwp_poi_selections_build( $copy, (array) apply_filters( 'wmwp_poi_selections', [] ) );
+		update_option( WMWP_POI_SELECTIONS_OPTION, $all, false );
+	}
+	if ( ! isset( $all[ $id ] ) ) {
+		return null;
+	}
+	// La copia ha i nomi per lingua in due lettere («it», «en»); l'indice dei dettagli usa i codici WPML, anche con la
+	// regione («en-us»): il codice chiesto vale per l'indirizzo, le due lettere per la selezione
+	$short = strtolower( substr( $lang, 0, 2 ) );
+	return array_map( fn( array $poi ): array => $poi + [ 'url' => wmwp_detail_url( 'poi', (int) $poi['id'], $lang ) ], (array) ( $all[ $id ][ $short ] ?? [] ) );
 }
 
 /**
@@ -193,6 +311,21 @@ function wmwp_poi_search_commit(): void {
 		wmwp_poi_layers_compute();
 	}
 }
+
+/**
+ * Selezioni del tema riscritte a ogni scrittura della copia dei POI (oc:9005), da qualunque parte arrivi.
+ *
+ * @param mixed $copy Copia appena scritta.
+ */
+function wmwp_poi_selections_store( $copy ): void {
+	if ( is_array( $copy ) ) {
+		update_option( WMWP_POI_SELECTIONS_OPTION, wmwp_poi_selections_build( $copy, (array) apply_filters( 'wmwp_poi_selections', [] ) ), false );
+	}
+}
+add_action( 'add_option_' . WMWP_POI_SEARCH_OPTION, fn( $option, $value ) => wmwp_poi_selections_store( $value ), 10, 2 );
+add_action( 'update_option_' . WMWP_POI_SEARCH_OPTION, fn( $old, $value ) => wmwp_poi_selections_store( $value ), 10, 2 );
+// Copia cancellata (WordPress azzerato): le selezioni vanno con lei
+add_action( 'delete_option_' . WMWP_POI_SEARCH_OPTION, fn() => delete_option( WMWP_POI_SELECTIONS_OPTION ) );
 
 /**
  * Faccette dei luoghi della source `pois` (`type` `list`, `field` `taxonomyWheres`), con la chiave che la source usa

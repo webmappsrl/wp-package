@@ -1,0 +1,153 @@
+<?php
+/**
+ * Test (oc:9005): conteggi della copia delle tracce. Al commit della copia il plugin conta le tracce per termine, per
+ * attività (`taxonomyActivities`), per layer e per gruppo delle regole del tema (filter `wmwp_tracks_count_rules`, una
+ * traccia in un gruppo solo), e registra quando la copia è stata accettata; senza copia wmwp_tracks_counts() è null.
+ * Si lancia con: wp eval-file tests/php/tracks-counts.php
+ * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1. Rimette le opzioni com'erano.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$failures = [];
+$check    = function ( bool $ok, string $what ) use ( &$failures ) {
+	if ( ! $ok ) {
+		$failures[] = $what;
+	}
+};
+
+$saved = [];
+foreach ( [ WMWP_TRACKS_COPY_OPTION, WMWP_TRACKS_COUNTS_OPTION ] as $name ) {
+	$saved[ $name ] = get_option( $name, null );
+}
+$restore = function () use ( $saved ) {
+	foreach ( $saved as $name => $value ) {
+		null === $value ? delete_option( $name ) : update_option( $name, $value, false );
+	}
+	wmwp_tracks_copy_pending( null, true );
+};
+set_exception_handler(
+	function ( Throwable $e ) use ( $restore ) {
+		$restore();
+		echo 'FAIL: errore nel test: ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ")\n";
+		exit( 1 );
+	}
+);
+
+$term  = fn( string $identifier ): array => [ 'identifier' => $identifier, 'name' => [ 'it' => $identifier ] ];
+$copy  = [
+	[
+		'id'                 => 1,
+		'name'               => [ 'it' => 'A' ],
+		'layers'             => [ 12, 7 ],
+		'terms'              => [
+			'walkability-status' => [ $term( 'walkability-status-walkable' ) ],
+			'validation-status'  => [ $term( 'validation-status-validated' ) ],
+		],
+		'taxonomyActivities' => [ 'mtb', 'hiking' ],
+	],
+	[
+		'id'                 => 2,
+		'name'               => [ 'it' => 'B' ],
+		'layers'             => [ 12 ],
+		'terms'              => [ 'walkability-status' => [ $term( 'walkability-status-walkable' ) ] ],
+		'taxonomyActivities' => [ 'hiking' ],
+	],
+	[
+		'id'     => 3,
+		'name'   => [ 'it' => 'C' ],
+		'layers' => [],
+		'terms'  => [ 'validation-status' => [ $term( 'validation-status-under-review' ) ] ],
+	],
+];
+// Regola di prova: «green» se percorribile o validata (la traccia 1 ha tutte e due), «yellow» se in revisione
+$rule = function ( array $track ): ?string {
+	$ids = [];
+	foreach ( (array) ( $track['terms'] ?? [] ) as $terms ) {
+		$ids = array_merge( $ids, array_column( (array) $terms, 'identifier' ) );
+	}
+	if ( array_intersect( [ 'walkability-status-walkable', 'validation-status-validated' ], $ids ) ) {
+		return 'green';
+	}
+	return in_array( 'validation-status-under-review', $ids, true ) ? 'yellow' : null;
+};
+
+// Conteggi da una copia data
+$counts = wmwp_tracks_counts_build( $copy, [ 'test' => $rule ] );
+$check( 3 === ( $counts['total'] ?? null ), 'total: ' . wp_json_encode( $counts['total'] ?? null ) );
+$check( 2 === ( $counts['terms']['walkability-status']['walkability-status-walkable'] ?? null ), 'termine walkable: ' . wp_json_encode( $counts['terms'] ?? null ) );
+$check( 1 === ( $counts['activities']['mtb'] ?? null ) && 2 === ( $counts['activities']['hiking'] ?? null ), 'attività: ' . wp_json_encode( $counts['activities'] ?? null ) );
+$check( 2 === ( $counts['layers'][12] ?? null ) && 1 === ( $counts['layers'][7] ?? null ), 'layer: ' . wp_json_encode( $counts['layers'] ?? null ) );
+$check( [ 'green' => 2, 'yellow' => 1 ] === ( $counts['groups']['test'] ?? null ), 'gruppi della regola (una traccia una volta): ' . wp_json_encode( $counts['groups'] ?? null ) );
+
+// Nomi dei termini e icone delle attività, dalla copia: la pagina non la legge
+$named = wmwp_tracks_counts_build(
+	[
+		[
+			'id'                 => 4,
+			'terms'              => [ 'itinerary-type' => [ [ 'identifier' => 'itinerary-type-urban', 'name' => [ 'it' => 'Vicino alle Città', 'en' => 'Near towns' ] ] ] ],
+			'taxonomyActivities' => [ 'mtb' ],
+			'taxonomyIcons'      => [ 'mtb' => [ 'label' => [ 'it' => 'Mountain Bike' ], 'icon_name' => 'txn-mtb' ] ],
+		],
+	],
+	[]
+);
+$check( [ 'it' => 'Vicino alle Città', 'en' => 'Near towns' ] === ( $named['names']['itinerary-type']['itinerary-type-urban'] ?? null ), 'nomi dei termini: ' . wp_json_encode( $named['names'] ?? null ) );
+$check( 'txn-mtb' === ( $named['icons']['mtb'] ?? null ), 'icone dei termini: ' . wp_json_encode( $named['icons'] ?? null ) );
+
+// Km per termine e per attività: somma di `distance` delle tracce (0 o assente non conta)
+$km = wmwp_tracks_counts_build(
+	[
+		[ 'id' => 5, 'distance' => 6.59, 'taxonomyActivities' => [ 'mtb' ], 'terms' => [ 'itinerary-type' => [ $term( 'itinerary-type-urban' ) ] ] ],
+		[ 'id' => 6, 'distance' => '1.2', 'taxonomyActivities' => [ 'mtb', 'hiking' ], 'terms' => [ 'itinerary-type' => [ $term( 'itinerary-type-urban' ) ] ] ],
+		[ 'id' => 7, 'distance' => 0, 'taxonomyActivities' => [ 'hiking' ] ],
+		[ 'id' => 8, 'taxonomyActivities' => [ 'horse' ] ],
+	],
+	[]
+);
+$check( abs( 7.79 - ( $km['distances']['activities']['mtb'] ?? 0 ) ) < 1e-9 && abs( 1.2 - ( $km['distances']['activities']['hiking'] ?? 0 ) ) < 1e-9, 'km per attività: ' . wp_json_encode( $km['distances'] ?? null ) );
+$check( ! isset( $km['distances']['activities']['horse'] ), 'attività senza km: nessuna voce' );
+$check( abs( 7.79 - ( $km['distances']['terms']['itinerary-type']['itinerary-type-urban'] ?? 0 ) ) < 1e-9, 'km per termine: ' . wp_json_encode( $km['distances']['terms'] ?? null ) );
+
+// Attività come termini con identifier (forma degli altri campi dell'API)
+$as_terms = wmwp_tracks_counts_build( [ [ 'id' => 9, 'taxonomyActivities' => [ $term( 'horse' ) ] ] ], [] );
+$check( 1 === ( $as_terms['activities']['horse'] ?? null ), 'attività con identifier: ' . wp_json_encode( $as_terms['activities'] ?? null ) );
+
+// Senza copia: nessun dato
+delete_option( WMWP_TRACKS_COPY_OPTION );
+delete_option( WMWP_TRACKS_COUNTS_OPTION );
+$check( null === wmwp_tracks_counts(), 'senza copia i conteggi devono essere null' );
+
+// Commit di una copia: conteggi con le regole del tema e data di accettazione
+$filter = fn( array $rules ): array => $rules + [ 'test' => $rule ];
+add_filter( 'wmwp_tracks_count_rules', $filter );
+wmwp_tracks_copy_pending( $copy );
+$before = time();
+wmwp_tracks_copy_commit();
+remove_filter( 'wmwp_tracks_count_rules', $filter );
+$saved_counts = wmwp_tracks_counts();
+$check( is_array( $saved_counts ) && 3 === ( $saved_counts['total'] ?? null ), 'conteggi dopo il commit: ' . wp_json_encode( $saved_counts ) );
+$check( [ 'green' => 2, 'yellow' => 1 ] === ( $saved_counts['groups']['test'] ?? null ), 'regola del tema al commit: ' . wp_json_encode( $saved_counts['groups'] ?? null ) );
+$at = (int) ( $saved_counts['accepted_at'] ?? 0 );
+$check( $at >= $before && $at <= time(), 'data di accettazione: ' . $at );
+$autoload = $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = %s", WMWP_TRACKS_COUNTS_OPTION ) );
+$check( in_array( $autoload, [ 'no', 'off' ], true ), 'option dei conteggi senza autoload: ' . $autoload );
+
+// Copia già salvata da una versione precedente, senza conteggi: si calcolano alla prima lettura e si salvano
+delete_option( WMWP_TRACKS_COUNTS_OPTION );
+update_option( WMWP_TRACKS_COPY_OPTION, $copy, false );
+$lazy = wmwp_tracks_counts();
+$check( 3 === ( $lazy['total'] ?? null ) && is_array( get_option( WMWP_TRACKS_COUNTS_OPTION, null ) ), 'conteggi calcolati alla prima lettura dopo un aggiornamento: ' . wp_json_encode( $lazy ) );
+
+// Copia scritta senza commit (comando `wp wmwp tracks-copy load`): i conteggi la seguono
+update_option( WMWP_TRACKS_COPY_OPTION, [ [ 'id' => 7, 'layers' => [ 40 ] ] ], false );
+$check( 1 === ( wmwp_tracks_counts()['total'] ?? null ) && 1 === ( wmwp_tracks_counts()['layers'][40] ?? null ), 'conteggi aggiornati con la copia scritta dal comando: ' . wp_json_encode( wmwp_tracks_counts() ) );
+
+$restore();
+if ( $failures ) {
+	echo 'FAIL: ' . implode( "\nFAIL: ", $failures ) . "\n";
+	exit( 1 );
+}
+echo "PASS\n";

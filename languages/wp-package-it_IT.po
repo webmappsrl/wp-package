@@ -532,3 +532,45 @@ msgstr "Nessun minimo"
 #: assets/js/search.js:1128
 msgid "No maximum"
 msgstr "Nessun massimo"
+
+#: includes/area-map.php:156
+msgid "Routes"
+msgstr "Percorsi"
+
+#. translators: %s: number of routes in an area
+#: includes/area-map.php:181
+#, php-format
+msgid "%s route"
+msgid_plural "%s routes"
+msgstr[0] "%s percorso"
+msgstr[1] "%s percorsi"
+
+#. translators: %s: area name followed by its number of routes
+#: includes/area-map.php:257
+#, php-format
+msgid "Selected area: %s"
+msgstr "Area selezionata: %s"
+
+#: templates/area-map-card.php:20
+msgid "Image not available"
+msgstr "Immagine non disponibile"
+
+#: templates/area-map-card.php:26
+msgid "See the routes of the area"
+msgstr "Vedi i percorsi dell'area"
+
+#: templates/area-map-list.php:17
+msgid "See the areas as a list"
+msgstr "Vedi le aree come elenco"
+
+#: templates/area-map.php:25
+msgid "Skip the areas map"
+msgstr "Salta la mappa delle aree"
+
+#: templates/area-map.php:28
+msgid "Areas map"
+msgstr "Mappa delle aree"
+
+#: templates/area-map.php:34
+msgid "Number of routes per area"
+msgstr "Numero di percorsi per area"

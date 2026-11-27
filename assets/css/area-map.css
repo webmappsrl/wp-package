@@ -1,0 +1,115 @@
+/*
+ * Mappa delle aree di un overlay (oc:9005): solo la struttura e gli stati. Colori delle fasce, caratteri e misure li dà
+ * il tema, con le classi delle fasce (filter `wmwp_area_map_config`) sui link delle aree e sui campioni della legenda.
+ */
+.wmwp-area-map {
+	position: relative;
+}
+
+.wmwp-area-map [hidden] {
+	display: none !important;
+}
+
+.wmwp-area-map__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+	gap: 1.5rem;
+	align-items: start;
+}
+
+@media (max-width: 1024px) {
+	.wmwp-area-map__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+.wmwp-area-map__svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.wmwp-area-map__area path {
+	fill: #c9d3da;
+	stroke: #fff;
+	stroke-width: 1;
+	vector-effect: non-scaling-stroke;
+	cursor: pointer;
+}
+
+.wmwp-area-map__area--nodata path {
+	fill: #d9d9d9;
+}
+
+/* Il passaggio del mouse evidenzia solo il bordo: la scelta resta un clic */
+.wmwp-area-map__area:hover path {
+	stroke: #1a1a1a;
+	stroke-width: 2;
+}
+
+.wmwp-area-map__area:focus {
+	outline: none;
+}
+
+.wmwp-area-map__area:focus-visible path,
+.wmwp-area-map__area[aria-pressed="true"] path {
+	stroke: #1a1a1a;
+	stroke-width: 3;
+}
+
+.wmwp-area-map__legend {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem 1rem;
+	margin: 0.75rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+
+.wmwp-area-map__swatch {
+	display: inline-block;
+	width: 1rem;
+	height: 1rem;
+	margin-right: 0.4rem;
+	vertical-align: middle;
+	border: 1px solid rgba(26, 26, 26, 0.3);
+}
+
+.wmwp-area-map__card-image,
+.wmwp-area-map__card-noimage {
+	display: block;
+	width: 100%;
+	aspect-ratio: 2 / 1;
+}
+
+.wmwp-area-map__card-image {
+	height: auto;
+	object-fit: cover;
+}
+
+.wmwp-area-map__card-noimage {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	background: #eef2f5;
+}
+
+/* Link di salto visibile solo con il focus; messaggio di stato solo per lo screen reader */
+.wmwp-area-map__skip:not(:focus) {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}
+
+.wmwp-area-map__status {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	margin: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}

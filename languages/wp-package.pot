@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Package 0.6.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpp\n"
+"Project-Id-Version: WP Package 0.7.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpp-i18n\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-25T13:31:03+00:00\n"
+"POT-Creation-Date: 2026-11-27T10:50:37+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
@@ -40,6 +40,24 @@ msgstr ""
 msgid "https://webmapp.it"
 msgstr ""
 
+#: includes/area-map.php:156
+msgid "Routes"
+msgstr ""
+
+#. translators: %s: number of routes in an area
+#: includes/area-map.php:181
+#, php-format
+msgid "%s route"
+msgid_plural "%s routes"
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %s: area name followed by its number of routes
+#: includes/area-map.php:257
+#, php-format
+msgid "Selected area: %s"
+msgstr ""
+
 #: includes/detail-render.php:49
 msgid "Shard not configured"
 msgstr ""
@@ -52,13 +70,23 @@ msgstr ""
 msgid "Detail not available"
 msgstr ""
 
-#: includes/grid.php:575
-#: includes/search-pois.php:307
+#: includes/grid.php:689
+#: includes/search-pois.php:437
 msgid "Points of interest are not available right now."
 msgstr ""
 
-#: includes/grid.php:575
+#: includes/grid.php:689
 msgid "Trails are not available at the moment."
+msgstr ""
+
+#: includes/grid.php:786
+#: assets/js/search.js:1408
+msgid "Previous page"
+msgstr ""
+
+#: includes/grid.php:796
+#: assets/js/search.js:1417
+msgid "Next page"
 msgstr ""
 
 #: includes/map.php:186
@@ -74,12 +102,12 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
-#: includes/search-pois.php:468
+#: includes/search-pois.php:598
 #: includes/search.php:153
 msgid "Type"
 msgstr ""
 
-#: includes/search-pois.php:522
+#: includes/search-pois.php:652
 msgid "Point of interest"
 msgstr ""
 
@@ -206,6 +234,30 @@ msgstr ""
 msgid "Set by the theme: changes here have no effect."
 msgstr ""
 
+#: templates/area-map-card.php:20
+msgid "Image not available"
+msgstr ""
+
+#: templates/area-map-card.php:26
+msgid "See the routes of the area"
+msgstr ""
+
+#: templates/area-map-list.php:17
+msgid "See the areas as a list"
+msgstr ""
+
+#: templates/area-map.php:25
+msgid "Skip the areas map"
+msgstr ""
+
+#: templates/area-map.php:28
+msgid "Areas map"
+msgstr ""
+
+#: templates/area-map.php:34
+msgid "Number of routes per area"
+msgstr ""
+
 #: templates/detail-unavailable.php:15
 msgid "Page temporarily unavailable"
 msgstr ""
@@ -282,165 +334,165 @@ msgid "(updated on %s)"
 msgstr ""
 
 #: assets/js/map-embed.js:16
-#: assets/js/search.js:940
+#: assets/js/search.js:960
 msgid "The map is not available right now. Please try again later."
 msgstr ""
 
 #: assets/js/map-embed.js:34
-#: assets/js/search.js:899
+#: assets/js/search.js:919
 msgid "Zoom in on the map"
 msgstr ""
 
 #: assets/js/map-embed.js:35
-#: assets/js/search.js:900
+#: assets/js/search.js:920
 msgid "Zoom out of the map"
 msgstr ""
 
 #: assets/js/map-embed.js:36
-#: assets/js/search.js:901
+#: assets/js/search.js:921
 msgid "Show the map full screen"
 msgstr ""
 
 #: assets/js/map-embed.js:37
-#: assets/js/search.js:902
+#: assets/js/search.js:922
 msgid "Exit full screen"
 msgstr ""
 
 #: assets/js/map-embed.js:38
-#: assets/js/search.js:904
+#: assets/js/search.js:924
 msgid "Map: arrow keys to move it, + and − to zoom in and out"
 msgstr ""
 
-#: assets/js/search.js:369
+#: assets/js/search.js:389
 msgid "All"
 msgstr ""
 
 #. translators: %s: code and name of the result (e.g. C 104 A Andala Segura)
-#: assets/js/search.js:424
+#: assets/js/search.js:444
 #, js-format
 msgid "Select %s"
 msgstr ""
 
 #. translators: %s: number and type of results (e.g. 1 trail)
-#: assets/js/search.js:535
+#: assets/js/search.js:555
 #, js-format
 msgid "Select %s in this search"
 msgstr ""
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:538
+#: assets/js/search.js:558
 #, js-format
 msgid "Select all %s in this search"
 msgstr ""
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:586
+#: assets/js/search.js:606
 #, js-format
 msgid "Download %1$s as %2$s"
 msgstr ""
 
 #. translators: 1: results ready, 2: number and type of results (e.g. 769 trails)
-#: assets/js/search.js:617
+#: assets/js/search.js:637
 #, js-format
 msgid "Preparing the file: %1$s of %2$s"
 msgstr ""
 
-#: assets/js/search.js:626
+#: assets/js/search.js:646
 msgid "None of the selected results has a route."
 msgstr ""
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:631
+#: assets/js/search.js:651
 #, js-format
 msgid "File ready: %1$s as %2$s."
 msgstr ""
 
 #. translators: %s: number and type of results (e.g. 2 trails)
-#: assets/js/search.js:634
+#: assets/js/search.js:654
 #, js-format
 msgid "Not included because they have no route: %s."
 msgstr ""
 
-#: assets/js/search.js:640
+#: assets/js/search.js:660
 msgid "The download did not work. Please try again."
 msgstr ""
 
-#: assets/js/search.js:675
-#: assets/js/search.js:1407
+#: assets/js/search.js:695
+#: assets/js/search.js:1473
 msgid "Remove all filters"
 msgstr ""
 
-#: assets/js/search.js:684
+#: assets/js/search.js:704
 msgid "No results."
 msgstr ""
 
 #. translators: %s: the searched text
-#: assets/js/search.js:687
+#: assets/js/search.js:707
 #, js-format
 msgid "No results for “%s”. Check the spelling or try a shorter text."
 msgstr ""
 
 #. translators: 1: result type (e.g. Trails), 2: number of results
-#: assets/js/search.js:697
+#: assets/js/search.js:717
 #, js-format
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: assets/js/search.js:700
-#: assets/js/search.js:756
-#: assets/js/search.js:992
-#: assets/js/search.js:996
+#: assets/js/search.js:720
+#: assets/js/search.js:776
+#: assets/js/search.js:1012
+#: assets/js/search.js:1016
 msgid "These results are not available right now. Please try again later."
 msgstr ""
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:709
+#: assets/js/search.js:729
 #, js-format
 msgid "See all: %s"
 msgstr ""
 
-#: assets/js/search.js:835
+#: assets/js/search.js:855
 msgid "Remove from selection"
 msgstr ""
 
-#: assets/js/search.js:835
+#: assets/js/search.js:855
 msgid "Add to selection"
 msgstr ""
 
 #. translators: 1: routes loaded so far, 2: routes to load
-#: assets/js/search.js:882
+#: assets/js/search.js:902
 #, js-format
 msgid "Loading the routes: %1$s of %2$s"
 msgstr ""
 
-#: assets/js/search.js:903
+#: assets/js/search.js:923
 msgid "Close"
 msgstr ""
 
-#: assets/js/search.js:921
+#: assets/js/search.js:941
 msgid "Framed on the area that contains all the results"
 msgstr ""
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:925
+#: assets/js/search.js:945
 #, js-format
 msgid "%s. The other results are dashed."
 msgstr ""
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:928
+#: assets/js/search.js:948
 #, js-format
 msgid "Framed on the selection: %s. The other results are dashed."
 msgstr ""
 
 #. translators: %s: number of results, e.g. 3 trails
-#: assets/js/search.js:932
+#: assets/js/search.js:952
 #, js-format
 msgid "Not on the map because they have no route: %s."
 msgstr ""
 
 #. translators: %s: number of hours
-#: assets/js/search.js:1046
+#: assets/js/search.js:1066
 #, js-format
 msgid "%s hour"
 msgid_plural "%s hours"
@@ -448,7 +500,7 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: number of minutes
-#: assets/js/search.js:1048
+#: assets/js/search.js:1068
 #, js-format
 msgid "%s minute"
 msgid_plural "%s minutes"
@@ -456,73 +508,65 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: 1: hours, 2: minutes (e.g. 1 hour and 30 minutes)
-#: assets/js/search.js:1050
+#: assets/js/search.js:1070
 #, js-format
 msgid "%1$s and %2$s"
 msgstr ""
 
 #. translators: 1: lower value, 2: upper value (e.g. 4 km, 10 km)
-#: assets/js/search.js:1060
+#: assets/js/search.js:1080
 #, js-format
 msgid "from %1$s to %2$s"
 msgstr ""
 
 #. translators: %s: upper value (e.g. 10 km)
-#: assets/js/search.js:1064
+#: assets/js/search.js:1084
 #, js-format
 msgid "up to %s"
 msgstr ""
 
 #. translators: %s: lower value (e.g. 4 km)
-#: assets/js/search.js:1068
+#: assets/js/search.js:1088
 #, js-format
 msgid "from %s"
 msgstr ""
 
-#: assets/js/search.js:1101
+#: assets/js/search.js:1152
 msgid "Minimum"
 msgstr ""
 
-#: assets/js/search.js:1101
+#: assets/js/search.js:1152
 msgid "Maximum"
 msgstr ""
 
-#: assets/js/search.js:1126
+#: assets/js/search.js:1177
 msgid "No minimum"
 msgstr ""
 
-#: assets/js/search.js:1128
+#: assets/js/search.js:1179
 msgid "No maximum"
 msgstr ""
 
-#: assets/js/search.js:1289
+#: assets/js/search.js:1355
 msgid "Show less"
 msgstr ""
 
-#: assets/js/search.js:1289
+#: assets/js/search.js:1355
 msgid "Show more"
 msgstr ""
 
-#: assets/js/search.js:1342
-msgid "Previous page"
-msgstr ""
-
 #. translators: %s: page number
-#: assets/js/search.js:1348
+#: assets/js/search.js:1414
 #, js-format
 msgid "Page %s"
 msgstr ""
 
-#: assets/js/search.js:1351
-msgid "Next page"
-msgstr ""
-
-#: assets/js/search.js:1379
+#: assets/js/search.js:1445
 msgid "Active filters:"
 msgstr ""
 
 #. translators: 1: filter name (e.g. Activity), 2: filter value (e.g. Mountain bike)
-#: assets/js/search.js:1389
+#: assets/js/search.js:1455
 #, js-format
 msgid "Remove filter %1$s: %2$s"
 msgstr ""

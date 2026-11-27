@@ -96,6 +96,49 @@ app chiudono invece l'intervallo appena si tocca lo slider. Nell'indirizzo il va
 se aperto (`?track_distance=-10`). Uno slider compare solo se qualche percorso ha il valore; si applica quando il
 valore si ferma, con una sola voce di cronologia.
 
+## Mappa delle aree
+
+Lo shortcode `[wmwp_area_map overlay="<url>"]` e la funzione `wmwp_area_map( [ 'overlay' => …, 'id' => …, 'lang' => …, 'heading' => 3 ] )`
+(oc:9005, `includes/area-map.php`) disegnano le aree di un overlay del `config.json` in un SVG, per scegliere un'area:
+non è una mappa da navigare (quella è `wmwp_map()`). L'overlay si indica con l'indirizzo del suo geojson, che si legge
+in `url` di `wmwp_app_overlays()`; senza indicazione, o se l'overlay chiesto non c'è più (una riga nel log), vale il
+primo overlay con aree.
+
+- **Path dal cron.** Le geometrie le legge solo il cron degli overlay: quando un geojson cambia,
+  `wmwp_area_map_paths_update()` proietta le aree (longitudine corretta per la latitudine media, nord in alto,
+  coordinate intere, path relativi, nessuna semplificazione per area, quindi confini condivisi identici) e le scrive
+  nell'option `wmwp_area_map_paths_v1`, in ordine geografico (fasce da nord a sud, da ovest a est), che è l'ordine del
+  tasto Tab. Le 39 aree di Forestas pesano 70 kB, 16 kB compressi. Prima del primo giro del cron la mappa non c'è.
+- **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (la prima premuta), scelta con clic,
+  Invio o Spazio, mai al passaggio del mouse; un link la scavalca; la card mostra immagine, titolo e descrizione del
+  layer (`MAP.layers`), numero di percorsi e link; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
+  aree in un `<details>`, che funziona senza JavaScript. I testi del layer escono come testo (anche dal JS, con
+  `textContent`), con `lang` quando sono nella lingua di ripiego. Senza copia delle tracce niente numeri.
+- **Configurazione dal tema** con il filter `wmwp_area_map_config`: `bands` (fasce di numero di percorsi: `min`, `max` o
+  null, `class` messa sull'area e sul campione della legenda, `label`) e `link` (callable `( int $layer_id, string
+  $lang ): ?string`, l'indirizzo dei percorsi di un'area; nessun link per un'area con 0 percorsi).
+- **Template.** `area-map.php`, `area-map-card.php`, `area-map-list.php` si sovrascrivono in `wp-package/` del tema.
+  Ognuno comincia con un commento di versione (`/* wp-package area-map v1 */`): dopo un aggiornamento del plugin, un
+  override con una versione diversa da quella del template del plugin va riallineato. Il JS cerca le classi
+  `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
+
+## Conteggi della copia e POI scelti dal tema
+
+- **`wmwp_tracks_counts()`** (oc:9005, `includes/tracks-copy.php`): tracce in tutto, per termine di ogni famiglia di
+  `terms`, per attività (`taxonomyActivities`), per layer, per gruppo delle regole del tema (filter
+  `wmwp_tracks_count_rules`: `[ id => callable( array $traccia ): ?string ]`, una traccia in un gruppo solo), `names`
+  (nomi dei termini per lingua), `icons` (icone del set dello shard, da `taxonomyIcons`), `distances` (km per termine e
+  per attività, `[ 'terms' => [ famiglia => [ id => km ] ], 'activities' => [ id => km ] ]`, somma di `distance`: un termine
+  senza km non ha la voce) e `accepted_at`, quando il rebuild ha accettato la copia. Si riscrivono a ogni scrittura della copia (option
+  `wmwp_tracks_counts_v1`); null senza copia, mai zero.
+- **`wmwp_poi_selection( $id, $lang )`** (`includes/search-pois.php`): POI della copia scelti con il filter
+  `wmwp_poi_selections` (`[ id => [ 'filter' => campo, 'order' => campo, 'limit' => n, 'image' => 'always'|'fallback'|'never' ] ]`).
+  I campi sono percorsi a punti dentro `properties` del `pois.geojson`, che la copia conserva se il tema li chiede con
+  `wmwp_poi_copy_extra_fields`. Il filtro vuole un valore vero (o vero nella lingua, per un array per lingua) e si
+  ignora se nessun POI ha quel campo; l'ordine è decrescente, con i POI senza valore in testa; `fallback` chiede
+  l'immagine solo quando il filtro si ignora. Si riscrivono a ogni scrittura della copia (option
+  `wmwp_poi_selections_v1`); null senza copia o per una selezione non dichiarata.
+
 ## Interfaccia pubblica
 
 Fino alla 1.0 può cambiare (vedi sopra). Tutto ciò che non è in questo elenco è interno.
@@ -575,7 +618,8 @@ tipo delle tracce dal filtro `wmwp_track_kind_taxonomy` (base e indice), `detail
 `tracks-copy.php` la copia delle tracce delle griglie, `tracks-route.php` la ricerca sulla copia e la rotta
 `wmwp/v1/tracks`, `grid-render.php` gli shortcode delle griglie (prima pagina dal server),
 `app-config.php` il `config.json` scaricato dal cron, `app-filters.php` i filtri dal `config.json`, `app-overlays.php`
-aree degli overlay e appartenenza dei POI, `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
+aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
+`tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018).
 I test che toccano l'indice (`detail-aws`, `detail-base`, `detail-cache`, `detail-history`, `detail-index`, `detail-legacy`,
 `detail-render`, `detail-route`, `detail-seo`, `detail-sitemap` e `search-pois.php`) girano sul sito vero e includono

@@ -15,6 +15,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 const WMWP_TRACKS_COPY_OPTION = 'wmwp_tracks_copy';
 
+/** Conteggi della copia (oc:9005), scritti con la copia: option piccola, letta dalle pagine al posto della copia. */
+const WMWP_TRACKS_COUNTS_OPTION = 'wmwp_tracks_counts_v1';
+
 /** Campi della copia: quelli della card (source-tracks.js), delle faccette (taxonomyIcons dà il nome di un valore di una
  * lista senza `labels`, come facetValues()) e degli slider. */
 const WMWP_TRACKS_COPY_FIELDS = [ 'id', 'name', 'ref', 'feature_image', 'distance', 'duration_forward', 'ascent', 'layers', 'terms', 'taxonomyActivities', 'taxonomyWheres', 'taxonomyIcons' ];
@@ -68,13 +71,129 @@ function wmwp_tracks_copy_pending( ?array $hits = null, bool $reset = false ): ?
 	return $pending;
 }
 
-/** Scrive la copia in attesa: la chiama il rebuild dell'indice solo quando lo accetta. */
+/**
+ * Scrive la copia in attesa: la chiama il rebuild dell'indice solo quando lo accetta. I conteggi li riscrive l'hook
+ * dell'option (sotto) se la copia è cambiata; qui si aggiorna comunque la data di accettazione, perché una copia uguale
+ * a quella di prima è comunque un dato verificato adesso.
+ */
 function wmwp_tracks_copy_commit(): void {
 	$pending = wmwp_tracks_copy_pending();
 	if ( null !== $pending ) {
 		update_option( WMWP_TRACKS_COPY_OPTION, $pending, false );
+		$counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
+		$counts = is_array( $counts ) ? $counts : wmwp_tracks_counts_build( $pending, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) );
+		update_option( WMWP_TRACKS_COUNTS_OPTION, [ 'accepted_at' => time() ] + $counts, false );
 	}
 }
+
+/**
+ * Conteggi riscritti a ogni scrittura della copia (oc:9005), da qualunque parte arrivi: il rebuild, il comando
+ * `wp wmwp tracks-copy load`, un test. Così i numeri delle pagine non restano indietro rispetto alla copia.
+ *
+ * @param mixed $copy Copia appena scritta.
+ */
+function wmwp_tracks_counts_store( $copy ): void {
+	if ( is_array( $copy ) ) {
+		update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( $copy, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ), false );
+	}
+}
+add_action( 'add_option_' . WMWP_TRACKS_COPY_OPTION, fn( $option, $value ) => wmwp_tracks_counts_store( $value ), 10, 2 );
+add_action( 'update_option_' . WMWP_TRACKS_COPY_OPTION, fn( $old, $value ) => wmwp_tracks_counts_store( $value ), 10, 2 );
+
+/**
+ * Conteggi di una copia (oc:9005): tracce in tutto, per termine di ogni famiglia di `terms`, per attività
+ * (`taxonomyActivities`, identifier o termini con `identifier`), per layer e per gruppo di ogni regola del tema, con i
+ * nomi dei termini per lingua (`names`), le icone del set dello shard (`icons`, da `taxonomyIcons`) e i km per termine
+ * e per attività (`distances`, somma di `distance`: una traccia senza lunghezza non aggiunge niente, e un termine senza
+ * km non ha la voce). Una
+ * regola mette una traccia in un gruppo solo (o in nessuno, con null): così un semaforo che guarda due famiglie non
+ * conta due volte la stessa traccia.
+ *
+ * @param list<array<string, mixed>>             $copy  Copia delle tracce.
+ * @param array<string, callable(array): ?string> $rules Regole del tema (filter `wmwp_tracks_count_rules`).
+ * @return array{total: int, terms: array<string, array<string, int>>, activities: array<string, int>, layers: array<int, int>, groups: array<string, array<string, int>>, names: array<string, array<string, array<string, string>>>, icons: array<string, string>, distances: array{terms: array<string, array<string, float>>, activities: array<string, float>}, accepted_at: int}
+ */
+function wmwp_tracks_counts_build( array $copy, array $rules ): array {
+	$counts     = [
+		'total'       => 0,
+		'terms'       => [],
+		'activities'  => [],
+		'layers'      => [],
+		'groups'      => array_fill_keys( array_map( 'strval', array_keys( $rules ) ), [] ),
+		'names'       => [],
+		'icons'       => [],
+		'distances'   => [ 'terms' => [], 'activities' => [] ],
+		'accepted_at' => time(),
+	];
+	$identifier = fn( $term ): string => is_array( $term ) ? (string) ( $term['identifier'] ?? '' ) : ( is_scalar( $term ) ? (string) $term : '' );
+	foreach ( $copy as $track ) {
+		if ( ! is_array( $track ) ) {
+			continue;
+		}
+		++$counts['total'];
+		$km = is_numeric( $track['distance'] ?? null ) ? max( 0.0, (float) $track['distance'] ) : 0.0;
+		foreach ( (array) ( $track['terms'] ?? [] ) as $family => $terms ) {
+			foreach ( array_unique( array_filter( array_map( $identifier, (array) $terms ), 'strlen' ) ) as $id ) {
+				$counts['terms'][ (string) $family ][ $id ] = ( $counts['terms'][ (string) $family ][ $id ] ?? 0 ) + 1;
+				if ( $km > 0 ) {
+					$counts['distances']['terms'][ (string) $family ][ $id ] = ( $counts['distances']['terms'][ (string) $family ][ $id ] ?? 0.0 ) + $km;
+				}
+			}
+			// Nomi dei termini per lingua: una pagina che mostra i conteggi non legge la copia per sapere come si chiamano
+			foreach ( (array) $terms as $term ) {
+				if ( is_array( $term ) && '' !== $identifier( $term ) && is_array( $term['name'] ?? null ) ) {
+					$counts['names'][ (string) $family ][ $identifier( $term ) ] ??= $term['name'];
+				}
+			}
+		}
+		// Icone del set dello shard per identifier (taxonomyIcons: attività e altri termini)
+		foreach ( (array) ( $track['taxonomyIcons'] ?? [] ) as $id => $icon ) {
+			if ( is_array( $icon ) && '' !== (string) ( $icon['icon_name'] ?? '' ) ) {
+				$counts['icons'][ (string) $id ] ??= (string) $icon['icon_name'];
+			}
+		}
+		foreach ( array_unique( array_filter( array_map( $identifier, (array) ( $track['taxonomyActivities'] ?? [] ) ), 'strlen' ) ) as $id ) {
+			$counts['activities'][ $id ] = ( $counts['activities'][ $id ] ?? 0 ) + 1;
+			if ( $km > 0 ) {
+				$counts['distances']['activities'][ $id ] = ( $counts['distances']['activities'][ $id ] ?? 0.0 ) + $km;
+			}
+		}
+		foreach ( array_unique( array_map( 'intval', (array) ( $track['layers'] ?? [] ) ) ) as $layer ) {
+			$counts['layers'][ $layer ] = ( $counts['layers'][ $layer ] ?? 0 ) + 1;
+		}
+		foreach ( $rules as $rule_id => $rule ) {
+			$group = is_callable( $rule ) ? $rule( $track ) : null;
+			if ( is_string( $group ) && '' !== $group ) {
+				$counts['groups'][ (string) $rule_id ][ $group ] = ( $counts['groups'][ (string) $rule_id ][ $group ] ?? 0 ) + 1;
+			}
+		}
+	}
+	return $counts;
+}
+
+/**
+ * Conteggi dell'ultima copia accettata (forma di wmwp_tracks_counts_build()), null se la copia non c'è ancora: «nessun
+ * dato», mai zero.
+ *
+ * @return array<string, mixed>|null
+ */
+function wmwp_tracks_counts(): ?array {
+	// Prima l'option piccola: la copia (più di 1 MB) si legge solo se i conteggi mancano
+	$counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
+	if ( is_array( $counts ) ) {
+		return $counts;
+	}
+	$copy = wmwp_tracks_copy();
+	if ( null === $copy ) {
+		return null;
+	}
+	// Copia salvata da una versione senza conteggi: si calcolano una volta, senza aspettare il rebuild orario
+	$counts = wmwp_tracks_counts_build( $copy, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) );
+	update_option( WMWP_TRACKS_COUNTS_OPTION, $counts, false );
+	return $counts;
+}
+// Copia cancellata (WordPress azzerato, comando refresh): i conteggi vanno con lei
+add_action( 'delete_option_' . WMWP_TRACKS_COPY_OPTION, fn() => delete_option( WMWP_TRACKS_COUNTS_OPTION ) );
 
 /**
  * Copia salvata, null se non c'è ancora (WordPress nuovo, prima del primo rebuild).
