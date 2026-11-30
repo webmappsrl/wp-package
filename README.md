@@ -98,6 +98,9 @@ valore si ferma, con una sola voce di cronologia.
 
 ## Mappa delle aree
 
+Scelte e storia di mappa delle aree, conteggi e POI scelti dal tema in
+[docs/knowledge/9005-mappa-delle-aree-conteggi-e-poi-scelti-dal-tema.md](docs/knowledge/9005-mappa-delle-aree-conteggi-e-poi-scelti-dal-tema.md).
+
 Lo shortcode `[wmwp_area_map overlay="<url>"]` e la funzione `wmwp_area_map( [ 'overlay' => …, 'id' => …, 'lang' => …, 'heading' => 3 ] )`
 (oc:9005, `includes/area-map.php`) disegnano le aree di un overlay del `config.json` in un SVG, per scegliere un'area:
 non è una mappa da navigare (quella è `wmwp_map()`). L'overlay si indica con l'indirizzo del suo geojson, che si legge

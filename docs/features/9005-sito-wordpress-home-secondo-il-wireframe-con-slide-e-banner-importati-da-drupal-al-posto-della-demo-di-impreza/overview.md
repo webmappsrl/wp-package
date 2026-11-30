@@ -1,5 +1,5 @@
 > Ticket: oc:9005
-> Stato: approvata il 2026-11-27
+> Stato: chiusa il 2026-11-30 · approvata il 2026-11-27
 
 # Mappa delle aree di un overlay, conteggi della copia delle tracce e POI scelti dal tema
 
@@ -55,9 +55,14 @@ challenge (Rubens, 27/11):
 - <a id="r1"></a>**R1** — Il tema mostra la mappa delle aree di un overlay del `config.json` con una funzione e uno
   shortcode del plugin; l'overlay lo indica il tema, e senza indicazione vale il primo overlay con aree. L'SVG ha le
   aree disegnate dalle loro geometrie, senza nessuna geometria scritta nel codice: proiettate quando l'overlay si
-  rinnova, con la correzione per la latitudine, e senza semplificare un'area per conto suo, così due aree vicine
-  hanno lo stesso confine, senza fessure né sovrapposizioni. Ogni area ha il colore della sua fascia di numero di
-  percorsi; fasce e colori li dà il tema; sotto c'è la legenda scritta.
+  rinnova, con la correzione per la latitudine, e senza semplificare un'area per conto suo, così due aree vicine hanno
+  lo stesso confine, senza fessure né sovrapposizioni. Ogni area ha il colore della sua fascia di numero di percorsi;
+  fasce e colori li dà il tema; sotto c'è la legenda scritta, con anche l'area scelta. Il numero di percorsi di ogni
+  area sta dentro l'area, nel suo punto più lontano dai bordi (calcolato con le geometrie), all'inizio è scelta l'area
+  con più percorsi, e il tema può dare un'etichetta della card, una riga dopo il numero di percorsi e un testo d'aiuto
+  dell'elenco.
+  - Verifica: [area-map-paths.php](../../../tests/php/area-map-paths.php) › `i tre vertici del lato in comune coincidono: `
+  - Verifica: [area-map-render.php](../../../tests/php/area-map-render.php) › `numero di percorsi dentro ogni area`
 - <a id="r2"></a>**R2** — Ogni area è un pulsante con lo stato «premuto», scelto con clic, Invio o Spazio e mai al
   passaggio del mouse; con il tasto Tab le aree si percorrono in ordine geografico, da nord a sud, e un link le
   scavalca. La scelta aggiorna una card con immagine, titolo e descrizione del layer dell'area, numero di percorsi e
@@ -65,29 +70,40 @@ challenge (Rubens, 27/11):
   messaggio di stato. I testi del layer si inseriscono come testo, mai come HTML, e un testo nella lingua di ripiego
   porta il suo `lang`. Sotto la mappa, l'elenco testuale delle stesse aree con gli stessi numeri, che funziona anche
   senza JavaScript.
+  - Verifica: [area-map-render.php](../../../tests/php/area-map-render.php) › `la prima area premuta, la seconda no`
+  - Verifica: a mano — Claude, 2026-11-30: VoiceOver in Safari sulla home locale di Forestas, scelta di un'area annunciata «Area selezionata: Mejlogu, 15 percorsi»
 - <a id="r3"></a>**R3** — Il markup della mappa, della card e dell'elenco sta in template del plugin che il tema può
   sovrascrivere, come quelli delle griglie.
+  - Verifica: [includes/area-map.php](../../../includes/area-map.php) › `wmwp_area_map_template`
 - <a id="r4"></a>**R4** — Il plugin dà, calcolati quando la copia delle tracce si salva: quante tracce ha ogni termine
-  di una tassonomia, attività comprese; quante ne ha ogni layer; quante ne ha ogni gruppo di una regola del tema che
-  mette ogni traccia in un gruppo solo (per esempio i colori di un semaforo); la data in cui la copia è stata
-  accettata. Senza copia restituiscono «nessun dato», mai zero.
-- <a id="r5"></a>**R5** — Il plugin dà i primi N POI della copia dei POI filtrati da un campo e ordinati da un altro,
-  entrambi indicati dal tema fra le proprietà del `pois.geojson`, nella lingua chiesta, con nome, estratto, immagine e
-  indirizzo del dettaglio; il tema può chiedere solo i POI con immagine. La copia conserva i campi che il tema
-  indica, e la scelta si calcola quando la copia si salva.
+  di una tassonomia, attività comprese, e quanti km (somma della lunghezza delle tracce; un termine senza km non ha la
+  voce); quante ne ha ogni layer, anche per termine (per esempio i sentieri di un'area); gli stessi conteggi per tipo
+  di percorso; quante ne ha ogni gruppo di una regola del tema che mette ogni traccia in un gruppo solo (per esempio i
+  colori di un semaforo); la data in cui la copia è stata accettata. Senza copia restituiscono «nessun dato», mai
+  zero.
+  - Verifica: [tracks-counts.php](../../../tests/php/tracks-counts.php) › `km per termine: `
+  - Verifica: [tracks-counts.php](../../../tests/php/tracks-counts.php) › `senza copia i conteggi devono essere null`
+- <a id="r5"></a>**R5** — Il plugin dà i primi N POI della copia dei POI: prima quelli scelti dal tema (`pinned`),
+  nell'ordine dato, in ogni lingua e senza filtro né obbligo di immagine (un POI scelto senza traduzione ha nome ed
+  estratto in italiano, con la lingua indicata); poi quelli filtrati da un campo e ordinati da un altro, entrambi
+  indicati dal tema fra le proprietà del `pois.geojson`, senza doppioni. Ogni POI nella lingua chiesta, con nome,
+  estratto, immagine, categoria (il primo tipo, nella lingua o in quella di ripiego) e indirizzo del dettaglio; il
+  tema può chiedere solo i POI con immagine. La copia conserva i campi che il tema indica, e la scelta si calcola
+  quando la copia si salva o quando il tema lo chiede (`wmwp_poi_selections_refresh()`).
+  - Verifica: [poi-selections.php](../../../tests/php/poi-selections.php) › `promossi dal più recente: `
+  - Verifica: [poi-selections.php](../../../tests/php/poi-selections.php) › `scelto senza inglese: nome ed estratto italiani con name_lang: `
 - <a id="r6"></a>**R6** — I testi del plugin (legenda, etichette della card, messaggio di stato, «nessun dato») sono
   nel text domain `wp-package`, con la traduzione italiana.
+  - Verifica: [area-map-render.php](../../../tests/php/area-map-render.php) › `senza copia «no data» nella card e nei dati del JS`
+  - Verifica: a mano — Claude, 2026-11-30: `__( 'no data' )` in italiano dà «nessun dato» (`.mo` ricompilato)
 
 ## Rischi
 
-- **Peso dell'SVG**: le geometrie delle aree pesano circa 720 kB nel geojson; i path si arrotondano al decimo di pixel
-  e si tolgono i punti doppi, che non spostano un confine condiviso perché lo stesso vertice dà lo stesso risultato
-  nelle due aree. Se resta troppo pesante, si semplificano i confini condivisi una volta sola.
 - **Copia rinnovata durante il reset notturno di dev e UAT**: per un'ora le aree possono avere numeri parziali. Non
-  riguarda la produzione.
-- **Override dei template**: il JS della mappa dipende dal markup; un override del tema rimasto indietro rispetto al
-  plugin smette di rispondere senza errori. I template portano una versione, e il README dice cosa controllare a
-  ogni aggiornamento.
+  riguarda la produzione. Resta aperto: è nella pagina di knowledge
+  [9005-mappa-delle-aree-conteggi-e-poi-scelti-dal-tema.md](../../knowledge/9005-mappa-delle-aree-conteggi-e-poi-scelti-dal-tema.md).
+- Superati: il peso dell'SVG (70 kB, 16 kB compressi, con coordinate intere e spostamenti relativi: notes, Task 3) e
+  gli override dei template rimasti indietro (commento di versione nei template e controllo descritto nel README).
 
 ## Out of scope
 
@@ -97,12 +113,13 @@ challenge (Rubens, 27/11):
 
 ## Moduli toccati
 
-Previsti:
-
-- `includes/app-overlays.php` o un file nuovo per la mappa delle aree (path preparati dal cron); `templates/` per il
-  suo markup; `assets/` per JS e CSS di base.
-- `includes/tracks-copy.php`: conteggi e data della copia.
-- `includes/search-pois.php`: campi in più nella copia e POI scelti dal tema.
-- `languages/`: stringhe nuove.
-- `tests/php/`: test di mappa, conteggi e POI.
-- `CHANGELOG.md`, `README.md`.
+- `includes/area-map.php` (nuovo), `includes/app-overlays.php`, `includes/tracks-copy.php`, `includes/search-pois.php`,
+  `includes/settings.php`, `index.php`
+- `templates/area-map.php`, `templates/area-map-card.php`, `templates/area-map-list.php` (nuovi)
+- `assets/css/area-map.css`, `assets/js/area-map.js` (nuovi)
+- `uninstall.php`, `uninstall-cleanup.php` (nuovo)
+- `languages/wp-package-it_IT.po`, `languages/wp-package-it_IT.mo`, `languages/wp-package.pot`
+- `tests/php/`: `area-map-paths.php`, `area-map-render.php`, `tracks-counts.php`, `poi-selections.php`,
+  `uninstall.php`, `webapp-url.php` (nuovi); `app-overlays.php`, `grid-render.php`, `tracks-copy.php`, `tracks-route.php`;
+  `tests/fixtures/overlay-shared-border.geojson` (nuovo)
+- `CHANGELOG.md`, `README.md`

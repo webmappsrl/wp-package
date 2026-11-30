@@ -1,4 +1,5 @@
 > Ticket: oc:9005
+> Stato: seguito, con 3 divergenze annotate in notes.md
 
 # Mappa delle aree, conteggi della copia delle tracce e POI scelti dal tema — piano di implementazione
 
