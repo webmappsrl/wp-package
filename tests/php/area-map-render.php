@@ -30,7 +30,10 @@ $config_filter = fn( array $config ): array => [
 		[ 'min' => 0, 'max' => 0, 'class' => 'band-0', 'label' => 'none' ],
 		[ 'min' => 1, 'max' => null, 'class' => 'band-1', 'label' => '1 or more' ],
 	],
-	'link'  => fn( int $layer, string $lang ): ?string => 'https://site.test/search/?layer=' . $layer,
+	'link'         => fn( int $layer, string $lang ): ?string => 'https://site.test/search/?layer=' . $layer,
+	'card_tag'     => 'Territorial area',
+	'count_detail' => fn( int $layer, ?int $count, string $lang ): string => 1 === $layer ? ' · of which 1 trail' : '',
+	'list_help'    => 'Routes per area.',
 ];
 $log_file = wp_tempnam( 'area-map-log' );
 $old_log  = ini_get( 'error_log' );
@@ -102,6 +105,21 @@ $check( false !== strpos( $html, '1 or more' ), 'legenda delle fasce' );
 $check( false !== strpos( $html, 'https://site.test/search/?layer=1' ), 'link ai percorsi della prima area' );
 $check( false !== strpos( $html, 'Monti &lt;b&gt;alti&lt;/b&gt;' ) && false === strpos( $html, 'Monti <b>' ), 'descrizione come testo' );
 $check( 1 === preg_match( '/lang="it"[^>]*>Monti/', $html ), 'descrizione italiana su pagina inglese con lang="it"' );
+
+// Numeri dentro le aree (decorativi: nome e numero sono nel pulsante), legenda con l'area scelta
+$check( false !== strpos( $html, '<g class="wmwp-area-map__numbers" aria-hidden="true">' ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">2</text>#', $html ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">0</text>#', $html ), 'numero di percorsi dentro ogni area' );
+$check( false !== strpos( $html, 'wmwp-area-map__swatch--selected' ) && false !== strpos( $html, 'selected area' ), 'legenda con l\'area scelta' );
+// Card: etichetta e riga in più del tema, numero e parola separati
+$check( false !== strpos( $html, '<span class="wmwp-area-map__card-tag">Territorial area</span>' ), 'etichetta della card dal tema' );
+$check( 1 === preg_match( '#<b class="wmwp-area-map__card-number" data-wmwp-area-card="number">2</b> <span data-wmwp-area-card="word">routes</span><span data-wmwp-area-card="detail"> · of which 1 trail</span>#', $html ), 'numero, parola e riga del tema nella card' );
+$check( false !== strpos( $html, '"number":"2"' ) && false !== strpos( $html, '"word":"routes"' ) && false !== strpos( $html, '"detail":" · of which 1 trail"' ), 'numero, parola e riga nei dati del JS' );
+$check( false !== strpos( $html, '<p class="wmwp-area-map__list-help">Routes per area.</p>' ), 'aiuto dell\'elenco dal tema' );
+// Area scelta all'inizio: quella con più percorsi, anche se non è la prima in ordine geografico
+update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( [ [ 'id' => 1, 'layers' => [ 1 ] ], [ 'id' => 2, 'layers' => [ 2 ] ], [ 'id' => 3, 'layers' => [ 2 ] ] ], [] ), false );
+$most = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+preg_match_all( '/<a [^>]*role="button"[^>]*>/', $most, $most_buttons );
+$check( false !== strpos( $most_buttons[0][1] ?? '', 'aria-pressed="true"' ) && false !== strpos( $most_buttons[0][0] ?? '', 'aria-pressed="false"' ), 'scelta all\'inizio l\'area con più percorsi' );
+update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( [ [ 'id' => 1, 'layers' => [ 1 ] ], [ 'id' => 2, 'layers' => [ 1 ] ] ], [] ), false );
 
 // Elenco: in <details>, l'area a 0 percorsi senza link
 $check( false !== strpos( $html, '<details' ), 'elenco in un details' );

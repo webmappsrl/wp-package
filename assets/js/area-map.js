@@ -47,7 +47,9 @@
 			} );
 			title.textContent = item.title;
 			setLang( title, item.title_lang );
-			field( 'count' ).textContent = item.count_text;
+			field( 'number' ).textContent = item.number;
+			field( 'word' ).textContent = item.word;
+			field( 'detail' ).textContent = item.detail;
 			description.textContent = item.description;
 			setLang( description, item.description_lang );
 			if ( item.image ) {

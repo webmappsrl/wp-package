@@ -87,6 +87,28 @@ $check( 0.0 === (float) explode( ',', $points( (string) ( $by_layer[1] ?? '' ) )
 // MultiPolygon: un sottopercorso per poligono
 $check( 2 === substr_count( (string) ( $by_layer[3] ?? '' ), 'M' ), 'MultiPolygon con due sottopercorsi: ' . ( $by_layer[3] ?? '' ) );
 
+// Punto per il numero dell'area: dentro l'area anche quando è concava (una U, il cui centro del riquadro cade nella
+// rientranza), e per ogni area della fixture
+$u   = [ [ 9.0, 40.0 ], [ 9.3, 40.0 ], [ 9.3, 40.2 ], [ 9.2, 40.2 ], [ 9.2, 40.05 ], [ 9.1, 40.05 ], [ 9.1, 40.2 ], [ 9.0, 40.2 ], [ 9.0, 40.0 ] ];
+$umap = wmwp_area_map_project( [ [ 'layer_id' => 9, 'geometry' => [ 'type' => 'Polygon', 'coordinates' => [ $u ] ], 'bbox' => [ 9.0, 40.0, 9.3, 40.2 ] ] ] );
+$inside = function ( float $x, float $y, array $ring ): bool {
+	$in = false;
+	for ( $i = 0, $j = count( $ring ) - 1; $i < count( $ring ); $j = $i++ ) {
+		[ $xi, $yi ] = array_map( 'floatval', explode( ',', $ring[ $i ] ) );
+		[ $xj, $yj ] = array_map( 'floatval', explode( ',', $ring[ $j ] ) );
+		if ( ( $yi > $y ) !== ( $yj > $y ) && $x < ( $xj - $xi ) * ( $y - $yi ) / ( $yj - $yi ) + $xi ) {
+			$in = ! $in;
+		}
+	}
+	return $in;
+};
+$ua = $umap['areas'][0] ?? [];
+$check( isset( $ua['lx'], $ua['ly'] ) && $inside( (float) $ua['lx'], (float) $ua['ly'], $points( (string) $ua['d'] ) ), 'punto del numero dentro l\'area a U: ' . wp_json_encode( [ $ua['lx'] ?? null, $ua['ly'] ?? null ] ) );
+foreach ( $map['areas'] ?? [] as $area ) {
+	$rings = array_map( fn( string $sub ): array => $points( 'M' . $sub ), array_values( array_filter( explode( 'M', (string) $area['d'] ) ) ) );
+	$check( isset( $area['lx'], $area['ly'] ) && array_filter( $rings, fn( array $ring ): bool => $inside( (float) $area['lx'], (float) $area['ly'], $ring ) ), 'punto del numero dentro l\'area ' . $area['layer_id'] );
+}
+
 // Aggiornamento dal cron: un'option per url, solo per gli overlay con aree
 wmwp_area_map_paths_update(
 	[

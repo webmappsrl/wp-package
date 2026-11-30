@@ -8,13 +8,20 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
 ### Aggiunto
 - Mappa delle aree di un overlay (`includes/area-map.php`): shortcode `[wmwp_area_map]` e `wmwp_area_map()`, path SVG
   preparati dal cron degli overlay (option `wmwp_area_map_paths_v1`), aree come pulsanti con card, legenda, elenco e
-  messaggio di stato; filter `wmwp_area_map_config`; template `area-map.php`, `area-map-card.php`, `area-map-list.php`
+  messaggio di stato; il numero di percorsi dentro ogni area (polo di inaccessibilità calcolato con i path), la voce
+  «area selezionata» nella legenda, l'area con più percorsi scelta all'inizio; filter `wmwp_area_map_config` (fasce,
+  link, `card_tag`, `count_detail`, `list_help`); template `area-map.php`, `area-map-card.php`, `area-map-list.php`
   con versione; `wmwp_app_overlays()` dà anche l'`url` dell'overlay (oc:9005).
 - Conteggi della copia delle tracce: `wmwp_tracks_counts()` per termine, attività, layer e regole del tema (filter
   `wmwp_tracks_count_rules`), con i nomi dei termini, le icone del set dello shard, i km per termine e per attività
-  (somma di `distance`) e la data di accettazione della copia;
+  (somma di `distance`), le tracce di ogni layer per termine (`layer_terms`), gli stessi conteggi per tipo di percorso (`by_kind`) e la
+  data di accettazione della copia;
   si riscrivono a ogni scrittura della copia (oc:9005).
-- POI scelti dal tema: `wmwp_poi_selection()`, filter `wmwp_poi_copy_extra_fields` e `wmwp_poi_selections` (oc:9005).
+- POI scelti dalla redazione nelle selezioni del tema (`pinned`, con `name_lang` per un POI senza traduzione) e
+  `wmwp_poi_selections_refresh()` per ricalcolarle quando le scelte cambiano (oc:9005).
+- `wmwp_webapp_url( 'layer', $id )`: la webapp con un layer aperto (`#/map?layer=<id>`) (oc:9005).
+- POI scelti dal tema: `wmwp_poi_selection()` con nome, estratto, immagine, categoria (`type`, `type_lang`) e indirizzo,
+  filter `wmwp_poi_copy_extra_fields` e `wmwp_poi_selections` (oc:9005).
 
 ## 0.7.0 — 2026-11-25
 

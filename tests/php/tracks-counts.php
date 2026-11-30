@@ -111,6 +111,31 @@ $check( abs( 7.79 - ( $km['distances']['activities']['mtb'] ?? 0 ) ) < 1e-9 && a
 $check( ! isset( $km['distances']['activities']['horse'] ), 'attività senza km: nessuna voce' );
 $check( abs( 7.79 - ( $km['distances']['terms']['itinerary-type']['itinerary-type-urban'] ?? 0 ) ) < 1e-9, 'km per termine: ' . wp_json_encode( $km['distances']['terms'] ?? null ) );
 
+// Tracce per layer e termine (la card delle aree dice «di cui N sentieri»)
+$by_layer = wmwp_tracks_counts_build(
+	[
+		[ 'id' => 1, 'layers' => [ 7, 8 ], 'terms' => [ 'route-type' => [ $term( 'route-type-trail' ) ] ] ],
+		[ 'id' => 2, 'layers' => [ 7 ], 'terms' => [ 'route-type' => [ $term( 'route-type-itinerary' ) ] ] ],
+		[ 'id' => 3, 'layers' => [ 7, 7 ], 'terms' => [ 'route-type' => [ $term( 'route-type-trail' ) ] ] ],
+	],
+	[]
+);
+$check( 2 === ( $by_layer['layer_terms'][7]['route-type']['route-type-trail'] ?? null ) && 1 === ( $by_layer['layer_terms'][7]['route-type']['route-type-itinerary'] ?? null ) && 1 === ( $by_layer['layer_terms'][8]['route-type']['route-type-trail'] ?? null ), 'tracce per layer e termine: ' . wp_json_encode( $by_layer['layer_terms'] ?? null ) );
+
+// Conteggi per tipo di percorso (la famiglia di wmwp_track_kind_taxonomy()): una pagina d'elenco di un tipo mostra solo
+// i suoi percorsi, e una card che porta lì conta solo quelli
+$kind     = wmwp_track_kind_taxonomy();
+$by_kind  = wmwp_tracks_counts_build(
+	[
+		[ 'id' => 1, 'distance' => 10, 'taxonomyActivities' => [ 'mtb' ], 'terms' => [ $kind => [ $term( 'route-type-itinerary' ) ], 'itinerary-type' => [ $term( 'itinerary-type-long' ) ] ] ],
+		[ 'id' => 2, 'distance' => 5, 'terms' => [ $kind => [ $term( 'route-type-walk' ) ], 'itinerary-type' => [ $term( 'itinerary-type-long' ) ] ] ],
+		[ 'id' => 3, 'distance' => 2, 'taxonomyActivities' => [ 'mtb' ], 'terms' => [ $kind => [ $term( 'route-type-trail' ) ] ] ],
+	],
+	[]
+);
+$check( 1 === ( $by_kind['by_kind']['route-type-itinerary']['terms']['itinerary-type']['itinerary-type-long'] ?? null ) && 1 === ( $by_kind['by_kind']['route-type-walk']['terms']['itinerary-type']['itinerary-type-long'] ?? null ) && 2 === ( $by_kind['terms']['itinerary-type']['itinerary-type-long'] ?? null ), 'termini per tipo di percorso: ' . wp_json_encode( $by_kind['by_kind'] ?? null ) );
+$check( 1 === ( $by_kind['by_kind']['route-type-trail']['activities']['mtb'] ?? null ) && abs( 2.0 - ( $by_kind['by_kind']['route-type-trail']['distances']['activities']['mtb'] ?? 0 ) ) < 1e-9 && abs( 10.0 - ( $by_kind['by_kind']['route-type-itinerary']['distances']['terms']['itinerary-type']['itinerary-type-long'] ?? 0 ) ) < 1e-9, 'attività e km per tipo di percorso' );
+
 // Attività come termini con identifier (forma degli altri campi dell'API)
 $as_terms = wmwp_tracks_counts_build( [ [ 'id' => 9, 'taxonomyActivities' => [ $term( 'horse' ) ] ] ], [] );
 $check( 1 === ( $as_terms['activities']['horse'] ?? null ), 'attività con identifier: ' . wp_json_encode( $as_terms['activities'] ?? null ) );

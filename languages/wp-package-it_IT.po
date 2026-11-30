@@ -574,3 +574,13 @@ msgstr "Mappa delle aree"
 #: templates/area-map.php:34
 msgid "Number of routes per area"
 msgstr "Numero di percorsi per area"
+
+#: includes/area-map.php
+msgid "route"
+msgid_plural "routes"
+msgstr[0] "percorso"
+msgstr[1] "percorsi"
+
+#: templates/area-map.php
+msgid "selected area"
+msgstr "area selezionata"

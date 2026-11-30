@@ -105,13 +105,15 @@ add_action( 'update_option_' . WMWP_TRACKS_COPY_OPTION, fn( $old, $value ) => wm
  * (`taxonomyActivities`, identifier o termini con `identifier`), per layer e per gruppo di ogni regola del tema, con i
  * nomi dei termini per lingua (`names`), le icone del set dello shard (`icons`, da `taxonomyIcons`) e i km per termine
  * e per attività (`distances`, somma di `distance`: una traccia senza lunghezza non aggiunge niente, e un termine senza
- * km non ha la voce). Una
+ * km non ha la voce), le tracce di ogni layer per termine (`layer_terms`, per esempio i sentieri di un'area) e gli stessi
+ * conteggi di termini, attività e km per tipo di percorso (`by_kind`, dalla famiglia di wmwp_track_kind_taxonomy()):
+ * la pagina d'elenco di un tipo mostra solo i suoi percorsi, e un numero che porta lì conta solo quelli. Una
  * regola mette una traccia in un gruppo solo (o in nessuno, con null): così un semaforo che guarda due famiglie non
  * conta due volte la stessa traccia.
  *
  * @param list<array<string, mixed>>             $copy  Copia delle tracce.
  * @param array<string, callable(array): ?string> $rules Regole del tema (filter `wmwp_tracks_count_rules`).
- * @return array{total: int, terms: array<string, array<string, int>>, activities: array<string, int>, layers: array<int, int>, groups: array<string, array<string, int>>, names: array<string, array<string, array<string, string>>>, icons: array<string, string>, distances: array{terms: array<string, array<string, float>>, activities: array<string, float>}, accepted_at: int}
+ * @return array{total: int, terms: array<string, array<string, int>>, activities: array<string, int>, layers: array<int, int>, groups: array<string, array<string, int>>, names: array<string, array<string, array<string, string>>>, icons: array<string, string>, distances: array{terms: array<string, array<string, float>>, activities: array<string, float>}, layer_terms: array<int, array<string, array<string, int>>>, by_kind: array<string, array{terms: array, activities: array, distances: array}>, accepted_at: int}
  */
 function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 	$counts     = [
@@ -123,20 +125,31 @@ function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 		'names'       => [],
 		'icons'       => [],
 		'distances'   => [ 'terms' => [], 'activities' => [] ],
+		'layer_terms' => [],
+		'by_kind'     => [],
 		'accepted_at' => time(),
 	];
 	$identifier = fn( $term ): string => is_array( $term ) ? (string) ( $term['identifier'] ?? '' ) : ( is_scalar( $term ) ? (string) $term : '' );
+	$kind_family = wmwp_track_kind_taxonomy();
 	foreach ( $copy as $track ) {
 		if ( ! is_array( $track ) ) {
 			continue;
 		}
 		++$counts['total'];
 		$km = is_numeric( $track['distance'] ?? null ) ? max( 0.0, (float) $track['distance'] ) : 0.0;
+		// Tipo di percorso della traccia (il primo termine della famiglia del tipo), '' se il tema non la dichiara
+		$kind = '' !== $kind_family ? $identifier( ( (array) ( $track['terms'][ $kind_family ] ?? [] ) )[0] ?? '' ) : '';
 		foreach ( (array) ( $track['terms'] ?? [] ) as $family => $terms ) {
 			foreach ( array_unique( array_filter( array_map( $identifier, (array) $terms ), 'strlen' ) ) as $id ) {
 				$counts['terms'][ (string) $family ][ $id ] = ( $counts['terms'][ (string) $family ][ $id ] ?? 0 ) + 1;
 				if ( $km > 0 ) {
 					$counts['distances']['terms'][ (string) $family ][ $id ] = ( $counts['distances']['terms'][ (string) $family ][ $id ] ?? 0.0 ) + $km;
+				}
+				if ( '' !== $kind ) {
+					$counts['by_kind'][ $kind ]['terms'][ (string) $family ][ $id ] = ( $counts['by_kind'][ $kind ]['terms'][ (string) $family ][ $id ] ?? 0 ) + 1;
+					if ( $km > 0 ) {
+						$counts['by_kind'][ $kind ]['distances']['terms'][ (string) $family ][ $id ] = ( $counts['by_kind'][ $kind ]['distances']['terms'][ (string) $family ][ $id ] ?? 0.0 ) + $km;
+					}
 				}
 			}
 			// Nomi dei termini per lingua: una pagina che mostra i conteggi non legge la copia per sapere come si chiamano
@@ -157,9 +170,21 @@ function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 			if ( $km > 0 ) {
 				$counts['distances']['activities'][ $id ] = ( $counts['distances']['activities'][ $id ] ?? 0.0 ) + $km;
 			}
+			if ( '' !== $kind ) {
+				$counts['by_kind'][ $kind ]['activities'][ $id ] = ( $counts['by_kind'][ $kind ]['activities'][ $id ] ?? 0 ) + 1;
+				if ( $km > 0 ) {
+					$counts['by_kind'][ $kind ]['distances']['activities'][ $id ] = ( $counts['by_kind'][ $kind ]['distances']['activities'][ $id ] ?? 0.0 ) + $km;
+				}
+			}
 		}
-		foreach ( array_unique( array_map( 'intval', (array) ( $track['layers'] ?? [] ) ) ) as $layer ) {
+		$track_layers = array_unique( array_map( 'intval', (array) ( $track['layers'] ?? [] ) ) );
+		foreach ( $track_layers as $layer ) {
 			$counts['layers'][ $layer ] = ( $counts['layers'][ $layer ] ?? 0 ) + 1;
+			foreach ( (array) ( $track['terms'] ?? [] ) as $family => $terms ) {
+				foreach ( array_unique( array_filter( array_map( $identifier, (array) $terms ), 'strlen' ) ) as $id ) {
+					$counts['layer_terms'][ $layer ][ (string) $family ][ $id ] = ( $counts['layer_terms'][ $layer ][ (string) $family ][ $id ] ?? 0 ) + 1;
+				}
+			}
 		}
 		foreach ( $rules as $rule_id => $rule ) {
 			$group = is_callable( $rule ) ? $rule( $track ) : null;

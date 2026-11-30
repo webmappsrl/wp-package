@@ -5,6 +5,57 @@
 
 ## Modifiche ai requisiti
 
+### 2026-11-27 — Numeri dentro le aree e card della mappa come la tavola del tema
+- **Requisito:** [R1](overview.md#r1)
+- **Effetto:** modificato
+- **Decide:** Rubens («nel wireframe sono mostrati numeri all'interno di ognuna», «tutta la sezione di aree territoriali
+  ha uno stile diverso dal wireframe»)
+- **Perché:** la tavola del sito Forestas ha il numero di percorsi dentro ogni area, la voce «area selezionata» nella
+  legenda, l'area con più percorsi scelta all'inizio e nella card un'etichetta e una riga dopo il numero; sono parti
+  generiche della mappa (il numero, la legenda, la scelta iniziale) o testi che il tema dà (`card_tag`, `count_detail`,
+  `list_help` del filter `wmwp_area_map_config`). Il punto del numero è il polo di inaccessibilità dell'area più grande
+  (`wmwp_area_map_pole()`), calcolato dal cron con i path: il centro del riquadro cade fuori dalle aree concave.
+- **Scartato:** il centro del riquadro dell'area come punto del numero.
+- **Testo nuovo:**
+  > Il tema mostra la mappa delle aree di un overlay del `config.json` con una funzione e uno shortcode del plugin;
+  > l'overlay lo indica il tema, e senza indicazione vale il primo overlay con aree. L'SVG ha le aree disegnate dalle
+  > loro geometrie, senza nessuna geometria scritta nel codice: proiettate quando l'overlay si rinnova, con la
+  > correzione per la latitudine, e senza semplificare un'area per conto suo, così due aree vicine hanno lo stesso
+  > confine, senza fessure né sovrapposizioni. Ogni area ha il colore della sua fascia di numero di percorsi; fasce e
+  > colori li dà il tema; sotto c'è la legenda scritta, con anche l'area scelta. Il numero di percorsi di ogni area
+  > sta dentro l'area, nel suo punto più lontano dai bordi (calcolato con le geometrie), all'inizio è scelta l'area
+  > con più percorsi, e il tema può dare un'etichetta della card, una riga dopo il numero di percorsi e un testo
+  > d'aiuto dell'elenco.
+
+### 2026-11-27 — Categoria dei POI scelti dal tema
+- **Requisito:** [R5](overview.md#r5)
+- **Effetto:** modificato
+- **Decide:** Rubens («la sezione punti di interesse ha uno stile diverso dal wireframe»)
+- **Perché:** la tavola del tema mostra la categoria del POI come etichetta di ogni card; la copia dei POI ha già i tipi.
+- **Scartato:** leggere la copia dei POI dal tema.
+- **Testo nuovo:**
+  > Il plugin dà i primi N POI della copia dei POI filtrati da un campo e ordinati da un altro, entrambi indicati dal
+  > tema fra le proprietà del `pois.geojson`, nella lingua chiesta, con nome, estratto, immagine, categoria (il primo
+  > tipo, nella lingua o in quella di ripiego) e indirizzo del dettaglio; il tema può chiedere solo i POI con
+  > immagine. La copia conserva i campi che il tema indica, e la scelta si calcola quando la copia si salva.
+
+### 2026-11-30 — POI scelti dalla redazione in testa alla selezione
+- **Requisito:** [R5](overview.md#r5)
+- **Effetto:** modificato
+- **Decide:** Rubens («si può fare lo stesso anche per i punti di interesse come fanno loro su Drupal, cioè per quelli
+  in evidenza?»; scelta diretta, «ok best»)
+- **Perché:** il tema lascia scegliere alla redazione i POI in evidenza della home; il plugin calcola la selezione, e i
+  POI scelti devono entrare lì, prima della regola, anche senza immagine o senza traduzione.
+- **Scartato:** leggere la copia dei POI dal tema e comporre la lista lì.
+- **Testo nuovo:**
+  > Il plugin dà i primi N POI della copia dei POI: prima quelli scelti dal tema (`pinned`), nell'ordine dato, in ogni
+  > lingua e senza filtro né obbligo di immagine (un POI scelto senza traduzione ha nome ed estratto in italiano,
+  > con la lingua indicata); poi quelli filtrati da un campo e ordinati da un altro, entrambi indicati dal tema fra
+  > le proprietà del `pois.geojson`, senza doppioni. Ogni POI nella lingua chiesta, con nome, estratto, immagine,
+  > categoria (il primo tipo, nella lingua o in quella di ripiego) e indirizzo del dettaglio; il tema può chiedere
+  > solo i POI con immagine. La copia conserva i campi che il tema indica, e la scelta si calcola quando la copia si
+  > salva o quando il tema lo chiede (`wmwp_poi_selections_refresh()`).
+
 ### 2026-11-27 — Km per termine e per attività nei conteggi
 - **Requisito:** [R4](overview.md#r4)
 - **Effetto:** modificato
@@ -17,11 +68,17 @@
 - **Testo nuovo:**
   > Il plugin dà, calcolati quando la copia delle tracce si salva: quante tracce ha ogni termine di una tassonomia,
   > attività comprese, e quanti km (somma della lunghezza delle tracce; un termine senza km non ha la voce); quante ne
-  > ha ogni layer; quante ne ha ogni gruppo di una regola del tema che mette ogni traccia in un gruppo solo (per esempio
+  > ha ogni layer, anche per termine (per esempio i sentieri di un'area); gli stessi conteggi per tipo di percorso; quante ne ha ogni gruppo di una regola del tema che mette ogni traccia in un gruppo solo (per esempio
   > i colori di un semaforo); la data in cui la copia è stata accettata. Senza copia restituiscono «nessun dato», mai
   > zero.
 
 ## Divergenze dal piano, task per task
+
+### Task 2: POI scelti dal tema
+
+Il filter `wmwp_poi_selections` accetta anche `pinned`, gli id scelti dalla redazione, in testa alla selezione; le voci
+hanno `name_lang` per un POI scelto senza traduzione, e `wmwp_poi_selections_refresh()` ricalcola le selezioni quando
+le scelte del tema cambiano, non solo quando si scrive la copia. Vedi «Modifiche ai requisiti», [R5](overview.md#r5).
 
 ### Task 3: Path SVG delle aree preparati dal cron
 
@@ -53,6 +110,12 @@ punti, così il bordo sud cade sul bordo del view box.
   l'hook di scrittura della copia li ricalcolava sopra quelli salvati. Ora la copia si ripristina per prima.
 
 ## Decisioni
+
+- **2026-11-30 — La webapp con un layer aperto**: `wmwp_webapp_url( 'layer', $id )` dà `#/map?layer=<id>`, il
+  parametro che l'url-handler di wm-core legge (provato su `https://1.forestasdev.webmapp.it/#/map?layer=17`, Alta
+  Gallura). Serve al tema per aprire la mappa interattiva sull'area scelta nella home (Rubens: «puoi farlo aprire
+  nella pagina della mappa interattiva con il layer selezionato?»). Test in `tests/php/webapp-url.php`. *Scartato:*
+  comporre l'indirizzo nel tema.
 
 - **2026-11-27 — Conteggi con nomi dei termini e icone**: la home di Forestas mostra i tipi di itinerario per nome e le
   attività con l'icona del set dello shard, che stanno solo nella copia delle tracce; i conteggi portano anche `names`

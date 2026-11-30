@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Package 0.7.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpp-i18n\n"
+"Project-Id-Version: WP Package 0.8.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-27T10:50:37+00:00\n"
+"POT-Creation-Date: 2026-11-27T13:23:18+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
@@ -40,20 +40,26 @@ msgstr ""
 msgid "https://webmapp.it"
 msgstr ""
 
-#: includes/area-map.php:156
+#: includes/area-map.php:268
 msgid "Routes"
 msgstr ""
 
 #. translators: %s: number of routes in an area
-#: includes/area-map.php:181
+#: includes/area-map.php:296
 #, php-format
 msgid "%s route"
 msgid_plural "%s routes"
 msgstr[0] ""
 msgstr[1] ""
 
+#: includes/area-map.php:363
+msgid "route"
+msgid_plural "routes"
+msgstr[0] ""
+msgstr[1] ""
+
 #. translators: %s: area name followed by its number of routes
-#: includes/area-map.php:257
+#: includes/area-map.php:380
 #, php-format
 msgid "Selected area: %s"
 msgstr ""
@@ -71,7 +77,7 @@ msgid "Detail not available"
 msgstr ""
 
 #: includes/grid.php:689
-#: includes/search-pois.php:437
+#: includes/search-pois.php:440
 msgid "Points of interest are not available right now."
 msgstr ""
 
@@ -102,12 +108,12 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
-#: includes/search-pois.php:598
+#: includes/search-pois.php:601
 #: includes/search.php:153
 msgid "Type"
 msgstr ""
 
-#: includes/search-pois.php:652
+#: includes/search-pois.php:655
 msgid "Point of interest"
 msgstr ""
 
@@ -234,28 +240,32 @@ msgstr ""
 msgid "Set by the theme: changes here have no effect."
 msgstr ""
 
-#: templates/area-map-card.php:20
+#: templates/area-map-card.php:21
 msgid "Image not available"
 msgstr ""
 
-#: templates/area-map-card.php:26
+#: templates/area-map-card.php:30
 msgid "See the routes of the area"
 msgstr ""
 
-#: templates/area-map-list.php:17
+#: templates/area-map-list.php:18
 msgid "See the areas as a list"
 msgstr ""
 
-#: templates/area-map.php:25
+#: templates/area-map.php:27
 msgid "Skip the areas map"
 msgstr ""
 
-#: templates/area-map.php:28
+#: templates/area-map.php:30
 msgid "Areas map"
 msgstr ""
 
-#: templates/area-map.php:34
+#: templates/area-map.php:44
 msgid "Number of routes per area"
+msgstr ""
+
+#: templates/area-map.php:48
+msgid "selected area"
 msgstr ""
 
 #: templates/detail-unavailable.php:15

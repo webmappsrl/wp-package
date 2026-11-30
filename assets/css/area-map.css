@@ -113,3 +113,19 @@
 	clip: rect(0 0 0 0);
 	white-space: nowrap;
 }
+/* Numeri dentro le aree (oc:9005): centrati sul punto dell'area, non catturano clic né passaggio del mouse */
+.wmwp-area-map__numbers text {
+	pointer-events: none;
+	text-anchor: middle;
+	dominant-baseline: central;
+	paint-order: stroke;
+}
+/* Testo per lo screen reader */
+.wmwp-area-map__vh {
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+}

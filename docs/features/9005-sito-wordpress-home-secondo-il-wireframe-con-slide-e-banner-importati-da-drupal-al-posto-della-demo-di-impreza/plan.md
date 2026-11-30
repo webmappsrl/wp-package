@@ -76,6 +76,8 @@ colori, numeri ed etichette. Il tema configura con filter (`wmwp_tracks_count_ru
 
 ### Task 2: POI scelti dal tema ([R5](overview.md#r5))
 
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-2-poi-scelti-dal-tema)
+
 **File:**
 - Modifica: `includes/search-pois.php`
 - Test: `tests/php/poi-selections.php` (nuovo)

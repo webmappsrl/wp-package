@@ -109,9 +109,60 @@ $en = wmwp_poi_selection( 'home', 'en-us' );
 $check( 'POI 248 en' === ( $en[0]['name'] ?? null ), 'selezione inglese con il codice en-us: ' . wp_json_encode( $en ) );
 $check( '' !== ( $en[0]['url'] ?? '' ) && '' !== ( wmwp_poi_selection( 'home', 'it' )[0]['url'] ?? '' ), 'indirizzo del dettaglio in inglese e in italiano: ' . wp_json_encode( [ $en[0]['url'] ?? null, wmwp_poi_selection( 'home', 'it' )[0]['url'] ?? null ] ) );
 
+// Categoria del POI (il primo tipo) nella lingua chiesta, con la lingua di ripiego quando manca
+$typed = $feature( 30, '2026-02-01 00:00:00', true );
+$typed['properties']['taxonomies'] = [ 'poi-type' => [ [ 'identifier' => 'natural-wood', 'name' => [ 'it' => 'Boschi', 'en' => 'Woods' ] ], [ 'identifier' => 'x', 'name' => [ 'it' => 'Altro' ] ] ] ];
+$only_it = $feature( 31, '2026-01-01 00:00:00', true );
+$only_it['properties']['taxonomies'] = [ 'poi-type' => [ [ 'identifier' => 'peak', 'name' => [ 'it' => 'Cime' ] ] ] ];
+wmwp_poi_search_pending( [ $typed, $only_it ] );
+wmwp_poi_search_commit();
+$it_sel = wmwp_poi_selection( 'home', 'it' );
+$en_sel = wmwp_poi_selection( 'home', 'en' );
+$check( 'Boschi' === ( $it_sel[0]['type'] ?? null ) && array_key_exists( 'type_lang', (array) ( $it_sel[0] ?? [] ) ) && null === $it_sel[0]['type_lang'] && 'Woods' === ( $en_sel[0]['type'] ?? null ), 'categoria del POI nella lingua: ' . wp_json_encode( [ $it_sel[0] ?? null, $en_sel[0] ?? null ] ) );
+$check( 'Cime' === ( $en_sel[1]['type'] ?? null ) && 'it' === ( $en_sel[1]['type_lang'] ?? null ), 'categoria solo italiana con lang="it": ' . wp_json_encode( $en_sel[1] ?? null ) );
+
 // Copia scritta senza commit: le selezioni la seguono
 update_option( WMWP_POI_SEARCH_OPTION, wmwp_poi_search_build( [ $feature( 20, '2026-01-01 00:00:00' ) ] ), false );
 $check( [ 20 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'selezioni aggiornate con la copia scritta senza commit: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+
+// POI scelti dal tema (`pinned`): in testa, nell'ordine dato, senza filtro né obbligo di immagine; poi la regola fino a
+// `limit`, senza doppioni; un id che non è nella copia si salta; un POI scelto senza nome nella lingua ha il nome
+// italiano con `name_lang` (anche l'estratto è in quella lingua). Le scelte cambiano: wmwp_poi_selections_refresh()
+// ricalcola le selezioni dalla copia salvata
+$pinned   = [];
+$pin_sel  = function ( array $list ) use ( &$pinned ): array {
+	$list['home']['pinned'] = $pinned;
+	return $list;
+};
+add_filter( 'wmwp_poi_selections', $pin_sel, 20 );
+$no_image = $feature( 41, '2020-01-01 00:00:00', false, false );
+$it_only  = $feature( 42, '2019-01-01 00:00:00', false );
+$it_only['properties']['name']        = [ 'it' => 'Solo italiano' ];
+$it_only['properties']['description'] = [ 'it' => '<p>Descrizione italiana</p>' ];
+wmwp_poi_search_pending(
+	[
+		$feature( 40, '2026-03-01 00:00:00', true ),
+		$no_image,
+		$it_only,
+		$feature( 43, '2026-02-01 00:00:00', true ),
+		$feature( 44, '2026-01-01 00:00:00', true ),
+	]
+);
+wmwp_poi_search_commit();
+$check( [ 40, 43, 44 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'senza scelte: solo la regola: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+$pinned = [ 42, 999, 41, 43 ];
+wmwp_poi_selections_refresh();
+$check( [ 42, 41, 43, 40, 44 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'scelti in testa nell\'ordine, id assente saltato, poi la regola senza doppioni: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+$en_pin = wmwp_poi_selection( 'home', 'en' );
+$check( [ 42, 41, 43, 40, 44 ] === $ids( $en_pin ) && 'Solo italiano' === ( $en_pin[0]['name'] ?? null ) && 'it' === ( $en_pin[0]['name_lang'] ?? null ) && 'Descrizione italiana' === ( $en_pin[0]['excerpt'] ?? null ), 'scelto senza inglese: nome ed estratto italiani con name_lang: ' . wp_json_encode( $en_pin[0] ?? null ) );
+$it_pin = wmwp_poi_selection( 'home', 'it' );
+$check( array_key_exists( 'name_lang', (array) ( $en_pin[1] ?? [] ) ) && null === $en_pin[1]['name_lang'] && array_key_exists( 'name_lang', (array) ( $it_pin[0] ?? [] ) ) && null === $it_pin[0]['name_lang'], 'name_lang null quando il nome è nella lingua' );
+$pinned = [ 44, 43, 42, 41, 40, 1 ];
+wmwp_poi_selections_refresh();
+$check( [ 44, 43, 42, 41, 40 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'più scelti del limite: i primi fino al limite: ' . wp_json_encode( $ids( wmwp_poi_selection( 'home', 'it' ) ) ) );
+remove_filter( 'wmwp_poi_selections', $pin_sel, 20 );
+wmwp_poi_selections_refresh();
+$check( [ 40, 43, 44 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'scelte tolte: di nuovo la regola' );
 
 // Selezione che il tema non ha dichiarato, e copia assente
 $check( null === wmwp_poi_selection( 'missing', 'it' ), 'selezione non dichiarata: null' );

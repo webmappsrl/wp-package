@@ -108,17 +108,26 @@ primo overlay con aree.
   `wmwp_area_map_paths_update()` proietta le aree (longitudine corretta per la latitudine media, nord in alto,
   coordinate intere, path relativi, nessuna semplificazione per area, quindi confini condivisi identici) e le scrive
   nell'option `wmwp_area_map_paths_v1`, in ordine geografico (fasce da nord a sud, da ovest a est), che è l'ordine del
-  tasto Tab. Le 39 aree di Forestas pesano 70 kB, 16 kB compressi. Prima del primo giro del cron la mappa non c'è.
-- **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (la prima premuta), scelta con clic,
+  tasto Tab. Per ogni area anche il punto del numero di percorsi (`lx`, `ly`): il polo di inaccessibilità del suo
+  poligono più grande, cioè il punto interno più lontano dai bordi (`wmwp_area_map_pole()`), dentro anche quando
+  l'area è concava. Le 39 aree di Forestas pesano 70 kB, 16 kB compressi, e i punti si calcolano in mezzo secondo.
+  Prima del primo giro del cron la mappa non c'è.
+- **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (all'inizio quella con più percorsi),
+  scelta con clic,
   Invio o Spazio, mai al passaggio del mouse; un link la scavalca; la card mostra immagine, titolo e descrizione del
   layer (`MAP.layers`), numero di percorsi e link; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
   aree in un `<details>`, che funziona senza JavaScript. I testi del layer escono come testo (anche dal JS, con
-  `textContent`), con `lang` quando sono nella lingua di ripiego. Senza copia delle tracce niente numeri.
+  `textContent`), con `lang` quando sono nella lingua di ripiego. Il numero di percorsi sta anche dentro ogni area, in
+  un gruppo `aria-hidden` (nome e numero li dice già il pulsante); la legenda ha la voce «area selezionata». Senza copia
+  delle tracce niente numeri.
 - **Configurazione dal tema** con il filter `wmwp_area_map_config`: `bands` (fasce di numero di percorsi: `min`, `max` o
   null, `class` messa sull'area e sul campione della legenda, `label`) e `link` (callable `( int $layer_id, string
-  $lang ): ?string`, l'indirizzo dei percorsi di un'area; nessun link per un'area con 0 percorsi).
+  $lang ): ?string`, l'indirizzo dei percorsi di un'area; nessun link per un'area con 0 percorsi), `card_tag`
+  (etichetta sopra il nome nella card), `count_detail` (callable `( int $layer_id, ?int $count, string $lang ): string`,
+  la riga dopo il numero di percorsi, per esempio « · di cui 87 sentieri del catasto») e `list_help` (testo d'aiuto
+  sotto il titolo dell'elenco).
 - **Template.** `area-map.php`, `area-map-card.php`, `area-map-list.php` si sovrascrivono in `wp-package/` del tema.
-  Ognuno comincia con un commento di versione (`/* wp-package area-map v1 */`): dopo un aggiornamento del plugin, un
+  Ognuno comincia con un commento di versione (`/* wp-package area-map v2 */`): dopo un aggiornamento del plugin, un
   override con una versione diversa da quella del template del plugin va riallineato. Il JS cerca le classi
   `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
 
@@ -129,10 +138,18 @@ primo overlay con aree.
   `wmwp_tracks_count_rules`: `[ id => callable( array $traccia ): ?string ]`, una traccia in un gruppo solo), `names`
   (nomi dei termini per lingua), `icons` (icone del set dello shard, da `taxonomyIcons`), `distances` (km per termine e
   per attività, `[ 'terms' => [ famiglia => [ id => km ] ], 'activities' => [ id => km ] ]`, somma di `distance`: un termine
-  senza km non ha la voce) e `accepted_at`, quando il rebuild ha accettato la copia. Si riscrivono a ogni scrittura della copia (option
+  senza km non ha la voce), `layer_terms` (tracce di ogni layer per termine, `[ layer => [ famiglia => [ id => n ] ] ]`)
+  , `by_kind` (gli stessi conteggi di termini, attività e km per tipo di percorso, dalla famiglia di
+  `wmwp_track_kind_taxonomy()`: `[ tipo => [ 'terms' => …, 'activities' => …, 'distances' => … ] ]`; una pagina d'elenco
+  di un tipo mostra solo i suoi percorsi, e un numero che porta lì conta solo quelli) e `accepted_at`, quando il rebuild ha accettato la copia. Si riscrivono a ogni scrittura della copia (option
   `wmwp_tracks_counts_v1`); null senza copia, mai zero.
-- **`wmwp_poi_selection( $id, $lang )`** (`includes/search-pois.php`): POI della copia scelti con il filter
-  `wmwp_poi_selections` (`[ id => [ 'filter' => campo, 'order' => campo, 'limit' => n, 'image' => 'always'|'fallback'|'never' ] ]`).
+- **`wmwp_poi_selection( $id, $lang )`** (`includes/search-pois.php`): POI della copia (nome, estratto, immagine,
+  categoria `type` con `type_lang` quando è nella lingua di ripiego, indirizzo del dettaglio) scelti con il filter
+  `wmwp_poi_selections` (`[ id => [ 'pinned' => [ id, … ], 'filter' => campo, 'order' => campo, 'limit' => n, 'image' => 'always'|'fallback'|'never' ] ]`).
+  `pinned` sono POI scelti dalla redazione: in testa, nell'ordine dato e in ogni lingua, senza filtro né obbligo di
+  immagine; un id che non è nella copia si salta, i posti rimasti fino a `limit` vanno alla regola senza doppioni. Un
+  POI scelto senza nome nella lingua ha nome ed estratto in italiano, con `name_lang` (altrimenti null). Quando le
+  scelte cambiano, `wmwp_poi_selections_refresh()` ricalcola le selezioni dalla copia salvata.
   I campi sono percorsi a punti dentro `properties` del `pois.geojson`, che la copia conserva se il tema li chiede con
   `wmwp_poi_copy_extra_fields`. Il filtro vuole un valore vero (o vero nella lingua, per un array per lingua) e si
   ignora se nessun POI ha quel campo; l'ordine è decrescente, con i POI senza valore in testa; `fallback` chiede
@@ -526,7 +543,8 @@ con la barra finale: quello scritto nelle impostazioni («Webapp», opzione `wmw
 proprio dichiarato nei `redirects` di `environment.ts` per quello shard e quell'app, altrimenti
 `https://<app ID>.<shard>.webmapp.it/` (es. `https://1.forestasdev.webmapp.it/`); il filtro `wmwp_webapp_url` lo può
 cambiare. `wmwp_webapp_url( 'track', $id )` e `( 'poi', $id )` aprono la mappa su quell'elemento (`#/map?track=<id>`,
-`#/map?poi=<id>`, id dello shard). I `redirects` si leggono con gli shard e restano in cache un giorno (oc:8969).
+`#/map?poi=<id>`, id dello shard); `( 'layer', $id )` apre la mappa con quel layer (`#/map?layer=<id>`, parametro
+`layer` dell'url-handler di wm-core). Un altro tipo o un id non valido danno l'indirizzo della mappa. I `redirects` si leggono con gli shard e restano in cache un giorno (oc:8969).
 
 **Icone del set dello shard.** `wmwp_icon_svg( $nome )` restituisce l'SVG di un'icona del set IcoMoon dello shard,
 `<awsApi>/json/icons.json` (lo stesso di Nova e dell'app, caricato da `/icons-upload`), decorativo e con il colore del

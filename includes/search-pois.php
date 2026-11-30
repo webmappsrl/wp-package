@@ -196,18 +196,23 @@ function wmwp_poi_extra_fields( array $props ): array {
  * - `order`: campo per l'ordine decrescente; un POI senza valore va in testa (nato dopo, senza la data della fonte);
  *   a pari valore, id più alto prima;
  * - `limit`: quanti;
- * - `image`: `always` solo POI con immagine, `fallback` solo quando il filtro si ignora, `never` tutti.
+ * - `image`: `always` solo POI con immagine, `fallback` solo quando il filtro si ignora, `never` tutti;
+ * - `pinned`: id di POI scelti dalla redazione, in testa nell'ordine dato e in ogni lingua, senza filtro né obbligo di
+ *   immagine; un id che non è nella copia si salta; i posti rimasti fino a `limit` vanno alla regola, senza doppioni.
+ *   Un POI scelto senza nome nella lingua ha nome ed estratto in italiano (o nella prima lingua che ha), con
+ *   `name_lang`; altrimenti `name_lang` è null.
  *
  * @param list<array<string, mixed>>  $copy       Copia dei POI.
  * @param array<string, array>         $selections Selezioni del tema.
- * @return array<string, array<string, list<array{id: int, name: string, excerpt: string, image: ?string}>>>
+ * @return array<string, array<string, list<array{id: int, name: string, name_lang: ?string, excerpt: string, image: ?string, type: string, type_lang: ?string}>>>
  */
 function wmwp_poi_selections_build( array $copy, array $selections ): array {
 	$langs = [];
 	foreach ( $copy as $poi ) {
 		$langs += array_fill_keys( array_keys( (array) ( $poi['name'] ?? [] ) ), true );
 	}
-	$out = [];
+	$by_id = array_column( $copy, null, 'id' );
+	$out   = [];
 	foreach ( $selections as $id => $selection ) {
 		$filter  = (string) ( $selection['filter'] ?? '' );
 		$order   = (string) ( $selection['order'] ?? '' );
@@ -215,11 +220,13 @@ function wmwp_poi_selections_build( array $copy, array $selections ): array {
 		$image   = (string) ( $selection['image'] ?? 'never' );
 		$present = '' !== $filter && (bool) array_filter( $copy, fn( $poi ): bool => array_key_exists( $filter, (array) ( $poi['extra'] ?? [] ) ) );
 		$needs   = 'always' === $image || ( 'fallback' === $image && ! $present );
+		// Scelti dalla redazione: quelli che sono nella copia, senza doppioni, al massimo `limit`
+		$pinned = array_slice( array_values( array_filter( array_unique( array_map( 'intval', (array) ( $selection['pinned'] ?? [] ) ) ), fn( int $poi ): bool => isset( $by_id[ $poi ] ) ) ), 0, $limit );
 		foreach ( array_keys( $langs ) as $lang ) {
 			$list = array_filter(
 				$copy,
-				function ( $poi ) use ( $filter, $present, $needs, $lang ): bool {
-					if ( ! isset( $poi['name'][ $lang ] ) || ( $needs && empty( $poi['image'] ) ) ) {
+				function ( $poi ) use ( $filter, $present, $needs, $lang, $pinned ): bool {
+					if ( in_array( (int) $poi['id'], $pinned, true ) || ! isset( $poi['name'][ $lang ] ) || ( $needs && empty( $poi['image'] ) ) ) {
 						return false;
 					}
 					if ( ! $present ) {
@@ -241,13 +248,25 @@ function wmwp_poi_selections_build( array $copy, array $selections ): array {
 				}
 			);
 			$out[ (string) $id ][ $lang ] = array_map(
-				fn( $poi ): array => [
-					'id'      => (int) $poi['id'],
-					'name'    => (string) $poi['name'][ $lang ],
-					'excerpt' => (string) ( $poi['excerpt'][ $lang ] ?? '' ),
-					'image'   => $poi['image'] ?? null,
-				],
-				array_slice( $list, 0, $limit )
+				function ( $poi ) use ( $lang ): array {
+					// Categoria: il primo tipo, nella lingua o in quella di ripiego (con la sua lingua, per `lang`)
+					$names = (array) ( $poi['types'][0]['name'] ?? [] );
+					$type  = (string) ( $names[ $lang ] ?? '' );
+					$from  = '' !== $type ? null : ( isset( $names['it'] ) ? 'it' : ( array_key_first( $names ) ?? null ) );
+					// Nome nella lingua; un POI scelto che non ce l'ha usa l'italiano o la prima lingua che ha
+					$all_names = (array) ( $poi['name'] ?? [] );
+					$text_lang = isset( $all_names[ $lang ] ) ? $lang : ( isset( $all_names['it'] ) ? 'it' : (string) array_key_first( $all_names ) );
+					return [
+						'id'        => (int) $poi['id'],
+						'name'      => (string) ( $all_names[ $text_lang ] ?? '' ),
+						'name_lang' => $text_lang !== $lang ? $text_lang : null,
+						'excerpt'   => (string) ( $poi['excerpt'][ $text_lang ] ?? '' ),
+						'image'     => $poi['image'] ?? null,
+						'type'      => '' !== $type ? $type : (string) ( null !== $from ? $names[ $from ] : '' ),
+						'type_lang' => '' !== $type || null === $from ? null : (string) $from,
+					];
+				},
+				array_merge( array_map( fn( int $poi ): array => $by_id[ $poi ], $pinned ), array_slice( array_values( $list ), 0, $limit - count( $pinned ) ) )
 			);
 		}
 	}
@@ -259,7 +278,7 @@ function wmwp_poi_selections_build( array $copy, array $selections ): array {
  * tema non ha dichiarato la selezione. Legge l'option piccola delle selezioni; la copia solo se le selezioni mancano
  * (copia salvata da una versione precedente).
  *
- * @return list<array{id: int, name: string, excerpt: string, image: ?string, url: string}>|null
+ * @return list<array{id: int, name: string, excerpt: string, image: ?string, type: string, type_lang: ?string, url: string}>|null
  */
 function wmwp_poi_selection( string $id, string $lang ): ?array {
 	$all = get_option( WMWP_POI_SELECTIONS_OPTION, null );
@@ -322,6 +341,11 @@ function wmwp_poi_selections_store( $copy ): void {
 		update_option( WMWP_POI_SELECTIONS_OPTION, wmwp_poi_selections_build( $copy, (array) apply_filters( 'wmwp_poi_selections', [] ) ), false );
 	}
 }
+/** Selezioni ricalcolate dalla copia salvata, quando cambiano le scelte del tema (es. i POI scelti dalla redazione). */
+function wmwp_poi_selections_refresh(): void {
+	wmwp_poi_selections_store( get_option( WMWP_POI_SEARCH_OPTION, null ) );
+}
+
 add_action( 'add_option_' . WMWP_POI_SEARCH_OPTION, fn( $option, $value ) => wmwp_poi_selections_store( $value ), 10, 2 );
 add_action( 'update_option_' . WMWP_POI_SEARCH_OPTION, fn( $old, $value ) => wmwp_poi_selections_store( $value ), 10, 2 );
 // Copia cancellata (WordPress azzerato): le selezioni vanno con lei

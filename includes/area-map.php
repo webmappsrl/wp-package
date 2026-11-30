@@ -49,7 +49,7 @@ function wmwp_area_map_ring_path( array $points ): string {
  * Proietta le aree di un overlay (forma di wmwp_app_overlay_areas_from()) in path SVG.
  *
  * @param list<array{layer_id: int, geometry: array, bbox: array}> $areas Aree con geometria e riquadro.
- * @return array{view_box: string, areas: list<array{layer_id: int, d: string, cx: float, cy: float}>}
+ * @return array{view_box: string, areas: list<array{layer_id: int, d: string, cx: float, cy: float, lx: int, ly: int}>}
  */
 function wmwp_area_map_project( array $areas, int $width = WMWP_AREA_MAP_WIDTH ): array {
 	$min_lon = INF;
@@ -79,7 +79,9 @@ function wmwp_area_map_project( array $areas, int $width = WMWP_AREA_MAP_WIDTH )
 		$geometry = (array) ( $area['geometry'] ?? [] );
 		$polygons = 'Polygon' === ( $geometry['type'] ?? '' ) ? [ $geometry['coordinates'] ?? [] ] : (array) ( $geometry['coordinates'] ?? [] );
 		$d        = '';
+		$largest  = [ 0.0, [] ];
 		foreach ( $polygons as $polygon ) {
+			$rings = [];
 			foreach ( (array) $polygon as $ring ) {
 				$points = [];
 				foreach ( (array) $ring as $coordinate ) {
@@ -96,19 +98,28 @@ function wmwp_area_map_project( array $areas, int $width = WMWP_AREA_MAP_WIDTH )
 					array_pop( $points );
 				}
 				if ( count( $points ) >= 3 ) {
-					$d .= wmwp_area_map_ring_path( $points );
+					$d      .= wmwp_area_map_ring_path( $points );
+					$rings[] = $points;
 				}
+			}
+			// Il numero va nel poligono più grande (l'isola maggiore di un'area con isole)
+			$size = $rings ? abs( wmwp_area_map_ring_area( $rings[0] ) ) : 0.0;
+			if ( $size > $largest[0] ) {
+				$largest = [ $size, $rings ];
 			}
 		}
 		if ( '' === $d ) {
 			continue;
 		}
 		[ $a, $b, $c, $e ] = array_map( 'floatval', (array) $area['bbox'] );
+		[ $lx, $ly ]       = $largest[1] ? wmwp_area_map_pole( $largest[1] ) : [ 0.0, 0.0 ];
 		$out[]             = [
 			'layer_id' => (int) $area['layer_id'],
 			'd'        => $d,
 			'cx'       => round( ( ( $a + $c ) / 2 - $min_lon ) * $k * $scale, 1 ),
 			'cy'       => round( ( $max_lat - ( $b + $e ) / 2 ) * $scale, 1 ),
+			'lx'       => (int) round( $lx ),
+			'ly'       => (int) round( $ly ),
 		];
 	}
 	// Ordine geografico, quello in cui il tasto Tab percorre le aree: fasce da nord a sud, in ogni fascia da ovest a est
@@ -119,6 +130,105 @@ function wmwp_area_map_project( array $areas, int $width = WMWP_AREA_MAP_WIDTH )
 		'view_box' => '0 0 ' . $width . ' ' . (int) round( $height ),
 		'areas'    => $out,
 	];
+}
+
+/** Area con segno di un anello (formula del laccio): il segno dice il verso, il valore assoluto l'estensione. */
+function wmwp_area_map_ring_area( array $ring ): float {
+	$sum = 0.0;
+	$n   = count( $ring );
+	for ( $i = 0, $j = $n - 1; $i < $n; $j = $i++ ) {
+		$sum += ( $ring[ $j ][0] - $ring[ $i ][0] ) * ( $ring[ $j ][1] + $ring[ $i ][1] );
+	}
+	return $sum / 2;
+}
+
+/** Distanza di un punto dal bordo di un poligono (anelli proiettati): positiva dentro, negativa fuori. */
+function wmwp_area_map_distance( float $x, float $y, array $rings ): float {
+	$inside = false;
+	$min    = INF;
+	foreach ( $rings as $ring ) {
+		$n = count( $ring );
+		for ( $i = 0, $j = $n - 1; $i < $n; $j = $i++ ) {
+			[ $ax, $ay ] = $ring[ $i ];
+			[ $bx, $by ] = $ring[ $j ];
+			if ( ( $ay > $y ) !== ( $by > $y ) && $x < ( $bx - $ax ) * ( $y - $ay ) / ( $by - $ay ) + $ax ) {
+				$inside = ! $inside;
+			}
+			// Distanza al quadrato dal segmento
+			$dx = $bx - $ax;
+			$dy = $by - $ay;
+			$t  = ( 0 !== $dx || 0 !== $dy ) ? max( 0.0, min( 1.0, ( ( $x - $ax ) * $dx + ( $y - $ay ) * $dy ) / ( $dx * $dx + $dy * $dy ) ) ) : 0.0;
+			$px  = $ax + $t * $dx - $x;
+			$py  = $ay + $t * $dy - $y;
+			$min = min( $min, $px * $px + $py * $py );
+		}
+	}
+	return ( $inside ? 1 : -1 ) * sqrt( $min );
+}
+
+/**
+ * Punto di un poligono più lontano dal bordo (polo di inaccessibilità, l'algoritmo «polylabel» di Mapbox): dove va il
+ * numero di un'area, dentro anche quando l'area è concava e il centro del suo riquadro cade fuori. Celle quadrate che
+ * si dividono in quattro finché una cella può ancora migliorare il punto migliore di più della precisione.
+ *
+ * @param list<list<array{0: int, 1: int}>> $rings Anelli del poligono (il primo è il bordo esterno), coordinate proiettate.
+ * @return array{0: float, 1: float}
+ */
+function wmwp_area_map_pole( array $rings, float $precision = 1.0 ): array {
+	$xs     = array_column( $rings[0], 0 );
+	$ys     = array_column( $rings[0], 1 );
+	$min_x  = (float) min( $xs );
+	$min_y  = (float) min( $ys );
+	$width  = (float) max( $xs ) - $min_x;
+	$height = (float) max( $ys ) - $min_y;
+	$size   = min( $width, $height );
+	if ( $size <= 0 ) {
+		return [ $min_x, $min_y ];
+	}
+	$cell  = function ( float $x, float $y, float $h ) use ( $rings ): array {
+		$d = wmwp_area_map_distance( $x, $y, $rings );
+		return [ $x, $y, $h, $d, $d + $h * M_SQRT2 ];
+	};
+	$queue = new SplPriorityQueue();
+	$h     = $size / 2;
+	for ( $x = $min_x; $x < $min_x + $width; $x += $size ) {
+		for ( $y = $min_y; $y < $min_y + $height; $y += $size ) {
+			$c = $cell( $x + $h, $y + $h, $h );
+			$queue->insert( $c, $c[4] );
+		}
+	}
+	// Primo candidato: il baricentro, poi il centro del riquadro se è meglio
+	$area  = wmwp_area_map_ring_area( $rings[0] );
+	$best  = $cell( $min_x + $width / 2, $min_y + $height / 2, 0.0 );
+	if ( 0.0 !== $area ) {
+		$cx = 0.0;
+		$cy = 0.0;
+		$n  = count( $rings[0] );
+		for ( $i = 0, $j = $n - 1; $i < $n; $j = $i++ ) {
+			[ $ax, $ay ] = $rings[0][ $i ];
+			[ $bx, $by ] = $rings[0][ $j ];
+			$f   = $ax * $by - $bx * $ay;
+			$cx += ( $ax + $bx ) * $f;
+			$cy += ( $ay + $by ) * $f;
+		}
+		$centroid = $cell( $cx / ( 6 * -$area ), $cy / ( 6 * -$area ), 0.0 );
+		$best     = $centroid[3] > $best[3] ? $centroid : $best;
+	}
+	while ( ! $queue->isEmpty() ) {
+		$c = $queue->extract();
+		if ( $c[3] > $best[3] ) {
+			$best = $c;
+		}
+		if ( $c[4] - $best[3] <= $precision ) {
+			continue;
+		}
+		$h = $c[2] / 2;
+		foreach ( [ [ -1, -1 ], [ 1, -1 ], [ -1, 1 ], [ 1, 1 ] ] as [ $dx, $dy ] ) {
+			$n = $cell( $c[0] + $dx * $h, $c[1] + $dy * $h, $h );
+			$queue->insert( $n, $n[4] );
+		}
+	}
+	return [ $best[0], $best[1] ];
 }
 
 /**
@@ -139,10 +249,12 @@ function wmwp_area_map_paths_update( array $overlays ): void {
 
 /**
  * Configurazione del tema (filter `wmwp_area_map_config`): fasce di numero di percorsi (`min`, `max` o null, `class`,
- * `label`) e indirizzo dei percorsi di un'area (`link`, callable( int $layer_id, string $lang ): ?string). Senza
- * filter: una fascia sola e nessun link.
+ * `label`), indirizzo dei percorsi di un'area (`link`, callable( int $layer_id, string $lang ): ?string), etichetta
+ * sopra il nome nella card (`card_tag`), riga dopo il numero di percorsi della card (`count_detail`, callable( int
+ * $layer_id, ?int $count, string $lang ): string, per esempio « · di cui 87 sentieri del catasto») e testo d'aiuto
+ * dell'elenco (`list_help`). Senza filter: una fascia sola, nessun link, nessuna etichetta né riga né aiuto.
  *
- * @return array{bands: list<array{min: int, max: ?int, class: string, label: string}>, link: ?callable}
+ * @return array{bands: list<array{min: int, max: ?int, class: string, label: string}>, link: ?callable, card_tag: string, count_detail: ?callable, list_help: string}
  */
 function wmwp_area_map_config(): array {
 	$config = (array) apply_filters(
@@ -160,8 +272,11 @@ function wmwp_area_map_config(): array {
 		]
 	);
 	return [
-		'bands' => array_values( array_filter( (array) ( $config['bands'] ?? [] ), 'is_array' ) ),
-		'link'  => is_callable( $config['link'] ?? null ) ? $config['link'] : null,
+		'bands'        => array_values( array_filter( (array) ( $config['bands'] ?? [] ), 'is_array' ) ),
+		'link'         => is_callable( $config['link'] ?? null ) ? $config['link'] : null,
+		'card_tag'     => is_string( $config['card_tag'] ?? null ) ? $config['card_tag'] : '',
+		'count_detail' => is_callable( $config['count_detail'] ?? null ) ? $config['count_detail'] : null,
+		'list_help'    => is_string( $config['list_help'] ?? null ) ? $config['list_help'] : '',
 	];
 }
 
@@ -239,8 +354,14 @@ function wmwp_area_map( array $args = [] ): string {
 		$areas[]     = [
 			'layer_id'         => $id,
 			'd'                => (string) $path['d'],
+			// Punto del numero: il polo dell'area (path del cron), o il centro del riquadro per i path di prima
+			'lx'               => (int) ( $path['lx'] ?? round( (float) ( $path['cx'] ?? 0 ) ) ),
+			'ly'               => (int) ( $path['ly'] ?? round( (float) ( $path['cy'] ?? 0 ) ) ),
 			'count'            => $count,
 			'count_text'       => null === $count ? '' : wmwp_area_map_count_text( $count ),
+			'number'           => null === $count ? '' : number_format_i18n( $count ),
+			'word'             => null === $count ? '' : _n( 'route', 'routes', $count, 'wp-package' ),
+			'detail'           => null !== $count && $config['count_detail'] ? (string) ( $config['count_detail'] )( $id, $count, $lang ) : '',
 			'band_class'       => null === $count ? 'wmwp-area-map__area--nodata' : (string) ( $band['class'] ?? '' ),
 			'title'            => $name,
 			'title_lang'       => '' !== $title['text'] ? $title['lang'] : $names[ $id ]['label_lang'],
@@ -258,12 +379,21 @@ function wmwp_area_map( array $args = [] ): string {
 		/* translators: %s: area name followed by its number of routes */
 		$areas[ $i ]['status'] = sprintf( __( 'Selected area: %s', 'wp-package' ), $areas[ $i ]['label'] );
 	}
+	// Area scelta all'inizio: quella con più percorsi (a parità, la prima in ordine geografico)
+	$selected = $areas[0];
+	foreach ( $areas as $area ) {
+		if ( (int) $area['count'] > (int) $selected['count'] ) {
+			$selected = $area;
+		}
+	}
 	$prefix = sanitize_html_class( (string) ( $args['id'] ?? '' ) ?: 'wmwp-area-map' );
 	wp_enqueue_style( 'wmwp-area-map' );
 	wp_enqueue_script( 'wmwp-area-map' );
 	$vars = [
 		'areas'    => $areas,
-		'selected' => $areas[0],
+		'selected' => $selected,
+		'tag'      => $config['card_tag'],
+		'help'     => $config['list_help'],
 		'bands'    => null === $counts ? [] : $config['bands'],
 		'view_box' => (string) $map['view_box'],
 		'ids'      => [
