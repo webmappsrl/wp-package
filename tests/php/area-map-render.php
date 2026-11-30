@@ -1,0 +1,200 @@
+<?php
+/**
+ * Test (oc:9005): mappa delle aree di un overlay. wmwp_area_map() disegna le aree dai path preparati dal cron, in
+ * ordine geografico, come pulsanti con lo stato «premuto» (la prima premuta), con la card dell'area scelta, la legenda
+ * delle fasce del tema (filter `wmwp_area_map_config`) e l'elenco in un <details>; un'area con 0 percorsi non ha link;
+ * i testi del layer escono come testo, con `lang` quando sono nella lingua di ripiego; senza copia delle tracce niente
+ * numeri; un overlay chiesto che non c'è più lascia il posto al primo con aree, con una riga di log.
+ * Fixture: tests/fixtures/overlay-shared-border.geojson.
+ * Si lancia con: wp eval-file tests/php/area-map-render.php
+ * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1. Rimette le opzioni com'erano.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$failures = [];
+$check    = function ( bool $ok, string $what ) use ( &$failures ) {
+	if ( ! $ok ) {
+		$failures[] = $what;
+	}
+};
+
+$saved = [];
+foreach ( [ WMWP_OPTION_SHARD, WMWP_OPTION_APP_ID, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_TRACKS_COUNTS_OPTION ] as $name ) {
+	$saved[ $name ] = get_option( $name, null );
+}
+$config_filter = fn( array $config ): array => [
+	'bands' => [
+		[ 'min' => 0, 'max' => 0, 'class' => 'band-0', 'label' => 'none' ],
+		[ 'min' => 1, 'max' => null, 'class' => 'band-1', 'label' => '1 or more' ],
+	],
+	'link'         => fn( int $layer, string $lang ): ?string => 'https://site.test/search/?layer=' . $layer,
+	'card_tag'     => 'Territorial area',
+	'count_detail' => fn( int $layer, ?int $count, string $lang ): string => 1 === $layer ? ' · of which 1 trail' : '',
+	'list_help'    => 'Routes per area.',
+];
+$log_file = wp_tempnam( 'area-map-log' );
+$old_log  = ini_get( 'error_log' );
+$restore  = function () use ( $saved, $config_filter, $old_log, $log_file ) {
+	restore_previous_locale();
+	remove_filter( 'wmwp_area_map_config', $config_filter );
+	ini_set( 'error_log', (string) $old_log );
+	@unlink( $log_file );
+	foreach ( $saved as $name => $value ) {
+		null === $value ? delete_option( $name ) : update_option( $name, $value, false );
+	}
+};
+set_exception_handler(
+	function ( Throwable $e ) use ( $restore ) {
+		$restore();
+		echo 'FAIL: errore nel test: ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ")\n";
+		exit( 1 );
+	}
+);
+add_filter( 'wmwp_area_map_config', $config_filter );
+// I testi del plugin si controllano in inglese, la lingua di base, qualunque sia la lingua del sito
+switch_to_locale( 'en_US' );
+
+$url = 'http://shard.test/fc/2.geojson';
+update_option( WMWP_OPTION_SHARD, 'forestasdev' );
+update_option( WMWP_OPTION_APP_ID, 1 );
+update_option(
+	WMWP_APP_CONFIG_OPTION,
+	[
+		'url'    => wmwp_app_config_url(),
+		'config' => [
+			'MAP' => [
+				'layers'   => [
+					[ 'id' => 1, 'title' => [ 'it' => 'Nord', 'en' => 'North' ], 'description' => [ 'it' => 'Monti <b>alti</b>' ], 'feature_image' => 'https://img.test/1.jpg' ],
+					[ 'id' => 2, 'title' => [ 'it' => 'Sud' ], 'description' => [ 'it' => 'Pianura' ] ],
+				],
+				'controls' => [ 'overlays' => [ [ 'label' => [ 'it' => 'Aree geografiche' ], 'type' => 'button', 'url' => $url ] ] ],
+			],
+		],
+	],
+	false
+);
+update_option( WMWP_APP_OVERLAY_LAYERS_OPTION, [ $url => [ 2, 1 ] ], false );
+$collection = json_decode( (string) file_get_contents( WMWP_PATH . 'tests/fixtures/overlay-shared-border.geojson' ), true );
+$areas      = array_values( array_filter( wmwp_app_overlay_areas_from( $collection ), fn( array $a ): bool => in_array( (int) $a['layer_id'], [ 1, 2 ], true ) ) );
+wmwp_area_map_paths_update( [ $url => [ 'areas' => $areas ] ] );
+update_option( WMWP_TRACKS_COPY_OPTION, [ [ 'id' => 1 ] ], false );
+// Con le regole del tema attivo, come un commit vero: senza, wmwp_tracks_counts() li ricalcolerebbe dalla copia di prova
+update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( [ [ 'id' => 1, 'layers' => [ 1 ] ], [ 'id' => 2, 'layers' => [ 1 ] ] ], (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ), false );
+
+$html = wmwp_area_map(
+	[
+		'overlay' => $url,
+		'lang'    => 'en',
+	]
+);
+
+// Aree: pulsanti in ordine geografico, la prima premuta
+preg_match_all( '/<a [^>]*role="button"[^>]*>/', $html, $buttons );
+$check( 2 === count( $buttons[0] ), 'due aree come pulsanti: ' . count( $buttons[0] ) );
+$check( false !== strpos( $buttons[0][0] ?? '', 'aria-pressed="true"' ) && false !== strpos( $buttons[0][1] ?? '', 'aria-pressed="false"' ), 'la prima area premuta, la seconda no' );
+$check( false !== strpos( $buttons[0][0] ?? '', 'data-wmwp-area="1"' ), 'Nord (più a nord) per prima: ' . ( $buttons[0][0] ?? '' ) );
+$check( false !== strpos( $buttons[0][0] ?? '', 'aria-label="North, 2 routes"' ), 'nome e numero per lo screen reader: ' . ( $buttons[0][0] ?? '' ) );
+$check( false !== strpos( $buttons[0][0] ?? '', 'band-1' ) && false !== strpos( $buttons[0][1] ?? '', 'band-0' ), 'fasce del tema' );
+
+// Card, legenda, link di salto, messaggio di stato
+$check( false !== strpos( $html, 'Skip the areas map' ), 'link per saltare la mappa' );
+$check( false !== strpos( $html, 'role="status"' ), 'messaggio di stato' );
+$check( false !== strpos( $html, '1 or more' ), 'legenda delle fasce' );
+$check( false !== strpos( $html, 'https://site.test/search/?layer=1' ), 'link ai percorsi della prima area' );
+$check( false !== strpos( $html, 'Monti &lt;b&gt;alti&lt;/b&gt;' ) && false === strpos( $html, 'Monti <b>' ), 'descrizione come testo' );
+$check( 1 === preg_match( '/lang="it"[^>]*>Monti/', $html ), 'descrizione italiana su pagina inglese con lang="it"' );
+
+// Numeri dentro le aree (decorativi: nome e numero sono nel pulsante), legenda con l'area scelta
+$check( false !== strpos( $html, '<g class="wmwp-area-map__numbers" aria-hidden="true">' ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">2</text>#', $html ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">0</text>#', $html ), 'numero di percorsi dentro ogni area' );
+$check( false !== strpos( $html, 'wmwp-area-map__swatch--selected' ) && false !== strpos( $html, 'selected area' ), 'legenda con l\'area scelta' );
+// Card: etichetta e riga in più del tema, numero e parola separati
+$check( false !== strpos( $html, '<span class="wmwp-area-map__card-tag">Territorial area</span>' ), 'etichetta della card dal tema' );
+$check( 1 === preg_match( '#<b class="wmwp-area-map__card-number" data-wmwp-area-card="number">2</b> <span data-wmwp-area-card="word">routes</span><span data-wmwp-area-card="detail"> · of which 1 trail</span>#', $html ), 'numero, parola e riga del tema nella card' );
+$check( false !== strpos( $html, '"number":"2"' ) && false !== strpos( $html, '"word":"routes"' ) && false !== strpos( $html, '"detail":" · of which 1 trail"' ), 'numero, parola e riga nei dati del JS' );
+$check( false !== strpos( $html, '<p class="wmwp-area-map__list-help">Routes per area.</p>' ), 'aiuto dell\'elenco dal tema' );
+// Area scelta all'inizio: quella con più percorsi, anche se non è la prima in ordine geografico
+update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( [ [ 'id' => 1, 'layers' => [ 1 ] ], [ 'id' => 2, 'layers' => [ 2 ] ], [ 'id' => 3, 'layers' => [ 2 ] ] ], (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ), false );
+$most = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+preg_match_all( '/<a [^>]*role="button"[^>]*>/', $most, $most_buttons );
+$check( false !== strpos( $most_buttons[0][1] ?? '', 'aria-pressed="true"' ) && false !== strpos( $most_buttons[0][0] ?? '', 'aria-pressed="false"' ), 'scelta all\'inizio l\'area con più percorsi' );
+update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( [ [ 'id' => 1, 'layers' => [ 1 ] ], [ 'id' => 2, 'layers' => [ 1 ] ] ], (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ), false );
+
+// Elenco: in <details>, l'area a 0 percorsi senza link
+$check( false !== strpos( $html, '<details' ), 'elenco in un details' );
+$check( false === strpos( $html, 'https://site.test/search/?layer=2' ), 'nessun link per l\'area con 0 percorsi' );
+
+// Dati per il JS: stato già tradotto per ogni area
+$check( false !== strpos( $html, 'Selected area: North, 2 routes' ), 'messaggio di stato tradotto nei dati del JS' );
+
+// Due mappe nella stessa pagina senza id: prefissi diversi, così skip link e aria non puntano alla prima (review
+// oc:9005, C3); un id fatto solo di caratteri non validi non lascia il prefisso vuoto
+$second = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+preg_match( '/class="wmwp-area-map" id="([^"]+)"/', $html, $first_root );
+preg_match( '/class="wmwp-area-map" id="([^"]+)"/', $second, $second_root );
+$check( isset( $first_root[1], $second_root[1] ) && $first_root[1] !== $second_root[1] && false !== strpos( $second, 'href="#' . $second_root[1] . '-end"' ), 'due mappe senza id: prefissi diversi: ' . wp_json_encode( [ $first_root[1] ?? null, $second_root[1] ?? null ] ) );
+$invalid = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en', 'id' => '!!' ] );
+$check( 1 === preg_match( '/class="wmwp-area-map" id="wmwp-area-map[^"]*"/', $invalid ), 'id non valido: prefisso predefinito' );
+
+// Link e immagine nei dati del JS ripuliti come nel template: un link «javascript:» non arriva (review oc:9005, C4)
+$bad_link = fn( array $config ): array => [ 'link' => fn( int $layer, string $lang ): ?string => 'javascript:alert(1)' ] + $config;
+add_filter( 'wmwp_area_map_config', $bad_link, 20 );
+$bad = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+remove_filter( 'wmwp_area_map_config', $bad_link, 20 );
+$check( false === stripos( $bad, 'javascript:' ), 'link «javascript:» né nel markup né nei dati del JS' );
+
+// Elenco in ordine alfabetico senza badare a maiuscole e accenti: «alto» prima di «Sud» (review oc:9005, C5)
+$lower = get_option( WMWP_APP_CONFIG_OPTION );
+$plain = $lower;
+$lower['config']['MAP']['layers'][0]['title'] = [ 'en' => 'alto' ];
+update_option( WMWP_APP_CONFIG_OPTION, $lower, false );
+$sorted_html = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+update_option( WMWP_APP_CONFIG_OPTION, $plain, false );
+$list_part = (string) strstr( $sorted_html, '<details' );
+$check( false !== strpos( $list_part, '>alto<' ) && strpos( $list_part, '>alto<' ) < strpos( $list_part, '>Sud<' ), 'elenco: «alto» prima di «Sud»' );
+
+// Primo overlay del config.json senza aree: il ripiego salta a quello con aree (review oc:9005, C11)
+$with_empty = get_option( WMWP_APP_CONFIG_OPTION );
+$plain      = $with_empty;
+array_unshift( $with_empty['config']['MAP']['controls']['overlays'], [ 'label' => [ 'it' => 'Vuoto' ], 'type' => 'button', 'url' => 'http://shard.test/fc/empty.geojson' ] );
+update_option( WMWP_APP_CONFIG_OPTION, $with_empty, false );
+$skip_empty = wmwp_area_map( [ 'lang' => 'it' ] );
+update_option( WMWP_APP_CONFIG_OPTION, $plain, false );
+$check( false !== strpos( $skip_empty, 'data-wmwp-area="1"' ), 'primo overlay senza aree: mappa del primo con aree' );
+
+// Overlay chiesto che non c'è più: il primo con aree, e una riga di log
+ini_set( 'error_log', $log_file );
+$fallback = wmwp_area_map(
+	[
+		'overlay' => 'http://shard.test/fc/missing.geojson',
+		'lang'    => 'it',
+	]
+);
+wmwp_area_map( [ 'overlay' => 'http://shard.test/fc/missing.geojson', 'lang' => 'it' ] );
+ini_set( 'error_log', (string) $old_log );
+$check( false !== strpos( $fallback, 'data-wmwp-area="1"' ), 'ripiego sul primo overlay con aree' );
+$check( 1 === substr_count( (string) file_get_contents( $log_file ), 'missing.geojson' ), 'una sola riga di log per l\'overlay sparito, non una a ogni visita' );
+delete_transient( 'wmwp_area_map_missing_' . md5( 'http://shard.test/fc/missing.geojson' ) );
+
+// Senza copia delle tracce: niente numeri, aree senza fascia
+delete_option( WMWP_TRACKS_COPY_OPTION );
+$nodata = wmwp_area_map( [ 'lang' => 'it' ] );
+$check( false !== strpos( $nodata, 'wmwp-area-map__area--nodata' ) && false === strpos( $nodata, 'percorsi"' ) && false === strpos( $nodata, 'routes"' ), 'senza copia niente numeri' );
+// R6: «nessun dato» al posto del numero, e niente legenda delle fasce (review oc:9005, C2 e C11)
+$nodata_en = wmwp_area_map( [ 'lang' => 'en' ] );
+$check( false !== strpos( $nodata_en, '<span data-wmwp-area-card="word">no data</span>' ) && false !== strpos( $nodata_en, '"word":"no data"' ), 'senza copia «no data» nella card e nei dati del JS' );
+$check( false === strpos( $nodata_en, 'wmwp-area-map__legend' ), 'senza copia niente legenda' );
+$check( 1 === preg_match( '#<details.*>North</span><span class="wmwp-area-map__list-count">no data</span>#s', $nodata_en ), 'senza copia «no data» anche nell\'elenco' );
+
+// Senza path (cron non ancora passato): niente mappa
+delete_option( WMWP_AREA_MAP_PATHS_OPTION );
+$check( '' === wmwp_area_map( [ 'lang' => 'it' ] ), 'senza path nessun markup' );
+
+$restore();
+if ( $failures ) {
+	echo 'FAIL: ' . implode( "\nFAIL: ", $failures ) . "\n";
+	exit( 1 );
+}
+echo "PASS\n";

@@ -199,7 +199,24 @@ function wmwp_app_overlays_refresh(): bool {
 	if ( $changed ) {
 		wmwp_poi_layers_compute();
 	}
+	// Overlay salvati: chi usa le geometrie (la mappa delle aree, oc:9005) le prepara qui, dove si sono appena lette
+	do_action( 'wmwp_app_overlays_saved', $out, $changed );
 	return $ok;
+}
+
+/**
+ * Layer di `MAP.layers` del config.json per id (oc:9005).
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function wmwp_app_layers_by_id( array $config ): array {
+	$layers = [];
+	foreach ( (array) ( $config['MAP']['layers'] ?? [] ) as $layer ) {
+		if ( is_array( $layer ) && is_numeric( $layer['id'] ?? null ) ) {
+			$layers[ (int) $layer['id'] ] = $layer;
+		}
+	}
+	return $layers;
 }
 
 /**
@@ -208,13 +225,7 @@ function wmwp_app_overlays_refresh(): bool {
  * @return array<int, mixed>
  */
 function wmwp_app_layer_names( array $config ): array {
-	$names = [];
-	foreach ( (array) ( $config['MAP']['layers'] ?? [] ) as $layer ) {
-		if ( is_array( $layer ) && is_numeric( $layer['id'] ?? null ) ) {
-			$names[ (int) $layer['id'] ] = $layer['name'] ?? $layer['title'] ?? [];
-		}
-	}
-	return $names;
+	return array_map( fn( array $layer ) => $layer['name'] ?? $layer['title'] ?? [], wmwp_app_layers_by_id( $config ) );
 }
 
 /**
@@ -235,7 +246,7 @@ function wmwp_app_overlay_layer_ids( array $overlays ): array {
  * Overlay con almeno un'area il cui `layer_id` sta in `MAP.layers`, nell'ordine del config.json. `id` è la posizione
  * dell'overlay nell'elenco; le aree hanno il nome del layer.
  *
- * @return list<array{id: string, label: string, label_lang: ?string, areas: list<array{layer_id: int, label: string, label_lang: ?string}>}>
+ * @return list<array{id: string, url: string, label: string, label_lang: ?string, areas: list<array{layer_id: int, label: string, label_lang: ?string}>}>
  */
 function wmwp_app_overlays( string $lang ): array {
 	$config = wmwp_app_config();
@@ -272,6 +283,8 @@ function wmwp_app_overlays( string $lang ): array {
 		$title = wmwp_app_label( $list[ $index ]['label'] ?? [], $lang );
 		$out[] = [
 			'id'         => (string) $index,
+			// L'indirizzo del geojson: cambia fra ambienti, ma su un sito è la chiave stabile dell'overlay (oc:9005)
+			'url'        => (string) $url,
 			'label'      => $title['text'],
 			'label_lang' => $title['lang'],
 			'areas'      => $areas,

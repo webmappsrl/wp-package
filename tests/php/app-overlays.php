@@ -21,7 +21,7 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 };
 
 $saved = [];
-foreach ( [ WMWP_OPTION_SHARD, WMWP_OPTION_APP_ID, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_POI_SEARCH_OPTION ] as $name ) {
+foreach ( [ WMWP_OPTION_SHARD, WMWP_OPTION_APP_ID, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_AREA_MAP_PATHS_OPTION ] as $name ) {
 	$saved[ $name ] = get_option( $name, null );
 }
 // Option vere rimesse com'erano alla fine, anche se il test si interrompe con un errore (un errore fatale di WordPress

@@ -1,0 +1,20 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": { "layer_id": 2, "name": "Sud" },
+      "geometry": { "type": "Polygon", "coordinates": [ [ [ 9.0, 40.0 ], [ 9.1, 40.0 ], [ 9.1, 40.1 ], [ 9.05, 40.1 ], [ 9.0, 40.1 ], [ 9.0, 40.0 ] ] ] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "layer_id": 1, "name": "Nord" },
+      "geometry": { "type": "Polygon", "coordinates": [ [ [ 9.0, 40.1 ], [ 9.05, 40.1 ], [ 9.1, 40.1 ], [ 9.1, 40.2 ], [ 9.0, 40.2 ], [ 9.0, 40.1 ] ] ] }
+    },
+    {
+      "type": "Feature",
+      "properties": { "layer_id": 3, "name": "Isole" },
+      "geometry": { "type": "MultiPolygon", "coordinates": [ [ [ [ 9.2, 40.0 ], [ 9.25, 40.0 ], [ 9.25, 40.05 ], [ 9.2, 40.0 ] ] ], [ [ [ 9.3, 40.0 ], [ 9.35, 40.0 ], [ 9.35, 40.05 ], [ 9.3, 40.0 ] ] ] ] }
+    }
+  ]
+}

@@ -52,7 +52,8 @@ set_transient( WMWP_WEBAPP_REDIRECTS_KEY, [ 'mappa.esempio.it' => [ 'shard' => '
 $check( 'https://1.forestasdev.webmapp.it/' === wmwp_webapp_url(), 'dev: https://1.forestasdev.webmapp.it/ (' . wmwp_webapp_url() . ')' );
 $check( 'https://1.forestasdev.webmapp.it/#/map?track=312' === wmwp_webapp_url( 'track', 312 ), 'focus su una traccia' );
 $check( 'https://1.forestasdev.webmapp.it/#/map?poi=7' === wmwp_webapp_url( 'poi', 7 ), 'focus su un POI' );
-$check( 'https://1.forestasdev.webmapp.it/' === wmwp_webapp_url( 'layer', 7 ) && 'https://1.forestasdev.webmapp.it/' === wmwp_webapp_url( 'track', 0 ), 'tipo sconosciuto o id non valido: solo la mappa' );
+$check( 'https://1.forestasdev.webmapp.it/#/map?layer=7' === wmwp_webapp_url( 'layer', 7 ), 'un layer aperto (parametro layer di wm-core)' );
+$check( 'https://1.forestasdev.webmapp.it/' === wmwp_webapp_url( 'area', 7 ) && 'https://1.forestasdev.webmapp.it/' === wmwp_webapp_url( 'track', 0 ), 'tipo sconosciuto o id non valido: solo la mappa' );
 
 // 3. Dominio proprio dai redirects per lo shard e l'app configurati
 update_option( WMWP_OPTION_SHARD, 'forestas' );
