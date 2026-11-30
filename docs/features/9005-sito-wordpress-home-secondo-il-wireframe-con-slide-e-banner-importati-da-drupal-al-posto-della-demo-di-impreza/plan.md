@@ -138,6 +138,8 @@ colori, numeri ed etichette. Il tema configura con filter (`wmwp_tracks_count_ru
 
 ### Task 4: Mappa delle aree, card ed elenco ([R1](overview.md#r1), [R2](overview.md#r2), [R3](overview.md#r3), [R6](overview.md#r6))
 
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-4-mappa-delle-aree-card-ed-elenco)
+
 **File:**
 - Modifica: `includes/area-map.php`
 - Crea: `templates/area-map.php`, `templates/area-map-card.php`, `templates/area-map-list.php`,

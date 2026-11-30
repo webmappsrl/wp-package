@@ -199,11 +199,24 @@ function wmwp_app_overlays_refresh(): bool {
 	if ( $changed ) {
 		wmwp_poi_layers_compute();
 	}
-	// Path della mappa delle aree (oc:9005): solo qui si leggono le geometrie
-	if ( $changed || ! is_array( get_option( WMWP_AREA_MAP_PATHS_OPTION, null ) ) ) {
-		wmwp_area_map_paths_update( $out );
-	}
+	// Overlay salvati: chi usa le geometrie (la mappa delle aree, oc:9005) le prepara qui, dove si sono appena lette
+	do_action( 'wmwp_app_overlays_saved', $out, $changed );
 	return $ok;
+}
+
+/**
+ * Layer di `MAP.layers` del config.json per id (oc:9005).
+ *
+ * @return array<int, array<string, mixed>>
+ */
+function wmwp_app_layers_by_id( array $config ): array {
+	$layers = [];
+	foreach ( (array) ( $config['MAP']['layers'] ?? [] ) as $layer ) {
+		if ( is_array( $layer ) && is_numeric( $layer['id'] ?? null ) ) {
+			$layers[ (int) $layer['id'] ] = $layer;
+		}
+	}
+	return $layers;
 }
 
 /**
@@ -212,13 +225,7 @@ function wmwp_app_overlays_refresh(): bool {
  * @return array<int, mixed>
  */
 function wmwp_app_layer_names( array $config ): array {
-	$names = [];
-	foreach ( (array) ( $config['MAP']['layers'] ?? [] ) as $layer ) {
-		if ( is_array( $layer ) && is_numeric( $layer['id'] ?? null ) ) {
-			$names[ (int) $layer['id'] ] = $layer['name'] ?? $layer['title'] ?? [];
-		}
-	}
-	return $names;
+	return array_map( fn( array $layer ) => $layer['name'] ?? $layer['title'] ?? [], wmwp_app_layers_by_id( $config ) );
 }
 
 /**

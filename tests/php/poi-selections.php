@@ -164,10 +164,25 @@ remove_filter( 'wmwp_poi_selections', $pin_sel, 20 );
 wmwp_poi_selections_refresh();
 $check( [ 40, 43, 44 ] === $ids( wmwp_poi_selection( 'home', 'it' ) ), 'scelte tolte: di nuovo la regola' );
 
+// Nomi dei POI per id, per il tema (campo dei POI scelti dalla redazione): solo gli id della copia, nella lingua o in
+// italiano; null senza copia (review oc:9005, C3 di wp-forestas)
+$names = wmwp_poi_names( [ 42, 999, 40 ], 'en' );
+$check( [ 42 => 'Solo italiano', 40 => 'POI 40 en' ] === $names, 'nomi dei POI per id, con il ripiego italiano: ' . wp_json_encode( $names ) );
+
+// Selezione dichiarata dal tema dopo l'ultima scrittura della copia (tema aggiornato): si ricalcola alla prima
+// lettura, senza che il tema cancelli l'option del plugin (review oc:9005, C1)
+$late_sel = fn( array $list ): array => $list + [ 'late' => [ 'order' => 'forestas.created_at', 'limit' => 1, 'image' => 'never' ] ];
+add_filter( 'wmwp_poi_selections', $late_sel );
+$late = wmwp_poi_selection( 'late', 'it' );
+remove_filter( 'wmwp_poi_selections', $late_sel );
+$check( is_array( $late ) && 1 === count( $late ), 'selezione dichiarata dopo la copia: calcolata alla prima lettura: ' . wp_json_encode( $late ) );
+wmwp_poi_selections_refresh();
+
 // Selezione che il tema non ha dichiarato, e copia assente
 $check( null === wmwp_poi_selection( 'missing', 'it' ), 'selezione non dichiarata: null' );
 delete_option( WMWP_POI_SEARCH_OPTION );
 $check( null === wmwp_poi_selection( 'home', 'it' ), 'senza copia: null' );
+$check( null === wmwp_poi_names( [ 20 ], 'it' ), 'nomi dei POI senza copia: null' );
 
 $restore();
 if ( $failures ) {

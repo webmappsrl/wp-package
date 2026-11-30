@@ -1,0 +1,46 @@
+<?php
+/**
+ * Test (oc:9005): l'eliminazione del plugin cancella anche le option e i transient nati con la mappa delle aree, i
+ * conteggi della copia delle tracce e le selezioni di POI. Senza, dopo una reinstallazione wmwp_tracks_counts() e
+ * wmwp_poi_selection() restituirebbero dati vecchi senza la copia (R4). Non lancia uninstall.php, che cancella anche
+ * lo storico dei percorsi: controlla l'elenco di uninstall-cleanup.php e la cancellazione dei transient per prefisso.
+ * Si lancia con: wp eval-file tests/php/uninstall.php
+ * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1.
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+$failures = [];
+$check    = function ( bool $ok, string $what ) use ( &$failures ) {
+	if ( ! $ok ) {
+		$failures[] = $what;
+	}
+};
+
+require_once dirname( __DIR__, 2 ) . '/uninstall-cleanup.php';
+
+$options = wmwp_uninstall_options();
+foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION ] as $option ) {
+	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
+}
+$check( in_array( 'wmwp_area_map_missing_', wmwp_uninstall_transient_prefixes(), true ), 'transient della mappa senza overlay fra quelli cancellati' );
+
+// Cancellazione per prefisso: via i transient del prefisso (valore e scadenza), restano gli altri
+set_transient( 'wmwp_area_map_missing_testuninstall', 1, 60 );
+set_transient( 'wmwp_other_testuninstall', 1, 60 );
+wmwp_uninstall_delete_transients( 'wmwp_area_map_missing_' );
+wp_cache_delete( '_transient_wmwp_area_map_missing_testuninstall', 'options' );
+wp_cache_delete( 'alloptions', 'options' );
+global $wpdb;
+$left = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options} WHERE option_name LIKE '%wmwp\\_area\\_map\\_missing\\_testuninstall'" );
+$check( 0 === $left, 'transient del prefisso cancellati, con la scadenza: ' . $left );
+$check( 1 === (int) get_transient( 'wmwp_other_testuninstall' ), 'transient di un altro prefisso intatto' );
+delete_transient( 'wmwp_other_testuninstall' );
+
+if ( $failures ) {
+	echo 'FAIL: ' . implode( "\nFAIL: ", $failures ) . "\n";
+	exit( 1 );
+}
+echo "PASS\n";

@@ -17,6 +17,14 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
   (somma di `distance`), le tracce di ogni layer per termine (`layer_terms`), gli stessi conteggi per tipo di percorso (`by_kind`) e la
   data di accettazione della copia;
   si riscrivono a ogni scrittura della copia (oc:9005).
+- Eliminazione del plugin: cancella anche path della mappa delle aree, conteggi della copia delle tracce, selezioni di
+  POI e transient della mappa (`uninstall-cleanup.php`) (oc:9005).
+- `wmwp_tracks_counts_refresh()`: conteggi ricalcolati dalla copia salvata con la stessa data di accettazione, che ora
+  scrive solo il commit; conteggi e selezioni si ricalcolano da soli quando il tema dichiara una regola o una selezione
+  nuova (oc:9005).
+- `wmwp_poi_names( $ids, $lang )`, `wmwp_app_layers_by_id()`, azione `wmwp_app_overlays_saved` (oc:9005).
+- Mappa delle aree: «nessun dato» senza copia delle tracce, prefissi diversi per più mappe nella stessa pagina, link e
+  immagine ripuliti anche nei dati del JS, elenco in ordine alfabetico senza badare a maiuscole e accenti (oc:9005).
 - POI scelti dalla redazione nelle selezioni del tema (`pinned`, con `name_lang` per un POI senza traduzione) e
   `wmwp_poi_selections_refresh()` per ricalcolarle quando le scelte cambiano (oc:9005).
 - `wmwp_webapp_url( 'layer', $id )`: la webapp con un layer aperto (`#/map?layer=<id>`) (oc:9005).

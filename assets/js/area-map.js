@@ -32,10 +32,18 @@
 		function field( name ) {
 			return card.querySelector( '[data-wmwp-area-card="' + name + '"]' );
 		}
+		// Testo in un elemento della card, se c'è: un template del tema può toglierne qualcuno
+		function setText( name, text, lang ) {
+			var el = field( name );
+			if ( el ) {
+				el.textContent = text;
+				if ( undefined !== lang ) {
+					setLang( el, lang );
+				}
+			}
+		}
 		function select( el ) {
 			var item = data[ el.getAttribute( 'data-wmwp-area' ) ];
-			var title = field( 'title' );
-			var description = field( 'description' );
 			var image = field( 'image' );
 			var noImage = field( 'noimage' );
 			var link = field( 'link' );
@@ -45,28 +53,29 @@
 			areas.forEach( function ( area ) {
 				area.setAttribute( 'aria-pressed', area === el ? 'true' : 'false' );
 			} );
-			title.textContent = item.title;
-			setLang( title, item.title_lang );
-			field( 'number' ).textContent = item.number;
-			field( 'word' ).textContent = item.word;
-			field( 'detail' ).textContent = item.detail;
-			description.textContent = item.description;
-			setLang( description, item.description_lang );
-			if ( item.image ) {
-				image.src = item.image;
-				image.hidden = false;
-				noImage.hidden = true;
-			} else {
-				image.hidden = true;
-				image.removeAttribute( 'src' );
-				noImage.hidden = false;
+			setText( 'title', item.title, item.title_lang );
+			setText( 'number', item.number );
+			setText( 'word', item.word );
+			setText( 'detail', item.detail );
+			setText( 'description', item.description, item.description_lang );
+			if ( image ) {
+				if ( item.image ) {
+					image.src = item.image;
+				} else {
+					image.removeAttribute( 'src' );
+				}
+				image.hidden = ! item.image;
 			}
-			if ( item.link ) {
-				link.href = item.link;
-				link.hidden = false;
-			} else {
-				link.hidden = true;
-				link.removeAttribute( 'href' );
+			if ( noImage ) {
+				noImage.hidden = !! item.image;
+			}
+			if ( link ) {
+				if ( item.link ) {
+					link.href = item.link;
+				} else {
+					link.removeAttribute( 'href' );
+				}
+				link.hidden = ! item.link;
 			}
 			// Un solo annuncio: il nome e il numero di percorsi dell'area scelta
 			status.textContent = item.status;

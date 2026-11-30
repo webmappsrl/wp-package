@@ -3,20 +3,20 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.8.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package-dev\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-27T13:23:18+00:00\n"
+"POT-Creation-Date: 2026-11-30T10:40:45+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
 
 #. Plugin Name of the plugin
 #: index.php
-#: includes/settings.php:275
+#: includes/settings.php:276
 msgid "WP Package"
 msgstr ""
 
@@ -44,22 +44,18 @@ msgstr ""
 msgid "Routes"
 msgstr ""
 
-#. translators: %s: number of routes in an area
-#: includes/area-map.php:296
-#, php-format
-msgid "%s route"
-msgid_plural "%s routes"
-msgstr[0] ""
-msgstr[1] ""
+#: includes/area-map.php:360
+msgid "no data"
+msgstr ""
 
-#: includes/area-map.php:363
+#: includes/area-map.php:360
 msgid "route"
 msgid_plural "routes"
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %s: area name followed by its number of routes
-#: includes/area-map.php:380
+#: includes/area-map.php:387
 #, php-format
 msgid "Selected area: %s"
 msgstr ""
@@ -77,7 +73,7 @@ msgid "Detail not available"
 msgstr ""
 
 #: includes/grid.php:689
-#: includes/search-pois.php:440
+#: includes/search-pois.php:487
 msgid "Points of interest are not available right now."
 msgstr ""
 
@@ -108,12 +104,12 @@ msgstr ""
 msgid "Finish"
 msgstr ""
 
-#: includes/search-pois.php:601
+#: includes/search-pois.php:648
 #: includes/search.php:153
 msgid "Type"
 msgstr ""
 
-#: includes/search-pois.php:655
+#: includes/search-pois.php:702
 msgid "Point of interest"
 msgstr ""
 
@@ -166,7 +162,7 @@ msgid "Selected trails"
 msgstr ""
 
 #: includes/search.php:140
-#: includes/settings.php:315
+#: includes/settings.php:316
 msgid "Points of interest"
 msgstr ""
 
@@ -182,61 +178,61 @@ msgstr ""
 msgid "%s points of interest"
 msgstr ""
 
-#: includes/settings.php:280
+#: includes/settings.php:281
 msgid "Shard"
 msgstr ""
 
-#: includes/settings.php:283
-#: includes/settings.php:339
+#: includes/settings.php:284
+#: includes/settings.php:340
 msgid "— Select —"
 msgstr ""
 
-#: includes/settings.php:289
+#: includes/settings.php:290
 msgid "The shard list could not be loaded from wm-types."
 msgstr ""
 
-#: includes/settings.php:294
+#: includes/settings.php:295
 msgid "App ID"
 msgstr ""
 
-#: includes/settings.php:298
+#: includes/settings.php:299
 msgid "Elasticsearch API"
 msgstr ""
 
-#: includes/settings.php:299
+#: includes/settings.php:300
 msgid "not configured"
 msgstr ""
 
-#: includes/settings.php:302
+#: includes/settings.php:303
 msgid "Webapp"
 msgstr ""
 
-#: includes/settings.php:305
+#: includes/settings.php:306
 msgid "Leave empty to use the webapp of the shard and app above (a custom domain from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
 msgstr ""
 
-#: includes/settings.php:309
+#: includes/settings.php:310
 msgid "Detail pages"
 msgstr ""
 
-#: includes/settings.php:310
+#: includes/settings.php:311
 msgid "By default the address of a detail page starts with its type: for a track, the type the theme chooses (e.g. /trail/…; /track/ without one or when the theme chooses none) and for a point of interest its POI type (/poi/ without one). Under a page, every address starts with the path of that page."
 msgstr ""
 
-#: includes/settings.php:314
+#: includes/settings.php:315
 #: templates/search.php:70
 msgid "Tracks"
 msgstr ""
 
-#: includes/settings.php:329
+#: includes/settings.php:330
 msgid "Address under a page"
 msgstr ""
 
-#: includes/settings.php:332
+#: includes/settings.php:333
 msgid "Page"
 msgstr ""
 
-#: includes/settings.php:346
+#: includes/settings.php:347
 msgid "Set by the theme: changes here have no effect."
 msgstr ""
 
@@ -248,7 +244,7 @@ msgstr ""
 msgid "See the routes of the area"
 msgstr ""
 
-#: templates/area-map-list.php:18
+#: templates/area-map-list.php:19
 msgid "See the areas as a list"
 msgstr ""
 

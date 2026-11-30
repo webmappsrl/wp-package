@@ -73,8 +73,8 @@ function wmwp_tracks_copy_pending( ?array $hits = null, bool $reset = false ): ?
 
 /**
  * Scrive la copia in attesa: la chiama il rebuild dell'indice solo quando lo accetta. I conteggi li riscrive l'hook
- * dell'option (sotto) se la copia è cambiata; qui si aggiorna comunque la data di accettazione, perché una copia uguale
- * a quella di prima è comunque un dato verificato adesso.
+ * dell'option (sotto) se la copia è cambiata; la data di accettazione la scrive solo qui, anche con una copia uguale a
+ * quella di prima, che è comunque un dato verificato adesso.
  */
 function wmwp_tracks_copy_commit(): void {
 	$pending = wmwp_tracks_copy_pending();
@@ -87,6 +87,19 @@ function wmwp_tracks_copy_commit(): void {
 }
 
 /**
+ * Conteggi di una copia con la data di accettazione dei conteggi salvati, se c'è: un ricalcolo (copia scritta dal
+ * comando `load`, regole del tema cambiate) non è un'accettazione.
+ *
+ * @param list<array<string, mixed>> $copy Copia delle tracce.
+ * @return array<string, mixed>
+ */
+function wmwp_tracks_counts_keep_date( array $copy ): array {
+	$saved  = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
+	$counts = wmwp_tracks_counts_build( $copy, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) );
+	return is_array( $saved ) && isset( $saved['accepted_at'] ) ? [ 'accepted_at' => (int) $saved['accepted_at'] ] + $counts : $counts;
+}
+
+/**
  * Conteggi riscritti a ogni scrittura della copia (oc:9005), da qualunque parte arrivi: il rebuild, il comando
  * `wp wmwp tracks-copy load`, un test. Così i numeri delle pagine non restano indietro rispetto alla copia.
  *
@@ -94,7 +107,18 @@ function wmwp_tracks_copy_commit(): void {
  */
 function wmwp_tracks_counts_store( $copy ): void {
 	if ( is_array( $copy ) ) {
-		update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_build( $copy, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ), false );
+		update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_keep_date( $copy ), false );
+	}
+}
+
+/**
+ * Conteggi ricalcolati dalla copia salvata, con la stessa data di accettazione: per un tema che cambia le sue regole
+ * (filter `wmwp_tracks_count_rules`) senza aspettare la copia successiva. Senza copia non fa niente.
+ */
+function wmwp_tracks_counts_refresh(): void {
+	$copy = wmwp_tracks_copy();
+	if ( null !== $copy ) {
+		update_option( WMWP_TRACKS_COUNTS_OPTION, wmwp_tracks_counts_keep_date( $copy ), false );
 	}
 }
 add_action( 'add_option_' . WMWP_TRACKS_COPY_OPTION, fn( $option, $value ) => wmwp_tracks_counts_store( $value ), 10, 2 );
@@ -113,7 +137,7 @@ add_action( 'update_option_' . WMWP_TRACKS_COPY_OPTION, fn( $old, $value ) => wm
  *
  * @param list<array<string, mixed>>             $copy  Copia delle tracce.
  * @param array<string, callable(array): ?string> $rules Regole del tema (filter `wmwp_tracks_count_rules`).
- * @return array{total: int, terms: array<string, array<string, int>>, activities: array<string, int>, layers: array<int, int>, groups: array<string, array<string, int>>, names: array<string, array<string, array<string, string>>>, icons: array<string, string>, distances: array{terms: array<string, array<string, float>>, activities: array<string, float>}, layer_terms: array<int, array<string, array<string, int>>>, by_kind: array<string, array{terms: array, activities: array, distances: array}>, accepted_at: int}
+ * @return array{total: int, terms: array<string, array<string, int>>, activities: array<string, int>, layers: array<int, int>, groups: array<string, array<string, int>>, names: array<string, array<string, array<string, string>>>, icons: array<string, string>, distances: array{terms: array<string, array<string, float>>, activities: array<string, float>}, layer_terms: array<int, array<string, array<string, int>>>, by_kind: array<string, array{terms: array, activities: array, distances: array}>}
  */
 function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 	$counts     = [
@@ -127,7 +151,6 @@ function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 		'distances'   => [ 'terms' => [], 'activities' => [] ],
 		'layer_terms' => [],
 		'by_kind'     => [],
-		'accepted_at' => time(),
 	];
 	$identifier = fn( $term ): string => is_array( $term ) ? (string) ( $term['identifier'] ?? '' ) : ( is_scalar( $term ) ? (string) $term : '' );
 	$kind_family = wmwp_track_kind_taxonomy();
@@ -197,25 +220,28 @@ function wmwp_tracks_counts_build( array $copy, array $rules ): array {
 }
 
 /**
- * Conteggi dell'ultima copia accettata (forma di wmwp_tracks_counts_build()), null se la copia non c'è ancora: «nessun
- * dato», mai zero.
+ * Conteggi dell'ultima copia accettata (forma di wmwp_tracks_counts_build(), con `accepted_at` quando la copia è
+ * passata da un commit), null se la copia non c'è ancora: «nessun dato», mai zero.
  *
  * @return array<string, mixed>|null
  */
 function wmwp_tracks_counts(): ?array {
-	// Prima l'option piccola: la copia (più di 1 MB) si legge solo se i conteggi mancano
+	// Prima l'option piccola: la copia (più di 1 MB) si legge solo se i conteggi mancano o non hanno una regola che il
+	// tema dichiara adesso (tema aggiornato dopo l'ultima copia)
 	$counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
-	if ( is_array( $counts ) ) {
+	$rules  = array_map( 'strval', array_keys( (array) apply_filters( 'wmwp_tracks_count_rules', [] ) ) );
+	if ( is_array( $counts ) && ! array_diff( $rules, array_map( 'strval', array_keys( (array) ( $counts['groups'] ?? [] ) ) ) ) ) {
 		return $counts;
 	}
 	$copy = wmwp_tracks_copy();
 	if ( null === $copy ) {
 		return null;
 	}
-	// Copia salvata da una versione senza conteggi: si calcolano una volta, senza aspettare il rebuild orario
-	$counts = wmwp_tracks_counts_build( $copy, (array) apply_filters( 'wmwp_tracks_count_rules', [] ) );
-	update_option( WMWP_TRACKS_COUNTS_OPTION, $counts, false );
-	return $counts;
+	// Copia salvata da una versione senza conteggi, o regola nuova: si calcolano una volta, senza aspettare il rebuild
+	// orario, con la data dell'ultima accettazione se c'è
+	wmwp_tracks_counts_refresh();
+	$counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
+	return is_array( $counts ) ? $counts : null;
 }
 // Copia cancellata (WordPress azzerato, comando refresh): i conteggi vanno con lei
 add_action( 'delete_option_' . WMWP_TRACKS_COPY_OPTION, fn() => delete_option( WMWP_TRACKS_COUNTS_OPTION ) );

@@ -80,6 +80,17 @@ Il filter `wmwp_poi_selections` accetta anche `pinned`, gli id scelti dalla reda
 hanno `name_lang` per un POI scelto senza traduzione, e `wmwp_poi_selections_refresh()` ricalcola le selezioni quando
 le scelte del tema cambiano, non solo quando si scrive la copia. Vedi «Modifiche ai requisiti», [R5](overview.md#r5).
 
+### Task 4: Mappa delle aree, card ed elenco
+
+I template partono dalla versione 2 (`/* wp-package area-map v2 */`): la prima versione è cambiata durante il lavoro (i
+numeri nelle aree e la card della tavola del tema), prima di qualunque rilascio, e il commento di versione serve a chi
+sovrascrive i template. Gli altri template del plugin non hanno la versione: va introdotta qui perché la mappa è la prima
+con un markup che il JS legge. L'elenco è in ordine alfabetico (senza badare a maiuscole e accenti), non geografico come
+le aree: è l'alternativa testuale, e in un elenco di 39 nomi si cerca per nome. Prova del JS nel browser (passo 4): il
+30/11, con Claude in Chrome sulla home locale di Forestas, scelta di «Romangia e Nurra»: `aria-pressed`, card (nome, «21
+percorsi», link `/mappa-interattiva/?layer=42`) e messaggio di stato aggiornati; prima, il 27/11, la scelta con Invio e
+Spazio da tastiera con Playwright.
+
 ### Task 3: Path SVG delle aree preparati dal cron
 
 Il piano diceva coordinate arrotondate a un decimale e path assoluti (`M … L … Z`). Con i dati del dev (27/11)
@@ -111,6 +122,16 @@ punti, così il bordo sud cade sul bordo del view box.
 
 ## Decisioni
 
+- **2026-11-30 — Data della copia solo al commit** (review interna, C1): `wmwp_tracks_counts_build()` non mette più
+  `accepted_at`; la scrive solo `wmwp_tracks_copy_commit()`, come diceva il piano, e gli altri ricalcoli (copia scritta
+  dal comando `load`, regole del tema cambiate, `wmwp_tracks_counts_refresh()`) conservano quella che c'era. Prima ogni
+  ricalcolo segnava la copia come accettata in quel momento, e la home di Forestas mostrava come «Dati del catasto al»
+  il giorno di un deploy. I conteggi senza un commit non hanno la data, e il tema non la mostra. Conteggi e selezioni
+  si ricalcolano da soli quando il tema dichiara una regola o una selezione che non c'è nei dati salvati: il tema non
+  cancella più le option del plugin. *Scartato:* un hash della configurazione del tema (le regole sono callable).
+- **2026-11-30 — Il tema non legge la copia dei POI** (review interna di wp-forestas, C3): `wmwp_poi_names()` dà i nomi
+  dei POI scelti dalla redazione, e null senza copia, così il tema non cancella la scelta quando la copia manca.
+
 - **2026-11-30 — La webapp con un layer aperto**: `wmwp_webapp_url( 'layer', $id )` dà `#/map?layer=<id>`, il
   parametro che l'url-handler di wm-core legge (provato su `https://1.forestasdev.webmapp.it/#/map?layer=17`, Alta
   Gallura). Serve al tema per aprire la mappa interattiva sull'area scelta nella home (Rubens: «puoi farlo aprire
@@ -139,6 +160,9 @@ punti, così il bordo sud cade sul bordo del view box.
 
 ## Follow-up
 
+- **Funzioni lunghe** (review interna, C9): `wmwp_area_map()` (circa 100 righe) e `wmwp_tracks_counts_build()` (circa
+  80) restano come sono: dividerle è un refactor senza cambi di comportamento, da fare in un lavoro a sé con i test di
+  oggi come rete.
 - **Chiave stabile degli overlay nel `config.json`**: oggi un overlay ha solo etichetta, indirizzo (diverso fra
   ambienti) e posizione; il tema lo sceglie per indirizzo, salvato sul sito. Miglioria dello shard da valutare a fine
   lavoro.

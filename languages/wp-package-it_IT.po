@@ -537,13 +537,6 @@ msgstr "Nessun massimo"
 msgid "Routes"
 msgstr "Percorsi"
 
-#. translators: %s: number of routes in an area
-#: includes/area-map.php:181
-#, php-format
-msgid "%s route"
-msgid_plural "%s routes"
-msgstr[0] "%s percorso"
-msgstr[1] "%s percorsi"
 
 #. translators: %s: area name followed by its number of routes
 #: includes/area-map.php:257
@@ -584,3 +577,7 @@ msgstr[1] "percorsi"
 #: templates/area-map.php
 msgid "selected area"
 msgstr "area selezionata"
+
+#: includes/area-map.php
+msgid "no data"
+msgstr "nessun dato"

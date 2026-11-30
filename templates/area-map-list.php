@@ -12,7 +12,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 }
 
 $wmwp_sorted = $areas;
-usort( $wmwp_sorted, fn( array $a, array $b ): int => strcoll( $a['title'], $b['title'] ) );
+// Senza badare a maiuscole e accenti: strcoll() dipende da LC_COLLATE, che WordPress non imposta (ordine per byte)
+usort( $wmwp_sorted, fn( array $a, array $b ): int => strcasecmp( remove_accents( $a['title'] ), remove_accents( $b['title'] ) ) );
 ?>
 <details class="wmwp-area-map__list">
 	<summary><?php esc_html_e( 'See the areas as a list', 'wp-package' ); ?></summary>
@@ -24,7 +25,8 @@ usort( $wmwp_sorted, fn( array $a, array $b ): int => strcoll( $a['title'], $b['
 			<?php
 			// Nome e numero nello stesso link; la parola «percorsi» la legge solo lo screen reader
 			$wmwp_inner = '<span class="wmwp-area-map__list-name"' . ( null !== $wmwp_area['title_lang'] ? ' lang="' . esc_attr( $wmwp_area['title_lang'] ) . '"' : '' ) . '>' . esc_html( $wmwp_area['title'] ) . '</span>'
-				. ( '' !== $wmwp_area['number'] ? '<b class="wmwp-area-map__list-count">' . esc_html( $wmwp_area['number'] ) . '</b><span class="wmwp-area-map__vh"> ' . esc_html( $wmwp_area['word'] ) . '</span>' : '' );
+				// Senza copia delle tracce (numero vuoto) la parola è «nessun dato», visibile come nella card (R6)
+				. ( '' !== $wmwp_area['number'] ? '<b class="wmwp-area-map__list-count">' . esc_html( $wmwp_area['number'] ) . '</b><span class="wmwp-area-map__vh"> ' . esc_html( $wmwp_area['word'] ) . '</span>' : '<span class="wmwp-area-map__list-count">' . esc_html( $wmwp_area['word'] ) . '</span>' );
 			?>
 			<li>
 				<?php if ( null !== $wmwp_area['link'] ) : ?>

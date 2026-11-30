@@ -119,7 +119,10 @@ primo overlay con aree.
   aree in un `<details>`, che funziona senza JavaScript. I testi del layer escono come testo (anche dal JS, con
   `textContent`), con `lang` quando sono nella lingua di ripiego. Il numero di percorsi sta anche dentro ogni area, in
   un gruppo `aria-hidden` (nome e numero li dice già il pulsante); la legenda ha la voce «area selezionata». Senza copia
-  delle tracce niente numeri.
+  delle tracce niente numeri né legenda, e la card dice «nessun dato». Più mappe nella stessa pagina senza `id` hanno
+  prefissi diversi (`wmwp-area-map`, `wmwp-area-map-2`…). L'elenco è in ordine alfabetico, senza badare a maiuscole e
+  accenti. I path si ricalcolano con l'azione `wmwp_app_overlays_saved` (`$overlays`, `$changed`), che il cron degli
+  overlay lancia dopo averli salvati.
 - **Configurazione dal tema** con il filter `wmwp_area_map_config`: `bands` (fasce di numero di percorsi: `min`, `max` o
   null, `class` messa sull'area e sul campione della legenda, `label`) e `link` (callable `( int $layer_id, string
   $lang ): ?string`, l'indirizzo dei percorsi di un'area; nessun link per un'area con 0 percorsi), `card_tag`
@@ -141,8 +144,11 @@ primo overlay con aree.
   senza km non ha la voce), `layer_terms` (tracce di ogni layer per termine, `[ layer => [ famiglia => [ id => n ] ] ]`)
   , `by_kind` (gli stessi conteggi di termini, attività e km per tipo di percorso, dalla famiglia di
   `wmwp_track_kind_taxonomy()`: `[ tipo => [ 'terms' => …, 'activities' => …, 'distances' => … ] ]`; una pagina d'elenco
-  di un tipo mostra solo i suoi percorsi, e un numero che porta lì conta solo quelli) e `accepted_at`, quando il rebuild ha accettato la copia. Si riscrivono a ogni scrittura della copia (option
-  `wmwp_tracks_counts_v1`); null senza copia, mai zero.
+  di un tipo mostra solo i suoi percorsi, e un numero che porta lì conta solo quelli) e `accepted_at`, quando il rebuild ha accettato la copia: la scrive solo il commit, gli altri ricalcoli
+  (copia scritta dal comando `load`, regole del tema cambiate) la conservano, e manca finché la copia non è passata da
+  un commit. Si riscrivono a ogni scrittura della copia (option `wmwp_tracks_counts_v1`) e alla prima lettura se il
+  tema dichiara una regola che i conteggi salvati non hanno; `wmwp_tracks_counts_refresh()` li ricalcola a richiesta.
+  Null senza copia, mai zero.
 - **`wmwp_poi_selection( $id, $lang )`** (`includes/search-pois.php`): POI della copia (nome, estratto, immagine,
   categoria `type` con `type_lang` quando è nella lingua di ripiego, indirizzo del dettaglio) scelti con il filter
   `wmwp_poi_selections` (`[ id => [ 'pinned' => [ id, … ], 'filter' => campo, 'order' => campo, 'limit' => n, 'image' => 'always'|'fallback'|'never' ] ]`).
@@ -154,7 +160,11 @@ primo overlay con aree.
   `wmwp_poi_copy_extra_fields`. Il filtro vuole un valore vero (o vero nella lingua, per un array per lingua) e si
   ignora se nessun POI ha quel campo; l'ordine è decrescente, con i POI senza valore in testa; `fallback` chiede
   l'immagine solo quando il filtro si ignora. Si riscrivono a ogni scrittura della copia (option
-  `wmwp_poi_selections_v1`); null senza copia o per una selezione non dichiarata.
+  `wmwp_poi_selections_v1`), e alla prima lettura di una selezione che il tema dichiara ma che non è salvata; null senza
+  copia o per una selezione non dichiarata.
+- **`wmwp_poi_names( $ids, $lang )`**: nomi dei POI della copia per id, nell'ordine dato, con il ripiego di
+  `wmwp_text()`; un id che non è nella copia non c'è; null senza copia. Per il tema che mostra e controlla i POI scelti
+  dalla redazione senza leggere la copia da sé.
 
 ## Interfaccia pubblica
 
@@ -306,6 +316,12 @@ senza chiave registra gli elementi con l'id, e quando la chiave arriva quelle ri
 quando lo shard non risponde; `false` per tornare al 503 (`$stale`, `$type`, `$id`). Vedi «Copia quando lo shard non
 risponde».
 
+Mappa delle aree, conteggi e POI scelti dal tema (oc:9005; vedi le due sezioni sopra): **`wmwp_area_map_config`**
+(fasce, link, `card_tag`, `count_detail`, `list_help`), **`wmwp_tracks_count_rules`** (regole che mettono una traccia in
+un gruppo), **`wmwp_poi_selections`** (selezioni di POI, con `pinned`), **`wmwp_poi_copy_extra_fields`** (campi del
+`pois.geojson` che la copia conserva). Azione **`wmwp_app_overlays_saved`** (`$overlays`, `$changed`), dopo il
+salvataggio degli overlay del `config.json`.
+
 ### JavaScript
 
 `window.wmWpSearch.registerSource( id, { search( query, signal ) } )`, da chiamare prima di
@@ -409,6 +425,11 @@ filtri attivi sopra i risultati), `wmwp-chip` (un filtro attivo, togliibile), `w
 `__group`, `__group-label`, `__formats`, `__download`, `__status`, e `has-selection`, `is-downloading` sul
 contenitore; per la mappa `wmwp-search__toolbar` (totale e selettore), `wmwp-search__view` (selettore, pulsanti con
 `aria-pressed`), `wmwp-search__map` con `__map-canvas` e `__map-note` (avanzamento e inquadratura).
+
+Mappa delle aree, conteggi e POI scelti dal tema (oc:9005): template `area-map.php`, `area-map-card.php`,
+`area-map-list.php` (con il commento di versione), shortcode `[wmwp_area_map]` e funzioni `wmwp_area_map()`,
+`wmwp_tracks_counts()`, `wmwp_tracks_counts_refresh()`, `wmwp_poi_selection()`, `wmwp_poi_selections_refresh()`,
+`wmwp_poi_names()`, `wmwp_app_overlays()`, `wmwp_app_layers_by_id()`, `wmwp_webapp_url()` (vedi le sezioni sopra).
 
 ### WP-CLI
 

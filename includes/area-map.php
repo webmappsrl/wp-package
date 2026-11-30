@@ -111,7 +111,7 @@ function wmwp_area_map_project( array $areas, int $width = WMWP_AREA_MAP_WIDTH )
 		if ( '' === $d ) {
 			continue;
 		}
-		[ $a, $b, $c, $e ] = array_map( 'floatval', (array) $area['bbox'] );
+		[ $a, $b, $c, $e ] = array_map( 'floatval', (array) ( $area['bbox'] ?? [ INF, INF, -INF, -INF ] ) );
 		[ $lx, $ly ]       = $largest[1] ? wmwp_area_map_pole( $largest[1] ) : [ 0.0, 0.0 ];
 		$out[]             = [
 			'layer_id' => (int) $area['layer_id'],
@@ -290,11 +290,18 @@ function wmwp_area_map_band( int $count, array $bands ): ?array {
 	return null;
 }
 
-/** «N percorsi» nella lingua del sito. */
-function wmwp_area_map_count_text( int $count ): string {
-	/* translators: %s: number of routes in an area */
-	return sprintf( _n( '%s route', '%s routes', $count, 'wp-package' ), number_format_i18n( $count ) );
-}
+// Path della mappa ricalcolati quando gli overlay cambiano, o se mancano (plugin appena aggiornato): solo al salvataggio
+// degli overlay si leggono le geometrie (wmwp_app_overlays_refresh())
+add_action(
+	'wmwp_app_overlays_saved',
+	function ( array $overlays, bool $changed ): void {
+		if ( $changed || ! is_array( get_option( WMWP_AREA_MAP_PATHS_OPTION, null ) ) ) {
+			wmwp_area_map_paths_update( $overlays );
+		}
+	},
+	10,
+	2
+);
 
 /**
  * Mappa delle aree di un overlay (oc:9005): SVG dai path preparati dal cron, card dell'area scelta, legenda ed elenco.
@@ -328,13 +335,7 @@ function wmwp_area_map( array $args = [] ): string {
 	}
 	$config = wmwp_area_map_config();
 	$counts = wmwp_tracks_counts();
-	$app    = wmwp_app_config();
-	$layers = [];
-	foreach ( (array) ( $app['MAP']['layers'] ?? [] ) as $layer ) {
-		if ( is_array( $layer ) && is_numeric( $layer['id'] ?? null ) ) {
-			$layers[ (int) $layer['id'] ] = $layer;
-		}
-	}
+	$layers = wmwp_app_layers_by_id( (array) wmwp_app_config() );
 	$names = array_column( $overlay['areas'], null, 'layer_id' );
 	$areas = [];
 	foreach ( $map['areas'] as $path ) {
@@ -351,24 +352,30 @@ function wmwp_area_map( array $args = [] ): string {
 		$name        = '' !== $title['text'] ? $title['text'] : (string) $names[ $id ]['label'];
 		$image       = $layer['feature_image'] ?? null;
 		$image       = is_array( $image ) ? ( $image['thumbnail'] ?? ( $image['url'] ?? null ) ) : $image;
+		// Link e immagine ripuliti qui, una volta: arrivano anche ai dati del JS, non solo al template (che usa esc_url)
+		$link        = is_string( $link ) ? esc_url_raw( $link ) : '';
+		$image       = is_string( $image ) ? esc_url_raw( $image ) : '';
+		$number      = null === $count ? '' : number_format_i18n( $count );
+		// R6: senza copia delle tracce la card dice «nessun dato» al posto del numero
+		$word        = null === $count ? __( 'no data', 'wp-package' ) : _n( 'route', 'routes', $count, 'wp-package' );
 		$areas[]     = [
 			'layer_id'         => $id,
 			'd'                => (string) $path['d'],
-			// Punto del numero: il polo dell'area (path del cron), o il centro del riquadro per i path di prima
-			'lx'               => (int) ( $path['lx'] ?? round( (float) ( $path['cx'] ?? 0 ) ) ),
-			'ly'               => (int) ( $path['ly'] ?? round( (float) ( $path['cy'] ?? 0 ) ) ),
+			// Punto del numero: il polo dell'area, calcolato dal cron
+			'lx'               => (int) ( $path['lx'] ?? 0 ),
+			'ly'               => (int) ( $path['ly'] ?? 0 ),
 			'count'            => $count,
-			'count_text'       => null === $count ? '' : wmwp_area_map_count_text( $count ),
-			'number'           => null === $count ? '' : number_format_i18n( $count ),
-			'word'             => null === $count ? '' : _n( 'route', 'routes', $count, 'wp-package' ),
+			'count_text'       => null === $count ? '' : $number . ' ' . $word,
+			'number'           => $number,
+			'word'             => $word,
 			'detail'           => null !== $count && $config['count_detail'] ? (string) ( $config['count_detail'] )( $id, $count, $lang ) : '',
 			'band_class'       => null === $count ? 'wmwp-area-map__area--nodata' : (string) ( $band['class'] ?? '' ),
 			'title'            => $name,
 			'title_lang'       => '' !== $title['text'] ? $title['lang'] : $names[ $id ]['label_lang'],
 			'description'      => $description['text'],
 			'description_lang' => $description['lang'],
-			'image'            => is_string( $image ) && '' !== $image ? $image : null,
-			'link'             => is_string( $link ) && '' !== $link ? $link : null,
+			'image'            => '' !== $image ? $image : null,
+			'link'             => '' !== $link ? $link : null,
 		];
 	}
 	if ( ! $areas ) {
@@ -386,7 +393,12 @@ function wmwp_area_map( array $args = [] ): string {
 			$selected = $area;
 		}
 	}
-	$prefix = sanitize_html_class( (string) ( $args['id'] ?? '' ) ?: 'wmwp-area-map' );
+	// Prefisso degli id: quello dato, ripulito; senza, uno per mappa della pagina, così skip link e aria della seconda
+	// mappa non puntano alla prima
+	static $maps = 0;
+	++$maps;
+	$prefix = sanitize_html_class( (string) ( $args['id'] ?? '' ) );
+	$prefix = '' !== $prefix ? $prefix : 'wmwp-area-map' . ( $maps > 1 ? '-' . $maps : '' );
 	wp_enqueue_style( 'wmwp-area-map' );
 	wp_enqueue_script( 'wmwp-area-map' );
 	$vars = [

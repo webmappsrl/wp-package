@@ -140,9 +140,14 @@ $check( 1 === ( $by_kind['by_kind']['route-type-trail']['activities']['mtb'] ?? 
 $as_terms = wmwp_tracks_counts_build( [ [ 'id' => 9, 'taxonomyActivities' => [ $term( 'horse' ) ] ] ], [] );
 $check( 1 === ( $as_terms['activities']['horse'] ?? null ), 'attività con identifier: ' . wp_json_encode( $as_terms['activities'] ?? null ) );
 
-// Senza copia: nessun dato
+// La data di accettazione non la mette il calcolo: la scrive solo il commit (review oc:9005, C1)
+$check( ! array_key_exists( 'accepted_at', wmwp_tracks_counts_build( $copy, [] ) ), 'il calcolo dei conteggi non mette la data di accettazione' );
+
+// Senza copia: nessun dato. La copia cancellata si porta via i conteggi (hook di delete_option)
+update_option( WMWP_TRACKS_COPY_OPTION, $copy, false );
+$check( is_array( get_option( WMWP_TRACKS_COUNTS_OPTION, null ) ), 'conteggi scritti con la copia' );
 delete_option( WMWP_TRACKS_COPY_OPTION );
-delete_option( WMWP_TRACKS_COUNTS_OPTION );
+$check( null === get_option( WMWP_TRACKS_COUNTS_OPTION, null ), 'copia cancellata: conteggi cancellati dall\'hook' );
 $check( null === wmwp_tracks_counts(), 'senza copia i conteggi devono essere null' );
 
 // Commit di una copia: conteggi con le regole del tema e data di accettazione
@@ -160,15 +165,29 @@ $check( $at >= $before && $at <= time(), 'data di accettazione: ' . $at );
 $autoload = $GLOBALS['wpdb']->get_var( $GLOBALS['wpdb']->prepare( "SELECT autoload FROM {$GLOBALS['wpdb']->options} WHERE option_name = %s", WMWP_TRACKS_COUNTS_OPTION ) );
 $check( in_array( $autoload, [ 'no', 'off' ], true ), 'option dei conteggi senza autoload: ' . $autoload );
 
-// Copia già salvata da una versione precedente, senza conteggi: si calcolano alla prima lettura e si salvano
-delete_option( WMWP_TRACKS_COUNTS_OPTION );
-update_option( WMWP_TRACKS_COPY_OPTION, $copy, false );
-$lazy = wmwp_tracks_counts();
-$check( 3 === ( $lazy['total'] ?? null ) && is_array( get_option( WMWP_TRACKS_COUNTS_OPTION, null ) ), 'conteggi calcolati alla prima lettura dopo un aggiornamento: ' . wp_json_encode( $lazy ) );
-
-// Copia scritta senza commit (comando `wp wmwp tracks-copy load`): i conteggi la seguono
+// Copia scritta senza commit (comando `wp wmwp tracks-copy load`): i conteggi la seguono, la data resta quella
+// dell'ultima accettazione
+update_option( WMWP_TRACKS_COUNTS_OPTION, [ 'accepted_at' => 1000 ] + (array) get_option( WMWP_TRACKS_COUNTS_OPTION ), false );
 update_option( WMWP_TRACKS_COPY_OPTION, [ [ 'id' => 7, 'layers' => [ 40 ] ] ], false );
 $check( 1 === ( wmwp_tracks_counts()['total'] ?? null ) && 1 === ( wmwp_tracks_counts()['layers'][40] ?? null ), 'conteggi aggiornati con la copia scritta dal comando: ' . wp_json_encode( wmwp_tracks_counts() ) );
+$check( 1000 === ( wmwp_tracks_counts()['accepted_at'] ?? null ), 'copia scritta senza commit: data dell\'ultima accettazione: ' . wp_json_encode( wmwp_tracks_counts()['accepted_at'] ?? null ) );
+
+// Regola nuova del tema (aggiornamento del tema): i conteggi si ricalcolano alla prima lettura, con la stessa data
+$late = fn( array $rules ): array => $rules + [ 'late' => fn( array $track ): string => 'all' ];
+add_filter( 'wmwp_tracks_count_rules', $late );
+$with_rule = wmwp_tracks_counts();
+remove_filter( 'wmwp_tracks_count_rules', $late );
+$check( [ 'all' => 1 ] === ( $with_rule['groups']['late'] ?? null ) && 1000 === ( $with_rule['accepted_at'] ?? null ), 'regola nuova del tema: conteggi ricalcolati, data conservata: ' . wp_json_encode( $with_rule ) );
+
+// Ricalcolo chiesto dal tema: stessa data
+wmwp_tracks_counts_refresh();
+$check( 1000 === ( get_option( WMWP_TRACKS_COUNTS_OPTION )['accepted_at'] ?? null ) && ! isset( get_option( WMWP_TRACKS_COUNTS_OPTION )['groups']['late'] ), 'wmwp_tracks_counts_refresh(): regole di adesso, data conservata' );
+
+// Copia già salvata da una versione precedente, senza conteggi: si calcolano alla prima lettura e si salvano, senza
+// data (la copia non è stata accettata adesso)
+delete_option( WMWP_TRACKS_COUNTS_OPTION );
+$lazy = wmwp_tracks_counts();
+$check( 1 === ( $lazy['total'] ?? null ) && is_array( get_option( WMWP_TRACKS_COUNTS_OPTION, null ) ) && ! array_key_exists( 'accepted_at', (array) $lazy ), 'conteggi calcolati alla prima lettura dopo un aggiornamento, senza data: ' . wp_json_encode( $lazy ) );
 
 $restore();
 if ( $failures ) {
