@@ -159,7 +159,8 @@ function wmwp_webapp_url( string $type = '', int $id = 0 ): string {
 		return '';
 	}
 	$base = trailingslashit( esc_url_raw( $base ) );
-	return in_array( $type, [ 'track', 'poi' ], true ) && $id > 0 ? $base . '#/map?' . $type . '=' . $id : $base;
+	// track e poi: focus sull'elemento; layer: il layer aperto (parametro `layer` dell'url-handler di wm-core)
+	return in_array( $type, [ 'track', 'poi', 'layer' ], true ) && $id > 0 ? $base . '#/map?' . $type . '=' . $id : $base;
 }
 
 /**

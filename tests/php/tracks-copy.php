@@ -19,9 +19,12 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 };
 
 $saved   = get_option( WMWP_TRACKS_COPY_OPTION, null );
-$restore = function () use ( $saved ) {
+// Anche i conteggi, dopo la copia: rimetterla li ricalcola senza la data di accettazione (oc:9005)
+$saved_counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
+$restore      = function () use ( $saved, $saved_counts ) {
 	wmwp_tracks_copy_pending( null, true );
 	null === $saved ? delete_option( WMWP_TRACKS_COPY_OPTION ) : update_option( WMWP_TRACKS_COPY_OPTION, $saved, false );
+	null === $saved_counts ? delete_option( WMWP_TRACKS_COUNTS_OPTION ) : update_option( WMWP_TRACKS_COUNTS_OPTION, $saved_counts, false );
 };
 set_exception_handler(
 	function ( Throwable $e ) use ( $restore ) {
