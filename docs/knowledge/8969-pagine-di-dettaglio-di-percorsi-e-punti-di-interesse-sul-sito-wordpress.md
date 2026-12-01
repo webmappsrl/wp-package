@@ -16,8 +16,8 @@ pubblica», «Mappa» e «Pagine di dettaglio». Qui c'è solo il perché delle 
 ## Perché così
 
 - **Pagine dinamiche invece di post sincronizzati** (l'approccio di wp-geohub, scartato): i dati restano solo nello
-  shard e la pagina li mostra entro un minuto da una modifica, senza un processo di sincronizzazione da tenere
-  allineato. Il prezzo è l'indice da ricostruire quando i dati cambiano: per questo si ricostruisce da sé, con un
+  shard e la pagina mostra una modifica entro l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (da 1
+  a 15 minuti, predefinito 1; knowledge 9076), senza un processo di sincronizzazione da tenere allineato. Il prezzo è l'indice da ricostruire quando i dati cambiano: per questo si ricostruisce da sé, con un
   limite di frequenza perché i bot che chiedono slug inventati non scarichino le liste a ogni richiesta.
 - **Una chiave per riconoscere gli elementi**: su dev e UAT lo shard rinumera gli id a ogni reset notturno, quindi
   l'id da solo non basta. Il plugin non sa quale campo sia stabile in uno shard: di base usa `out_source_feature_id` e

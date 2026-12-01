@@ -301,7 +301,7 @@ $with_aws = function ( $urls ) use ( $fake_aws ) {
 $copy    = function ( string $type, int $id, array $props = [], int $expires = HOUR_IN_SECONDS ) {
 	$feature = [ 'type' => 'Feature', 'properties' => $props + [ 'id' => $id, 'name' => [ 'it' => 'Copia' ] ], 'geometry' => null ];
 	set_transient( 'wmwp_detail_json_' . $type . '_' . $id, [ 'feature' => $feature, 'etag' => '"c1"', 'modified' => '' ], $expires );
-	delete_transient( 'wmwp_detail_chk_' . $type . '_' . $id );
+	delete_transient( wmwp_detail_check_key( $type, $id ) );
 };
 $name_of = function ( $feature ): string {
 	return is_array( $feature ) ? (string) ( $feature['properties']['name']['it'] ?? '' ) : 'errore';
@@ -362,7 +362,7 @@ remove_filter( 'wmwp_api_urls', $with_aws, 100 );
 
 // 5e. Nessuna copia, API 500 → 503 come oggi, con l'avviso
 delete_transient( 'wmwp_detail_json_poi_8990' );
-delete_transient( 'wmwp_detail_chk_poi_8990' );
+delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
 $log_clear();
 $no_copy = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $no_copy ) && 'wmwp_detail_unavailable' === $no_copy->get_error_code(), 'ripiego: nessuna copia → wmwp_detail_unavailable' );
@@ -378,7 +378,7 @@ $not_found   = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $not_found ) && 'wmwp_detail_not_found' === $not_found->get_error_code(), 'ripiego: 404 con la copia → wmwp_detail_not_found' );
 $check( ! wmwp_detail_served_stale( 'poi', 8990 ), 'ripiego: 404 → niente segnale' );
 $check( false === get_transient( 'wmwp_detail_json_poi_8990' ), 'ripiego: 404 → la copia esce dalla cache' );
-delete_transient( 'wmwp_detail_chk_poi_8990' );
+delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
 $fake['api']  = 500;
 $after_delete = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $after_delete ) && 'wmwp_detail_unavailable' === $after_delete->get_error_code(), 'ripiego: 404 e poi API 500 → wmwp_detail_unavailable, non la copia dell\'elemento cancellato' );
@@ -440,20 +440,20 @@ $check( '/sentiero/discesa/' === substr( wmwp_detail_url_by_id( 'track', 6, 'it'
 $fake['api'] = 500;
 $copy( 'poi', 8990 );
 wmwp_detail_fetch( 'poi', 8990 );
-$check( 'stale' === get_transient( 'wmwp_detail_chk_poi_8990' ) && wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: dopo il ripiego il segno vale stale e il segnale è acceso' );
-delete_transient( 'wmwp_detail_chk_poi_8990' );
+$check( 'stale' === get_transient( wmwp_detail_check_key( 'poi', 8990 ) ) && wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: dopo il ripiego il segno vale stale e il segnale è acceso' );
+delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
 $fake['api'] = 200;
 $recovered   = wmwp_detail_fetch( 'poi', 8990 );
 $stored      = get_transient( 'wmwp_detail_json_poi_8990' );
 $check( 'Fresca' === $name_of( $recovered ), 'ripresa: con la fonte tornata esce il JSON fresco' );
 $check( ! wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: il segnale si spegne' );
-$check( 1 === get_transient( 'wmwp_detail_chk_poi_8990' ), 'ripresa: il segno del controllo torna 1' );
+$check( 1 === get_transient( wmwp_detail_check_key( 'poi', 8990 ) ), 'ripresa: il segno del controllo torna 1' );
 $check( is_array( $stored ) && 'Fresca' === $name_of( $stored['feature'] ?? null ), 'ripresa: la copia è aggiornata' );
 
 remove_filter( 'pre_http_request', $fake_http, 20 );
-foreach ( [ 'poi_8990', 'track_8990', 'track_6' ] as $suffix ) {
-	delete_transient( 'wmwp_detail_json_' . $suffix );
-	delete_transient( 'wmwp_detail_chk_' . $suffix );
+foreach ( [ [ 'poi', 8990 ], [ 'track', 8990 ], [ 'track', 6 ] ] as [ $clean_type, $clean_id ] ) {
+	delete_transient( 'wmwp_detail_json_' . $clean_type . '_' . $clean_id );
+	delete_transient( wmwp_detail_check_key( $clean_type, $clean_id ) );
 }
 
 false === $saved[0] ? delete_transient( 'wmwp_detail_index' ) : set_transient( 'wmwp_detail_index', $saved[0], HOUR_IN_SECONDS );

@@ -581,3 +581,122 @@ msgstr "area selezionata"
 #: includes/area-map.php
 msgid "no data"
 msgstr "nessun dato"
+
+# oc:9076 — aggiornamento dei dati dello shard (includes/data-refresh.php, includes/detail-index.php)
+msgid "Tracks and points of interest"
+msgstr "Percorsi e punti di interesse"
+
+msgid "Lists, search, detail page addresses and home page counts."
+msgstr "Elenchi, ricerca, indirizzi delle pagine di dettaglio e conteggi della home."
+
+msgid "App configuration"
+msgstr "Configurazione dell'app"
+
+msgid "Filters, layers, map and map areas."
+msgstr "Filtri, layer, mappa e aree della mappa."
+
+msgid "How often the detail of a track or a point of interest is checked again on the shard."
+msgstr "Ogni quanto il dettaglio di un percorso o di un punto di interesse si ricontrolla sullo shard."
+
+msgid "Icons"
+msgstr "Icone"
+
+msgid "Icon set of the shard."
+msgstr "Set di icone dello shard."
+
+msgid "Unknown data."
+msgstr "Dato sconosciuto."
+
+msgid "An update of this data is already running."
+msgstr "Un aggiornamento di questo dato è già in corso."
+
+msgid "Another rebuild of the tracks and points of interest is running: try again in a minute."
+msgstr "È già in corso un'altra ricostruzione di percorsi e punti di interesse: riprova fra un minuto."
+
+msgid "The app configuration could not be downloaded from the shard: the previous copy is kept."
+msgstr "Non è stato possibile scaricare la configurazione dell'app dallo shard: resta la copia di prima."
+
+msgid "The app configuration is updated, but some map areas could not be downloaded: the previous ones are kept."
+msgstr "La configurazione dell'app è aggiornata, ma alcune aree della mappa non si sono scaricate: restano quelle di prima."
+
+msgid "App configuration and map areas updated."
+msgstr "Configurazione dell'app e aree della mappa aggiornate."
+
+msgid "Detail pages will be read again from the shard at the next visit."
+msgstr "Alla prossima visita le pagine di dettaglio si rileggono dallo shard."
+
+msgid "Icons will be downloaded again from the shard at the next visit."
+msgstr "Alla prossima visita le icone si riscaricano dallo shard."
+
+msgid "You are not allowed to update this data."
+msgstr "Non hai i permessi per aggiornare questo dato."
+
+msgid "%1$s: updated at %2$s."
+msgstr "%1$s: aggiornato alle %2$s."
+
+msgid "%1$s: already updating (%2$s)."
+msgstr "%1$s: aggiornamento già in corso (%2$s)."
+
+msgid "%1$s: not updated (%2$s)."
+msgstr "%1$s: non aggiornato (%2$s)."
+
+msgid "Never"
+msgstr "Mai"
+
+msgid "Shard data updates"
+msgstr "Aggiornamento dei dati dello shard"
+
+msgid "The site keeps a copy of these data from the shard. «Update now» copies what the shard has already published: a change just saved in Nova may not be there yet, until the shard has processed it."
+msgstr "Il sito tiene una copia di questi dati dello shard. «Aggiorna ora» copia quello che lo shard ha già pubblicato: una modifica appena salvata in Nova può non esserci ancora, finché lo shard non l'ha elaborata."
+
+msgid "Scheduled updates run when someone visits the site (WP-Cron): with little traffic they can run later than the interval."
+msgstr "Gli aggiornamenti pianificati partono quando qualcuno visita il sito (WP-Cron): con poco traffico possono arrivare più tardi dell'intervallo."
+
+msgid "Every %s"
+msgstr "Ogni %s"
+
+msgid "Update now"
+msgstr "Aggiorna ora"
+
+msgid "Last good copy: %1$s. Next update: %2$s."
+msgstr "Ultima copia buona: %1$s. Prossimo aggiornamento: %2$s."
+
+msgid "not scheduled"
+msgstr "non pianificato"
+
+msgid "Read at each visit: the interval is how long the copy is kept."
+msgstr "Letto a ogni visita: l'intervallo è per quanto si tiene la copia."
+
+msgid "Last good copy: %s."
+msgstr "Ultima copia buona: %s."
+
+msgid "The saved value is not allowed: the nearest allowed one is used."
+msgstr "Il valore salvato non è ammesso: si usa il più vicino fra quelli ammessi."
+
+msgid "The shard did not answer: the previous copy is kept."
+msgstr "Lo shard non ha risposto: resta la copia di prima."
+
+msgid "The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept."
+msgstr "La lista nuova è stata scartata: le chiavi degli elementi sono cambiate (API dello shard cambiate). Resta la copia di prima."
+
+msgid "The history of the addresses could not be read: the previous copy is kept."
+msgstr "Non è stato possibile leggere lo storico degli indirizzi: resta la copia di prima."
+
+msgid "The shard returned no items: the previous copy is kept."
+msgstr "Lo shard non ha restituito nessun elemento: resta la copia di prima."
+
+msgid "The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept."
+msgstr "La lista nuova è stata scartata: %1$s %2$d contro %3$d di prima (una lista a metà, per esempio mentre lo shard si ricarica). Resta la copia di prima."
+
+msgid "%d items."
+msgstr "%d elementi."
+
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d minuto"
+msgstr[1] "%d minuti"
+
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d ora"
+msgstr[1] "%d ore"

@@ -102,7 +102,8 @@ function wmwp_icon_svg( string $name ): string {
 	$cache          = $valid;
 	$cache[ $name ] = [
 		'svg'   => $svg,
-		'until' => $now + ( null === $set ? HOUR_IN_SECONDS : DAY_IN_SECONDS ),
+		// Un set che risponde vale l'intervallo «Icone» del pannello di aggiornamento (oc:9076, predefinito un giorno)
+		'until' => $now + ( null === $set ? HOUR_IN_SECONDS : ( function_exists( 'wmwp_data_interval' ) ? wmwp_data_interval( 'icons' ) : DAY_IN_SECONDS ) ),
 	];
 	set_transient( WMWP_ICONS_CACHE_KEY, $cache, DAY_IN_SECONDS );
 	return $svg;

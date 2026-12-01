@@ -572,6 +572,28 @@ function wmwp_detail_legacy_write( array $items, array $index, array $history ):
 	return true;
 }
 
+/** Esito dell'ultima ricostruzione, per il pannello di aggiornamento (oc:9076). */
+function wmwp_detail_index_result( string $status, string $message ): void {
+	update_option(
+		WMWP_DATA_TRACKS_RESULT_OPTION,
+		[
+			'status'  => $status,
+			'message' => $message,
+			'at'      => time(),
+		],
+		false
+	);
+}
+
+/**
+ * Durata dell'indice in cache: almeno due giri dell'intervallo scelto (oc:9076), così con un intervallo lungo l'indice
+ * non scade prima del giro e la ricostruzione non la paga un visitatore.
+ */
+function wmwp_detail_index_ttl(): int {
+	$interval = function_exists( 'wmwp_data_interval' ) ? wmwp_data_interval( 'tracks' ) : 0;
+	return max( WMWP_DETAIL_INDEX_TTL, 2 * $interval );
+}
+
 /** Una ricostruzione forzata è permessa se l'ultima ha più di WMWP_DETAIL_REBUILD_INTERVAL secondi. */
 function wmwp_detail_rebuild_allowed(): bool {
 	return time() - (int) get_option( WMWP_DETAIL_REBUILT_AT, 0 ) >= WMWP_DETAIL_REBUILD_INTERVAL;
@@ -614,7 +636,7 @@ add_action( 'deleted_transient', 'wmwp_detail_index_forget' );
  *
  * @return array{langs: list<string>, paths: array, urls: array, items: array, counts: array<string, int>, count: int, config: string}|null
  */
-function wmwp_detail_index( bool $rebuild = false ): ?array {
+function wmwp_detail_index( bool $rebuild = false, bool $skip_wait = false, bool $manual = false ): ?array {
 	$cached = wmwp_detail_index_cached();
 	// Un indice costruito con altre basi (impostazioni, tema o pagina base rinominata) non vale più: si ricostruisce.
 	// L'ultimo indice buono resta, perché i controlli sugli elementi non dipendono dalle basi
@@ -634,13 +656,14 @@ function wmwp_detail_index( bool $rebuild = false ): ?array {
 	// richiama a ogni richiesta del sito
 	// Senza un indice con questa configurazione (basi appena cambiate) si risponde con l'ultimo indice buono, come quando
 	// la ricostruzione si scarta: le pagine restano raggiungibili con le basi vecchie, ancora nelle regole di rewrite
-	if ( ! wmwp_detail_rebuild_allowed() || get_transient( WMWP_DETAIL_INDEX_LOCK ) ) {
+	// Il giro pianificato e «Aggiorna ora» (oc:9076) non aspettano: l'attesa vale per le ricostruzioni chieste dalle visite
+	if ( ( ! $skip_wait && ! wmwp_detail_rebuild_allowed() ) || get_transient( WMWP_DETAIL_INDEX_LOCK ) ) {
 		return $last ?? $guard;
 	}
 	set_transient( WMWP_DETAIL_INDEX_LOCK, 1, WMWP_DETAIL_LOCK_TTL );
 	update_option( WMWP_DETAIL_REBUILT_AT, time(), false );
 	try {
-		$index = wmwp_detail_index_rebuild( $guard, $config );
+		$index = wmwp_detail_index_rebuild( $guard, $config, $manual );
 	} finally {
 		delete_transient( WMWP_DETAIL_INDEX_LOCK );
 	}
@@ -651,24 +674,31 @@ function wmwp_detail_index( bool $rebuild = false ): ?array {
  * Una ricostruzione dell'indice, con il lock già preso da wmwp_detail_index(): l'indice nuovo, salvato insieme allo
  * storico, o null se si scarta (shard giù, chiave crollata, storico illeggibile, indice vuoto o a metà).
  *
+ * L'esito si scrive in WMWP_DATA_TRACKS_RESULT_OPTION (pannello di aggiornamento, oc:9076). Con `$manual` («Aggiorna
+ * ora») una lista a metà si scarta sempre e non conta fra gli scarti: un clic non la fa mai accettare.
+ *
  * @param array<string, mixed>|null $guard  Ultimo indice buono, anche con un'altra configurazione delle basi.
  * @param string                    $config Impronta della configurazione delle basi.
+ * @param bool                      $manual Ricostruzione chiesta da «Aggiorna ora».
  * @return array<string, mixed>|null
  */
-function wmwp_detail_index_rebuild( ?array $guard, string $config ): ?array {
+function wmwp_detail_index_rebuild( ?array $guard, string $config, bool $manual = false ): ?array {
 	$items = wmwp_detail_fetch_items();
 	if ( null === $items ) {
+		wmwp_detail_index_result( 'error', __( 'The shard did not answer: the previous copy is kept.', 'wp-package' ) );
 		return null;
 	}
 	// La chiave della fonte crollata vuol dire API cambiate: l'indice si scarta sempre, non solo per due volte come il
 	// calo degli elementi, perché accettarlo riscriverebbe lo storico (oc:8983)
 	if ( wmwp_detail_keys_collapsed( $guard, $items ) ) {
 		error_log( '[wp-package] indice dei dettagli scartato: la chiave della fonte è crollata (' . wp_json_encode( wmwp_detail_count_sources( $items ) ) . ')' );
+		wmwp_detail_index_result( 'error', __( 'The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept.', 'wp-package' ) );
 		return null;
 	}
 	$history = wmwp_detail_history_load();
 	// Storico che c'è ma non si legge: un indice costruito senza riassegnerebbe i percorsi, resta quello di prima
 	if ( null === $history ) {
+		wmwp_detail_index_result( 'error', __( 'The history of the addresses could not be read: the previous copy is kept.', 'wp-package' ) );
 		return null;
 	}
 	// Primo giro con lo storico: i percorsi dell'indice esistente entrano nello storico prima di ricalcolarli. Qui solo
@@ -698,21 +728,29 @@ function wmwp_detail_index_rebuild( ?array $guard, string $config ): ?array {
 	$assignments = null;
 	$index       = wmwp_detail_build_index( $items, 'wmwp_detail_base', null, $history, $assignments );
 	if ( 0 === $index['count'] ) {
+		wmwp_detail_index_result( 'error', __( 'The shard returned no items: the previous copy is kept.', 'wp-package' ) );
 		return null;
 	}
 	$rejects = (int) get_option( WMWP_DETAIL_REJECTS_OPTION, 0 );
 	foreach ( WMWP_DETAIL_TYPES as $type ) {
 		$before = (int) ( $guard['counts'][ $type ] ?? 0 );
-		if ( $before > 0 && $index['counts'][ $type ] < WMWP_DETAIL_REJECT_RATIO * $before && $rejects < WMWP_DETAIL_MAX_REJECTS ) {
-			update_option( WMWP_DETAIL_REJECTS_OPTION, $rejects + 1, false );
+		if ( $before > 0 && $index['counts'][ $type ] < WMWP_DETAIL_REJECT_RATIO * $before && ( $manual || $rejects < WMWP_DETAIL_MAX_REJECTS ) ) {
+			if ( ! $manual ) {
+				update_option( WMWP_DETAIL_REJECTS_OPTION, $rejects + 1, false );
+			}
 			error_log( sprintf( '[wp-package] indice dei dettagli scartato: %s %d contro %d', $type, $index['counts'][ $type ], $before ) );
+			/* translators: 1: type of item, 2: items in the new list, 3: items before */
+			wmwp_detail_index_result( 'error', sprintf( __( 'The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept.', 'wp-package' ), $type, $index['counts'][ $type ], $before ) );
 			return null;
 		}
 	}
 	delete_option( WMWP_DETAIL_REJECTS_OPTION );
 
 	$index['config'] = $config;
-	set_transient( WMWP_DETAIL_INDEX_KEY, $index, WMWP_DETAIL_INDEX_TTL );
+	set_transient( WMWP_DETAIL_INDEX_KEY, $index, wmwp_detail_index_ttl() );
+	update_option( WMWP_DATA_TRACKS_AT_OPTION, time(), false );
+	/* translators: %d: number of items */
+	wmwp_detail_index_result( 'ok', sprintf( __( '%d items.', 'wp-package' ), (int) $index['count'] ) );
 	update_option( WMWP_DETAIL_INDEX_LAST, $index, false );
 	wmwp_poi_search_commit();
 	wmwp_tracks_copy_commit();
@@ -765,18 +803,11 @@ function wmwp_detail_base_signature(): string {
 	return implode( ',', $parts );
 }
 
-// Ricostruzione in anticipo, ogni ora (anche lo scarto delle liste a metà vale come per le altre ricostruzioni)
+// Ricostruzione in anticipo, con l'intervallo scelto nel pannello di aggiornamento (data-refresh.php, oc:9076, che
+// pianifica l'evento): senza l'attesa fra due ricostruzioni, e lo scarto delle liste a metà vale come per le altre
 add_action(
 	WMWP_DETAIL_CRON_HOOK,
 	function () {
-		wmwp_detail_index( true );
-	}
-);
-add_action(
-	'init',
-	function () {
-		if ( ! wp_next_scheduled( WMWP_DETAIL_CRON_HOOK ) ) {
-			wp_schedule_event( time() + MINUTE_IN_SECONDS, 'hourly', WMWP_DETAIL_CRON_HOOK );
-		}
+		wmwp_detail_index( true, true );
 	}
 );

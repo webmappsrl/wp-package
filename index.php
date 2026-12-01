@@ -3,7 +3,7 @@
 Plugin Name: WP Package
 Plugin URI: https://github.com/webmappsrl/wp-package
 Description: Unified site search and detail pages for Webmapp shards: tracks and POIs from the shard APIs, sources added by the theme.
-Version: 0.8.0
+Version: 0.9.0
 Author: Webmapp
 Author URI: https://webmapp.it
 License: GPL2
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'WMWP_VERSION', '0.8.0' );
+define( 'WMWP_VERSION', '0.9.0' );
 define( 'WMWP_PATH', plugin_dir_path( __FILE__ ) );
 define( 'WMWP_URL', plugin_dir_url( __FILE__ ) );
 
@@ -33,6 +33,7 @@ require_once WMWP_PATH . 'includes/detail-data.php';
 require_once WMWP_PATH . 'includes/app-config.php';
 require_once WMWP_PATH . 'includes/app-filters.php';
 require_once WMWP_PATH . 'includes/app-overlays.php';
+require_once WMWP_PATH . 'includes/data-refresh.php';
 require_once WMWP_PATH . 'includes/area-map.php';
 require_once WMWP_PATH . 'includes/status.php';
 require_once WMWP_PATH . 'includes/detail-status.php';
@@ -55,12 +56,19 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 	WP_CLI::add_command( 'wmwp tracks-copy', 'WMWP_Tracks_Copy_Command' );
 }
 
-// Alla disattivazione il plugin toglie i suoi eventi cron (indice dei dettagli, config.json dell'app)
+// Alla disattivazione il plugin toglie gli eventi cron dei dati che pianifica (indice dei dettagli, config.json dell'app
+// e quelli del tema nel pannello di aggiornamento, oc:9076): con le ricorrenze `wmwp_every_*` che a plugin spento
+// WordPress non conosce più; il tema, senza il pannello, ripianifica i suoi
 register_deactivation_hook(
 	__FILE__,
 	function () {
 		wp_clear_scheduled_hook( WMWP_DETAIL_CRON_HOOK );
 		wp_clear_scheduled_hook( WMWP_APP_CONFIG_CRON_HOOK );
+		foreach ( wmwp_data_sources() as $source ) {
+			if ( null !== $source['hook'] ) {
+				wp_clear_scheduled_hook( $source['hook'] );
+			}
+		}
 		// La copia dei POI per la ricerca, e le aree dei POI che ne derivano, si rifanno al primo rinnovo dell'indice
 		// (oc:9000, oc:9018)
 		delete_option( WMWP_POI_SEARCH_OPTION );
