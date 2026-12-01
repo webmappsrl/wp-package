@@ -101,5 +101,7 @@ aggiornare subito serve WP-CLI (in locale WP-Cron non parte).
 - `includes/icons.php` — durata dall'intervallo
 - `index.php` — caricamento, versione `0.9.0`, eventi di tutti i dati tolti alla disattivazione
 - `languages/wp-package-it_IT.po` / `.mo`, `languages/wp-package.pot`
-- `README.md`, `docs/knowledge/`
-- `tests/php/data-refresh.php` (nuovo), `tests/php/detail-render.php`, `tests/php/detail-legacy.php`
+- `uninstall-cleanup.php` — data ed esito dell'ultimo indice accettato cancellati all'eliminazione
+- `README.md`, `CHANGELOG.md` (0.9.0), `docs/knowledge/`
+- `tests/php/data-refresh.php` (nuovo), `tests/php/detail-render.php`, `tests/php/detail-legacy.php`,
+  `tests/php/uninstall.php`

@@ -47,6 +47,14 @@ Nessuna, per ora.
   («Finito tutto andiamo su dev non su uat intanto»).
 - **Scartato:** un ticket a parte (proposto); il passaggio della versione del plugin con un ticket piccolo a parte.
 
+### 2026-12-01 — All'eliminazione del plugin restano gli intervalli scelti
+- Prima della PR mancavano la voce 0.9.0 del `CHANGELOG.md` e la pulizia delle option nuove: ora l'eliminazione cancella
+  data ed esito dell'ultimo indice accettato (`wmwp_data_tracks_at`, `wmwp_data_tracks_result`), che dopo una
+  reinstallazione il pannello mostrerebbe senza la copia. Gli intervalli (`wmwp_data_intervals`) restano, come le altre
+  impostazioni del plugin; la generazione dei controlli e i transient di blocco e avviso scadono da soli o non danno
+  dati vecchi.
+- **Scartato:** cancellare anche gli intervalli, che il plugin non fa con nessuna impostazione.
+
 ### 2026-12-01 — Accorgimenti della challenge
 - Intervalli ammessi per dato (percorsi da 15 minuti, dettagli al massimo 15 minuti), esito vero del pulsante, lista a
   metà mai accettata per un clic, un aggiornamento per dato alla volta, cache lunghe almeno quanto l'intervallo, icone

@@ -1,7 +1,8 @@
 <?php
 /**
  * Test (oc:9005): l'eliminazione del plugin cancella anche le option e i transient nati con la mappa delle aree, i
- * conteggi della copia delle tracce e le selezioni di POI. Senza, dopo una reinstallazione wmwp_tracks_counts() e
+ * conteggi della copia delle tracce e le selezioni di POI; con oc:9076 anche data ed esito dell'ultimo indice accettato,
+ * che il pannello di aggiornamento mostrerebbe senza la copia. Senza, dopo una reinstallazione wmwp_tracks_counts() e
  * wmwp_poi_selection() restituirebbero dati vecchi senza la copia (R4). Non lancia uninstall.php, che cancella anche
  * lo storico dei percorsi: controlla l'elenco di uninstall-cleanup.php e la cancellazione dei transient per prefisso.
  * Si lancia con: wp eval-file tests/php/uninstall.php
@@ -22,7 +23,7 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 require_once dirname( __DIR__, 2 ) . '/uninstall-cleanup.php';
 
 $options = wmwp_uninstall_options();
-foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION ] as $option ) {
+foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_DATA_TRACKS_AT_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION ] as $option ) {
 	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
 }
 $check( in_array( 'wmwp_area_map_missing_', wmwp_uninstall_transient_prefixes(), true ), 'transient della mappa senza overlay fra quelli cancellati' );

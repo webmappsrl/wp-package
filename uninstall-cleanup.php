@@ -35,6 +35,10 @@ if ( ! function_exists( 'wmwp_uninstall_options' ) ) {
 			'wmwp_area_map_paths_v1',
 			'wmwp_tracks_counts_v1',
 			'wmwp_poi_selections_v1',
+			// oc:9076: data ed esito dell'ultimo indice accettato, che il pannello di aggiornamento mostrerebbe senza la
+			// copia; gli intervalli scelti sono impostazioni e restano, come le altre
+			'wmwp_data_tracks_at',
+			'wmwp_data_tracks_result',
 		];
 	}
 
