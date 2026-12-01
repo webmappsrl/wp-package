@@ -582,3 +582,122 @@ msgstr ""
 #, js-format
 msgid "%s in total"
 msgstr ""
+
+# oc:9076 — aggiornamento dei dati dello shard (includes/data-refresh.php, includes/detail-index.php)
+msgid "Tracks and points of interest"
+msgstr ""
+
+msgid "Lists, search, detail page addresses and home page counts."
+msgstr ""
+
+msgid "App configuration"
+msgstr ""
+
+msgid "Filters, layers, map and map areas."
+msgstr ""
+
+msgid "How often the detail of a track or a point of interest is checked again on the shard."
+msgstr ""
+
+msgid "Icons"
+msgstr ""
+
+msgid "Icon set of the shard."
+msgstr ""
+
+msgid "Unknown data."
+msgstr ""
+
+msgid "An update of this data is already running."
+msgstr ""
+
+msgid "Another rebuild of the tracks and points of interest is running: try again in a minute."
+msgstr ""
+
+msgid "The app configuration could not be downloaded from the shard: the previous copy is kept."
+msgstr ""
+
+msgid "The app configuration is updated, but some map areas could not be downloaded: the previous ones are kept."
+msgstr ""
+
+msgid "App configuration and map areas updated."
+msgstr ""
+
+msgid "Detail pages will be read again from the shard at the next visit."
+msgstr ""
+
+msgid "Icons will be downloaded again from the shard at the next visit."
+msgstr ""
+
+msgid "You are not allowed to update this data."
+msgstr ""
+
+msgid "%1$s: updated at %2$s."
+msgstr ""
+
+msgid "%1$s: already updating (%2$s)."
+msgstr ""
+
+msgid "%1$s: not updated (%2$s)."
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+msgid "Shard data updates"
+msgstr ""
+
+msgid "The site keeps a copy of these data from the shard. «Update now» copies what the shard has already published: a change just saved in Nova may not be there yet, until the shard has processed it."
+msgstr ""
+
+msgid "Scheduled updates run when someone visits the site (WP-Cron): with little traffic they can run later than the interval."
+msgstr ""
+
+msgid "Every %s"
+msgstr ""
+
+msgid "Update now"
+msgstr ""
+
+msgid "Last good copy: %1$s. Next update: %2$s."
+msgstr ""
+
+msgid "not scheduled"
+msgstr ""
+
+msgid "Read at each visit: the interval is how long the copy is kept."
+msgstr ""
+
+msgid "Last good copy: %s."
+msgstr ""
+
+msgid "The saved value is not allowed: the nearest allowed one is used."
+msgstr ""
+
+msgid "The shard did not answer: the previous copy is kept."
+msgstr ""
+
+msgid "The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept."
+msgstr ""
+
+msgid "The history of the addresses could not be read: the previous copy is kept."
+msgstr ""
+
+msgid "The shard returned no items: the previous copy is kept."
+msgstr ""
+
+msgid "The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept."
+msgstr ""
+
+msgid "%d items."
+msgstr ""
+
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] ""
+msgstr[1] ""
+
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] ""
+msgstr[1] ""

@@ -3,8 +3,9 @@
  * Pagine di dettaglio (oc:8969): lettura del JSON, controllo dell'elemento e template.
  *
  * Il JSON si legge dal file della traccia su AWS (o MinIO) e dall'API dello shard (`api/ec/poi/<id>`, e
- * `api/ec/track/<id>` se il file non c'è), con una cache breve (`wmwp_detail_cache_ttl`, 60 s) e la richiesta
- * condizionale al file: i dati sono quelli del backend entro un minuto. Se la fonte non risponde si serve la copia in
+ * `api/ec/track/<id>` se il file non c'è), con una cache breve (l'intervallo «Pagine di dettaglio» del pannello di
+ * aggiornamento, predefinito 60 s, o il filtro `wmwp_detail_cache_ttl`) e la richiesta condizionale al file: i dati
+ * sono quelli del backend entro quell'intervallo. Se la fonte non risponde si serve la copia in
  * cache, se c'è (oc:8990, header `X-WMWP-Stale: 1`). Prima di stampare si controlla che l'id porti ancora all'elemento chiesto (dopo un reset
  * dello shard gli id cambiano): la chiave stabile della fonte (`wmwp_detail_source()`) se c'è nel dettaglio e
  * nell'indice, altrimenti lo slug del nome. Il template si cerca prima nel tema (`wp-package/<tipo>.php`).
@@ -54,11 +55,13 @@ function wmwp_detail_fetch( string $type, int $id, bool $fresh = false ) {
 	 *
 	 * @param int $ttl
 	 */
-	$ttl    = (int) apply_filters( 'wmwp_detail_cache_ttl', MINUTE_IN_SECONDS );
+	// Predefinito: l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (oc:9076); un tema lo cambia ancora
+	// con il filtro, e allora vince il tema
+	$ttl    = (int) apply_filters( 'wmwp_detail_cache_ttl', function_exists( 'wmwp_data_interval' ) ? wmwp_data_interval( 'details' ) : MINUTE_IN_SECONDS );
 	// Due transient: il JSON (grande, si riscrive solo quando cambia) e il segno del controllo (piccolo, scade da solo
 	// dopo la cache breve): con il 304 si rinnova solo il segno
 	$key     = 'wmwp_detail_json_' . $type . '_' . $id;
-	$checked = 'wmwp_detail_chk_' . $type . '_' . $id;
+	$checked = wmwp_detail_check_key( $type, $id );
 	$cached  = $ttl > 0 ? get_transient( $key ) : false;
 	$cached  = is_array( $cached ) && is_array( $cached['feature'] ?? null ) ? $cached : null;
 	// Il segnale della copia dice com'è andata l'ultima lettura di questo dettaglio: si accende solo se esce dalla copia
@@ -142,6 +145,19 @@ function wmwp_detail_fetch( string $type, int $id, bool $fresh = false ) {
 		set_transient( $checked, 1, $ttl );
 	}
 	return $entry['feature'];
+}
+
+// Generazione dei controlli dei dettagli in cache: «Aggiorna ora» delle pagine di dettaglio la incrementa (oc:9076)
+const WMWP_DETAIL_CHECK_GENERATION_OPTION = 'wmwp_detail_check_generation';
+
+/**
+ * Nome del segno del controllo di un dettaglio in cache (il transient che scade dopo la cache breve). Con la generazione
+ * dei controlli (oc:9076), che «Aggiorna ora» delle pagine di dettaglio incrementa, i segni di prima non valgono più,
+ * anche con una object cache, dove i transient non si elencano; alla generazione 0 il nome è quello di sempre.
+ */
+function wmwp_detail_check_key( string $type, int $id ): string {
+	$generation = (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 );
+	return 'wmwp_detail_chk_' . ( $generation > 0 ? $generation . '_' : '' ) . $type . '_' . $id;
 }
 
 /**

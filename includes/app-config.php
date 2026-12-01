@@ -116,13 +116,5 @@ function wmwp_app_config_refresh(): bool {
 	return true;
 }
 
+// L'evento lo pianifica il pannello di aggiornamento (data-refresh.php, oc:9076), con l'intervallo scelto
 add_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_app_config_refresh' );
-add_action(
-	'init',
-	function () {
-		$next = wp_next_scheduled( WMWP_APP_CONFIG_CRON_HOOK );
-		if ( false === $next ) {
-			wp_schedule_event( time(), 'hourly', WMWP_APP_CONFIG_CRON_HOOK );
-		}
-	}
-);
