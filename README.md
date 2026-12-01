@@ -23,6 +23,33 @@ sono rimasti fuori: si recuperano da quel repo. La mappa di questo plugin è un'
 
 Le opzioni sono `wmwp_shard` e `wmwp_app_id`: un'installazione automatica può scriverle con WP-CLI.
 
+## Aggiornamento dei dati dello shard
+
+In **Impostazioni → WP Package**, sezione «Aggiornamento dei dati dello shard» (oc:9076, `includes/data-refresh.php`),
+ogni dato che il sito copia dallo shard ha l'ultima copia buona, il prossimo giro, «ogni quanto» e «Aggiorna ora»:
+
+| Dato | Cosa riguarda | Predefinito | Intervalli |
+|---|---|---|---|
+| `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 15 minuti a 24 ore |
+| `config` | `config.json`, overlay e aree | 1 ora | da 5 minuti a 24 ore |
+| `details` | quanto dura la cache breve del dettaglio di una traccia o di un POI | 1 minuto | da 1 a 15 minuti |
+| `icons` | set di icone dello shard | 1 giorno | da 1 a 24 ore |
+
+- Gli intervalli scelti stanno nell'option `wmwp_data_intervals`; i dati con un evento (`tracks`, `config`) li
+  pianifica il plugin su `init` con le ricorrenze `wmwp_every_<secondi>`, lasciando gli eventi singoli dello stesso hook.
+- Alla fine di ogni rinnovo della configurazione, dal giro di WP-Cron o da «Aggiorna ora», il plugin lancia l'azione
+  `wmwp_data_config_refreshed`: un tema che rinnova dati legati alla configurazione si aggancia solo a quella.
+- «Aggiorna ora» gira un dato alla volta (`busy` se ce n'è già uno) e dice l'esito: per `tracks` una lista a metà si
+  scarta sempre e non conta fra gli scarti, l'attesa di 5 minuti fra due ricostruzioni non vale; per `details` cresce
+  la generazione dei controlli (`wmwp_detail_check_generation`), così la visita dopo rilegge lo shard.
+- WP-Cron gira solo con le visite: con poco traffico l'intervallo è un minimo. Il pulsante copia quello che lo shard ha
+  già pubblicato: file e indice li scrivono le code dello shard dopo il salvataggio in Nova.
+- **Tornare a una versione di prima del plugin** dopo aver cambiato un intervallo lascia gli eventi con quell'intervallo:
+  `wp cron event delete wmwp_detail_refresh_index wmwp_app_config_refresh`, e la versione di prima li ripianifica ogni ora.
+
+Perché i percorsi partono da 15 minuti, la generazione dei controlli e le cache legate all'intervallo:
+[docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md](docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md).
+
 ## Ricerca
 
 Lo shortcode `[wmwp_search]` stampa lo scheletro della pagina (campo, tab, colonna dei filtri, `<noscript>` con
@@ -298,6 +325,11 @@ la base degli indirizzi, il `kind` dell'indice dei dettagli e il tipo sulle card
 più `route-type`, famiglia che nasce in uno shard e non in wm-package: senza il filtro le tracce non hanno tipo e la
 base è `/track/`; un tema che vuole gli indirizzi di prima lo aggiunge (es. Forestas: `route-type`)
 (`wmwp_track_kind_taxonomy()`, `includes/detail-base.php`).
+**`wmwp_data_sources`** — dati del pannello di aggiornamento (`includes/data-refresh.php`, oc:9076): id → `label`,
+`description`, `hook` (evento WP-Cron, null per un dato letto a ogni visita), `default` e `intervals` in secondi (fra
+`WMWP_DATA_ALL_INTERVALS`), `refresh` (senza argomenti, restituisce `['status' => 'ok'|'busy'|'error', 'message' => …]`)
+e `last` (ora dell'ultima copia buona o null). Il plugin pianifica e mostra il dato come i suoi; il tema legge
+l'intervallo scelto con `wmwp_data_interval( $id )`.
 **`wmwp_status_families`** — famiglie «a stati» del registro (`includes/status.php`): identifier → `absent` (stato di
 assenza, null se non c'è) e `states` (`[{identifier, name}]` con i nomi per lingua, nell'ordine dello shard; il primo
 è di solito l'assenza). Di base c'è la percorribilità di wm-package. **`wmwp_walkability_taxonomy`** — identifier della
@@ -538,8 +570,9 @@ scelte e la loro storia in [docs/knowledge/8969-…](docs/knowledge/8969-pagine-
   `awsApi` manca, si legge `api/ec/track/<id>`;
 - **POI**: `api/ec/poi/<id>` dello shard, che costruisce il dettaglio a ogni chiamata (un file per POI non esiste).
 
-Una modifica nel backend si vede entro un minuto. La durata si cambia con il filtro `wmwp_detail_cache_ttl` (0 spegne la
-cache); il JSON resta salvato 6 ore per la richiesta condizionale, e un JSON in cache che non torna più con l'indirizzo
+Una modifica nel backend si vede entro l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (da 1 a 15
+minuti, predefinito 1: «Aggiornamento dei dati dello shard»). Un tema che usa il filtro `wmwp_detail_cache_ttl` vince
+sul pannello (0 spegne la cache); il JSON resta salvato 6 ore per la richiesta condizionale, e un JSON in cache che non torna più con l'indirizzo
 (rinomina) si rilegge subito. Un errore senza copia non va in cache: la visita successiva richiama la fonte. Con una
 copia invece anche il controllo fallito vale per la cache breve (segno `WMWP_DETAIL_STALE_MARK`), così la fonte si
 richiama al massimo una volta ogni 60 s. Se lo shard non risponde e c'è già una copia, la pagina esce dalla copia invece del 503 (oc:8990): vedi

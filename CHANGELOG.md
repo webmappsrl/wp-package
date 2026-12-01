@@ -3,6 +3,30 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.9.0 — 2026-12-01
+
+### Aggiunto
+- Sezione «Aggiornamento dei dati dello shard» in Impostazioni → WP Package (`includes/data-refresh.php`): per
+  percorsi e POI (`tracks`), configurazione (`config`), pagine di dettaglio (`details`) e icone (`icons`) l'ultima copia
+  buona, il prossimo giro, «ogni quanto» (option `wmwp_data_intervals`) e «Aggiorna ora» con l'esito (riuscito, già in
+  corso, errore) annunciato allo screen reader; predefiniti uguali ai tempi di prima (oc:9076).
+- Filtro `wmwp_data_sources` per i dati di un tema (id, etichetta, evento, intervalli, aggiornamento, ultima copia) e
+  `wmwp_data_interval()` per leggerne l'intervallo; azione `wmwp_data_config_refreshed` alla fine di ogni rinnovo della
+  configurazione, dal giro di WP-Cron o da «Aggiorna ora» (oc:9076).
+- `wmwp_detail_check_key()`: il nome del controllo del dettaglio porta la generazione (`wmwp_detail_check_generation`),
+  che «Aggiorna ora» delle pagine di dettaglio fa crescere, anche con una object cache (oc:9076).
+
+### Cambiato
+- Eventi di indice dei dettagli, configurazione e dati dei temi pianificati in un posto solo, con le ricorrenze
+  `wmwp_every_<secondi>`; un evento con la ricorrenza di prima si ripianifica da sé. La disattivazione toglie gli eventi
+  di tutti i dati, anche quelli dei temi (oc:9076).
+- Cache legate all'intervallo: l'indice dei dettagli dura almeno due giri (`wmwp_detail_index_ttl()`), la cache breve
+  del dettaglio e quella delle icone quanto il loro intervallo; il filtro `wmwp_detail_cache_ttl` di un tema vince sul
+  pannello (oc:9076).
+- «Aggiorna ora» dei percorsi non accetta mai una lista a metà e non la conta fra gli scarti di fila
+  (`wmwp_detail_index( …, $manual = true )`) (oc:9076).
+- Eliminazione del plugin: cancella anche data ed esito dell'ultimo indice accettato (oc:9076).
+
 ## 0.8.0 — 2026-11-27
 
 ### Aggiunto

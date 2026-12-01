@@ -113,7 +113,7 @@ add_filter( 'pre_http_request', $fake, 10, 3 );
 $forget_details = function () {
 	foreach ( [ 10, 11, 12 ] as $id ) {
 		delete_transient( 'wmwp_detail_json_track_' . $id );
-		delete_transient( 'wmwp_detail_chk_track_' . $id );
+		delete_transient( wmwp_detail_check_key( 'track', (int) $id ) );
 	}
 };
 $forget_details();
