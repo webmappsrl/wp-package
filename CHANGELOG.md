@@ -3,6 +3,12 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.10.0 — 2026-12-02
+
+### Aggiunto
+- `wmwp_app_home_scrolls()` e `wmwp_app_home_scroll()`: i box `horizontal_scroll` della `HOME` del `config.json`
+  dell'app, tutti nell'ordine o il primo con un `item_type`, dalla copia del cron (oc:9091).
+
 ## 0.9.0 — 2026-12-01
 
 ### Aggiunto
