@@ -138,6 +138,69 @@ $calls = 0;
 $check( [ [ 'id' => 11, 'color' => '#de1b0d' ] ] === wmwp_map_layer_colors(), 'i colori della mappa vengono dalla copia condivisa' );
 $check( 0 === $calls, "la mappa non chiama lo shard, invece {$calls} richieste" );
 
+// 8. Box horizontal_scroll della HOME (oc:9091): quelli della HOME nell'ordine, solo horizontal_scroll, elementi senza
+// res scartati; il primo con un item_type qualsiasi; senza HOME o senza copia nessun box, senza richieste
+$home_fixture = $fixture + [
+	'HOME' => [
+		[ 'box_type' => 'title', 'title' => 'Titolo' ],
+		[
+			'box_type'  => 'horizontal_scroll',
+			'item_type' => 'activities',
+			'title'     => [ 'it' => 'Attività' ],
+			'items'     => [
+				[ 'res' => 'hiking', 'title' => [ 'it' => 'Escursionismo', 'en' => 'Hiking' ], 'image_url' => 'https://x.test/h.jpg' ],
+				'non un elemento',
+				[ 'title' => [ 'it' => 'senza res' ] ],
+				[ 'res' => 'mtb', 'title' => 'Mountain Bike' ],
+			],
+		],
+		[ 'box_type' => 'horizontal_scroll', 'item_type' => 'family-new', 'items' => 'non una lista' ],
+		'non un box',
+		[ 'box_type' => 'horizontal_scroll', 'item_type' => 'activities', 'items' => [ [ 'res' => 'horse' ] ] ],
+	],
+];
+update_option( WMWP_APP_CONFIG_OPTION, [ 'url' => wmwp_app_config_url(), 'config' => $home_fixture ], false );
+$calls   = 0;
+$scrolls = wmwp_app_home_scrolls();
+$check( [ 'activities', 'family-new', 'activities' ] === array_column( $scrolls, 'item_type' ), 'box nell\'ordine della HOME, solo horizontal_scroll: ' . wp_json_encode( array_column( $scrolls, 'item_type' ) ) );
+$check(
+	[
+		[ 'res' => 'hiking', 'title' => [ 'it' => 'Escursionismo', 'en' => 'Hiking' ], 'image_url' => 'https://x.test/h.jpg' ],
+		[ 'res' => 'mtb', 'title' => 'Mountain Bike', 'image_url' => '' ],
+	] === ( $scrolls[0]['items'] ?? null ),
+	'elementi senza res scartati, image_url sempre stringa: ' . wp_json_encode( $scrolls[0]['items'] ?? null )
+);
+$check( [] === ( $scrolls[1]['items'] ?? null ), 'items non lista: box vuoto' );
+$check( 'hiking' === ( wmwp_app_home_scroll( 'activities' )['items'][0]['res'] ?? '' ), 'il primo box con l\'item_type' );
+$check( [] === ( wmwp_app_home_scroll( 'family-new' )['items'] ?? null ), 'un item_type qualsiasi' );
+$check( null === wmwp_app_home_scroll( 'itinerary-type' ), 'nessun box: null' );
+$check( [ 'it' => 'Attività' ] === ( $scrolls[0]['title'] ?? null ) && '' === ( $scrolls[2]['title'] ?? null ), 'titolo del box com\'è, vuoto se manca' );
+// Forme sbagliate: HOME non lista, res non stringa o vuoto, image_url e title di tipo sbagliato
+update_option( WMWP_APP_CONFIG_OPTION, [ 'url' => wmwp_app_config_url(), 'config' => $fixture + [ 'HOME' => 'non una lista' ] ], false );
+$check( [] === wmwp_app_home_scrolls(), 'HOME non lista: nessun box' );
+$odd_home = [
+	[
+		'box_type'  => 'horizontal_scroll',
+		'item_type' => 'activities',
+		'title'     => 7,
+		'items'     => [
+			[ 'res' => 42 ],
+			[ 'res' => '' ],
+			[ 'res' => 'horse', 'title' => 7, 'image_url' => null ],
+		],
+	],
+];
+update_option( WMWP_APP_CONFIG_OPTION, [ 'url' => wmwp_app_config_url(), 'config' => $fixture + [ 'HOME' => $odd_home ] ], false );
+$odd = wmwp_app_home_scrolls();
+$check( [ [ 'item_type' => 'activities', 'title' => '', 'items' => [ [ 'res' => 'horse', 'title' => '', 'image_url' => '' ] ] ] ] === $odd, 'res non stringa o vuoto scartati, title e image_url di tipo sbagliato vuoti: ' . wp_json_encode( $odd ) );
+update_option( WMWP_APP_CONFIG_OPTION, [ 'url' => wmwp_app_config_url(), 'config' => $fixture ], false );
+$check( [] === wmwp_app_home_scrolls() && null === wmwp_app_home_scroll( 'activities' ), 'copia senza HOME: nessun box' );
+delete_option( WMWP_APP_CONFIG_OPTION );
+$check( [] === wmwp_app_home_scrolls(), 'senza copia: nessun box' );
+wp_clear_scheduled_hook( WMWP_APP_CONFIG_CRON_HOOK );
+$check( 0 === $calls, "la lettura dei box non chiama lo shard, invece {$calls} richieste" );
+$check( version_compare( WMWP_VERSION, '0.10.0', '>=' ), 'versione del plugin con i box della home: ' . WMWP_VERSION );
+
 remove_filter( 'pre_http_request', $fake, 10 );
 delete_transient( 'wmwp_map_config_' . md5( wmwp_app_config_url() ) );
 $restore();

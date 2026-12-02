@@ -118,3 +118,56 @@ function wmwp_app_config_refresh(): bool {
 
 // L'evento lo pianifica il pannello di aggiornamento (data-refresh.php, oc:9076), con l'intervallo scelto
 add_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_app_config_refresh' );
+
+/**
+ * Box `horizontal_scroll` della `HOME` del config.json (oc:9091), la stessa fonte dei caroselli della home di
+ * webmapp-app e wm-webapp: nell'ordine della `HOME`, ognuno con `item_type` (`activities`, `poi_types`, l'identifier di
+ * una famiglia di tassonomia…), `title` e gli elementi. Un elemento resta se ha un `res`; `title` passa così com'è
+ * (oggetto per lingua o stringa: si legge con wmwp_text()), `image_url` è sempre una stringa, anche vuota. Il plugin non
+ * conosce gli `item_type`: quali box usare e come disegnarli lo decide il tema. Legge solo la copia del cron: senza
+ * copia o senza `HOME` restituisce un elenco vuoto.
+ *
+ * @return list<array{item_type: string, title: mixed, items: list<array{res: string, title: mixed, image_url: string}>}>
+ */
+function wmwp_app_home_scrolls(): array {
+	$home    = wmwp_app_config()['HOME'] ?? null;
+	$scrolls = [];
+	foreach ( is_array( $home ) ? $home : [] as $box ) {
+		if ( ! is_array( $box ) || 'horizontal_scroll' !== ( $box['box_type'] ?? null ) ) {
+			continue;
+		}
+		$items = [];
+		foreach ( is_array( $box['items'] ?? null ) ? $box['items'] : [] as $item ) {
+			if ( ! is_array( $item ) || ! is_string( $item['res'] ?? null ) || '' === $item['res'] ) {
+				continue;
+			}
+			$title   = $item['title'] ?? '';
+			$items[] = [
+				'res'       => $item['res'],
+				'title'     => is_array( $title ) || is_string( $title ) ? $title : '',
+				'image_url' => is_string( $item['image_url'] ?? null ) ? $item['image_url'] : '',
+			];
+		}
+		$title     = $box['title'] ?? '';
+		$scrolls[] = [
+			'item_type' => is_scalar( $box['item_type'] ?? null ) ? (string) $box['item_type'] : '',
+			'title'     => is_array( $title ) || is_string( $title ) ? $title : '',
+			'items'     => $items,
+		];
+	}
+	return $scrolls;
+}
+
+/**
+ * Il primo box `horizontal_scroll` della `HOME` con quell'`item_type`, come fa la webapp (oc:9091); null se non c'è.
+ *
+ * @return array{item_type: string, title: mixed, items: list<array{res: string, title: mixed, image_url: string}>}|null
+ */
+function wmwp_app_home_scroll( string $item_type ): ?array {
+	foreach ( wmwp_app_home_scrolls() as $scroll ) {
+		if ( $item_type === $scroll['item_type'] ) {
+			return $scroll;
+		}
+	}
+	return null;
+}
