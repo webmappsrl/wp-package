@@ -195,6 +195,13 @@ primo overlay con aree.
 - **`wmwp_poi_names( $ids, $lang )`**: nomi dei POI della copia per id, nell'ordine dato, con il ripiego di
   `wmwp_text()`; un id che non è nella copia non c'è; null senza copia. Per il tema che mostra e controlla i POI scelti
   dalla redazione senza leggere la copia da sé.
+- **`wmwp_app_home_scrolls()`** e **`wmwp_app_home_scroll( $item_type )`** (oc:9091, `includes/app-config.php`): i box
+  `horizontal_scroll` della `HOME` del `config.json` dell'app, la stessa fonte dei caroselli della home di webmapp-app e
+  wm-webapp. La prima li dà tutti, nell'ordine della `HOME`; la seconda il primo con quell'`item_type` (`activities`,
+  `poi_types`, l'identifier di una famiglia di tassonomia), null se non c'è. Ogni box ha `item_type`, `title` e `items`,
+  e ogni elemento `res`, `title` (per lingua o stringa, da leggere con `wmwp_text()`) e `image_url` (anche vuoto); gli
+  elementi senza `res` si scartano. Leggono solo la copia del cron: senza copia o senza `HOME` nessun box. Quali box
+  usare e come disegnarli lo decide il tema.
 
 ## Interfaccia pubblica
 
@@ -464,7 +471,8 @@ contenitore; per la mappa `wmwp-search__toolbar` (totale e selettore), `wmwp-sea
 Mappa delle aree, conteggi e POI scelti dal tema (oc:9005): template `area-map.php`, `area-map-card.php`,
 `area-map-list.php` (con il commento di versione), shortcode `[wmwp_area_map]` e funzioni `wmwp_area_map()`,
 `wmwp_tracks_counts()`, `wmwp_tracks_counts_refresh()`, `wmwp_poi_selection()`, `wmwp_poi_selections_refresh()`,
-`wmwp_poi_names()`, `wmwp_app_overlays()`, `wmwp_app_layers_by_id()`, `wmwp_webapp_url()` (vedi le sezioni sopra).
+`wmwp_poi_names()`, `wmwp_app_overlays()`, `wmwp_app_layers_by_id()`, `wmwp_webapp_url()` (vedi le sezioni sopra). Box
+della home dell'app (oc:9091): `wmwp_app_home_scrolls()` e `wmwp_app_home_scroll()`.
 
 ### WP-CLI
 
@@ -692,7 +700,8 @@ tipo delle tracce dal filtro `wmwp_track_kind_taxonomy` (base e indice), `detail
 `status.php` il registro degli stati e le tacche, `search-pois.php` la source dei POI (copia e rotta `wmwp/v1/pois`),
 `tracks-copy.php` la copia delle tracce delle griglie, `tracks-route.php` la ricerca sulla copia e la rotta
 `wmwp/v1/tracks`, `grid-render.php` gli shortcode delle griglie (prima pagina dal server),
-`app-config.php` il `config.json` scaricato dal cron, `app-filters.php` i filtri dal `config.json`, `app-overlays.php`
+`app-config.php` il `config.json` scaricato dal cron e i box `horizontal_scroll` della `HOME`, `app-filters.php` i
+filtri dal `config.json`, `app-overlays.php`
 aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
 `tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018).
