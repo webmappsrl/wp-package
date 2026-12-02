@@ -1,5 +1,5 @@
 > Ticket: oc:9091
-> Stato: approvato il 2026-12-02
+> Stato: seguito senza divergenze · approvato il 2026-12-02
 
 # Box `horizontal_scroll` della HOME dal config.json — piano del plugin
 
@@ -117,7 +117,7 @@ nessuna richiesta allo shard, nessuna cache nuova. La lettura normalizza la form
 - [x] **Passo 6: lanciare il test.** Stesso comando → `PASS`. Poi `php -l includes/app-config.php` → `No syntax
   errors`.
 
-- [ ] **Passo 7: commit** (solo quando il dev lo chiede)
+- [x] **Passo 7: commit** (solo quando il dev lo chiede)
 
   ```bash
   git add includes/app-config.php index.php CHANGELOG.md README.md tests/php/app-config.php docs/features/9091-*/
