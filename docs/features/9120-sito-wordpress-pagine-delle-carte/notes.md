@@ -130,4 +130,8 @@ locale riscrive l'indirizzo verso il dev, dove quell'id di media non c'è): la f
 
 ## Follow-up
 
-Nessuno.
+Minori della review interna del 10/12, rimandati (anche nella pagina «Lacune WordPress», voce 19):
+
+- **Il menu delle pagine di una riga inattiva** elenca tutte le pagine con lo stato della sua (per una bozza, tutte le
+  bozze), non solo la sua.
+- **Una pagina nel cestino** rende la riga inattiva invece di toglierla, e il menu mostra anche le pagine nel cestino.

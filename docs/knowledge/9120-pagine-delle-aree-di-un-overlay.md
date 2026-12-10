@@ -28,6 +28,9 @@
   404. Le aree non hanno lo storico dei percorsi dei dettagli, quindi niente 301.
 - **Un overlay tolto dal `config.json`** fa rispondere 404 a tutte le sue aree, anche se la riga resta nel pannello
   (che lo segnala).
+- **Una pagina base non pubblicata** (bozza, programmata, privata, nel cestino) rende la riga inattiva: le sue aree
+  rispondono 404 finché la pagina non si pubblica. La riga resta nel pannello con un avviso, e il salvataggio la tiene
+  (`wmwp_area_inactive_rows()`).
 - **La lingua in due lettere non basta a WPML**: «en» non trova la pagina base tradotta né il prefisso `/en/`, che
   vogliono il codice di WPML («en-us»). Le funzioni delle aree convertono con `wmwp_detail_language_code()`: una
   funzione nuova che costruisce indirizzi di pagine tradotte fa lo stesso.
