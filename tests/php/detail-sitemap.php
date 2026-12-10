@@ -24,6 +24,11 @@ if ( ! class_exists( 'WMWP_Detail_Sitemap_Provider' ) || ! function_exists( 'wmw
 }
 
 $saved = get_transient( 'wmwp_detail_index' );
+// Le righe delle pagine delle aree del tema attivo (sul sito di Forestas la pagina «Carte») restano fuori dal test:
+// aggiungerebbero il sottotipo `area` alla sitemap. Si rimettono alla fine
+// Una copia: remove_all_filters() svuota l'oggetto WP_Hook che resta in $wp_filter
+$theme_rows_hook = isset( $GLOBALS['wp_filter']['wmwp_area_page_rows'] ) ? clone $GLOBALS['wp_filter']['wmwp_area_page_rows'] : null;
+remove_all_filters( 'wmwp_area_page_rows' );
 $langs = wmwp_detail_languages();
 $index = wmwp_detail_build_index(
 	[
@@ -83,6 +88,9 @@ if ( count( $langs ) > 1 ) {
 }
 
 false === $saved ? delete_transient( 'wmwp_detail_index' ) : set_transient( 'wmwp_detail_index', $saved, HOUR_IN_SECONDS );
+if ( null !== $theme_rows_hook ) {
+	$GLOBALS['wp_filter']['wmwp_area_page_rows'] = $theme_rows_hook;
+}
 
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

@@ -3,6 +3,24 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.11.0 — 2026-12-10
+
+### Aggiunto
+- Pagine delle aree di un overlay (`includes/area-pages.php`, oc:9120): una pagina base collegata a un overlay del
+  `config.json` dà a ogni area l'indirizzo `/<pagina base>/<slug del nome>/`. Righe pagina ↔ overlay nel pannello
+  («Pagine delle aree», option `wmwp_area_pages`) e dal tema con il filter `wmwp_area_page_rows`; template `area.php`
+  con `$area` (`wmwp_area_current()`); risposte 404 e 503 come i dettagli; meta, canonical e hreflang con il filter
+  `wmwp_area_meta` e `wmwp_page_meta()`; sottotipo `area` della sitemap, senza le aree con 0 percorsi. Una riga con la
+  pagina non pubblicata resta nel pannello, inattiva, e torna in uso quando la pagina si pubblica.
+- `wmwp_area_url()`, `wmwp_area_url_for()`, `wmwp_area_page_rows()`, `wmwp_area_row_for_overlay()`,
+  `wmwp_area_page_overlay()` per i temi (oc:9120).
+- Attributo `area` di `[wmwp_tracks_grid]` e parametro `grid_area` della rotta `wmwp/v1/tracks`: la griglia dei
+  percorsi di un'area, senza la faccetta del suo overlay; configurazione di base per l'id `area` (oc:9120).
+
+### Cambiato
+- Mappa delle aree: con una riga sull'overlay della mappa card ed elenco portano alla pagina dell'area invece che al
+  `link` del tema; senza `overlay`, nella pagina base di una riga, vale l'overlay della riga (oc:9120).
+
 ## 0.10.0 — 2026-12-02
 
 ### Aggiunto
