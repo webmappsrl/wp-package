@@ -35,10 +35,18 @@ $config_filter = fn( array $config ): array => [
 	'count_detail' => fn( int $layer, ?int $count, string $lang ): string => 1 === $layer ? ' · of which 1 trail' : '',
 	'list_help'    => 'Routes per area.',
 ];
+// Le righe del tema attivo (sul sito di Forestas la pagina «Carte», con il primo overlay con aree) restano fuori dal
+// test: prenderebbero l'overlay di prova, e righe e link attesi cambierebbero. Si rimettono nel ripristino
+// Una copia: remove_all_filters() svuota l'oggetto WP_Hook che resta in $wp_filter
+$theme_rows_hook = isset( $GLOBALS['wp_filter']['wmwp_area_page_rows'] ) ? clone $GLOBALS['wp_filter']['wmwp_area_page_rows'] : null;
+remove_all_filters( 'wmwp_area_page_rows' );
 $log_file = wp_tempnam( 'area-map-log' );
 $old_log  = ini_get( 'error_log' );
-$restore  = function () use ( $saved, $config_filter, $old_log, $log_file ) {
+$restore  = function () use ( $saved, $config_filter, $old_log, $log_file, $theme_rows_hook ) {
 	restore_previous_locale();
+	if ( null !== $theme_rows_hook ) {
+		$GLOBALS['wp_filter']['wmwp_area_page_rows'] = $theme_rows_hook;
+	}
 	remove_filter( 'wmwp_area_map_config', $config_filter );
 	ini_set( 'error_log', (string) $old_log );
 	@unlink( $log_file );
@@ -128,6 +136,77 @@ $check( false === strpos( $html, 'https://site.test/search/?layer=2' ), 'nessun 
 
 // Dati per il JS: stato già tradotto per ogni area
 $check( false !== strpos( $html, 'Selected area: North, 2 routes' ), 'messaggio di stato tradotto nei dati del JS' );
+
+// Pagine delle aree (oc:9120): con una riga sull'overlay della mappa, card ed elenco portano alla pagina dell'area
+$base_page = (int) wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Carte mappa', 'post_name' => 'test-carte-mappa-' . strtolower( wp_generate_password( 6, false ) ) ] );
+$area_rows = [ [ 'page' => $base_page, 'overlay' => $url ] ];
+$rows_hook = function ( array $rows ) use ( &$area_rows ): array {
+	return array_merge( $rows, $area_rows );
+};
+add_filter( 'wmwp_area_page_rows', $rows_hook );
+$area_link = wmwp_area_url_for( $url, 1, 'en' );
+$with_row  = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+$check( '' !== $area_link && substr_count( $with_row, esc_url( $area_link ) ) >= 2 && false === strpos( $with_row, 'https://site.test/search/?layer=1' ), 'card ed elenco verso la pagina dell\'area: ' . $area_link );
+$check( '' === wmwp_area_url_for( $url, 2, 'en' ) ? true : false === strpos( $with_row, esc_url( wmwp_area_url_for( $url, 2, 'en' ) ) ), 'area con 0 percorsi senza link' );
+// Pagina inglese con la base tradotta (review finale di oc:9120): la mappa ha la lingua in due lettere («en»), WPML il
+// codice con la regione («en-us»), con cui trova la pagina tradotta; il link porta alla base inglese, non all'italiana
+$force_langs = fn() => [ 'it' => [ 'code' => 'it' ], 'en-us' => [ 'code' => 'en-us' ] ];
+$base_en     = (int) wp_insert_post( [ 'post_type' => 'page', 'post_status' => 'publish', 'post_title' => 'Maps', 'post_name' => 'test-maps-' . strtolower( wp_generate_password( 6, false ) ) ] );
+$translate   = fn( $id, $type = '', $original = false, $code = null ) => ( (int) $id === $base_page && 'en-us' === $code ) ? $base_en : $id;
+add_filter( 'wpml_active_languages', $force_langs, 99 );
+add_filter( 'wpml_object_id', $translate, 99, 4 );
+$en_map = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+remove_filter( 'wpml_object_id', $translate, 99 );
+remove_filter( 'wpml_active_languages', $force_langs, 99 );
+$check( false !== strpos( $en_map, '/' . get_post_field( 'post_name', $base_en ) . '/north/' ), 'pagina inglese: card verso la base tradotta, col codice WPML della lingua' );
+wp_delete_post( $base_en, true );
+// Slug delle aree calcolati una volta per overlay e lingua nella stessa richiesta, non per ogni card (review finale di
+// oc:9120: circa 28 ms in più sulla home con 39 aree), e ricalcolati quando cambia il config.json
+$reads       = 0;
+$count_reads = function ( $value ) use ( &$reads ) {
+	++$reads;
+	return $value;
+};
+add_filter( 'option_' . WMWP_APP_OVERLAY_LAYERS_OPTION, $count_reads );
+for ( $i = 0; $i < 5; $i++ ) {
+	wmwp_area_url_for( $url, 1, 'en' );
+}
+remove_filter( 'option_' . WMWP_APP_OVERLAY_LAYERS_OPTION, $count_reads );
+$check( $reads <= 1, 'slug delle aree calcolati una volta per overlay e lingua: ' . $reads . ' letture degli overlay in 5 indirizzi' );
+$renamed = get_option( WMWP_APP_CONFIG_OPTION );
+$saved   = $renamed;
+$renamed['config']['MAP']['layers'][0]['title'] = [ 'it' => 'Nord Est', 'en' => 'North East' ];
+update_option( WMWP_APP_CONFIG_OPTION, $renamed, false );
+$renamed_url = wmwp_area_url_for( $url, 1, 'en' );
+update_option( WMWP_APP_CONFIG_OPTION, $saved, false );
+$check( false !== strpos( $renamed_url, '/north-east/' ) && false !== strpos( wmwp_area_url_for( $url, 1, 'en' ), '/north/' ), 'slug ricalcolati quando cambia il config.json: ' . $renamed_url );
+$area_rows = [ [ 'page' => $base_page, 'overlay' => 'http://shard.test/fc/altro.geojson' ] ];
+$check( false !== strpos( wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] ), 'https://site.test/search/?layer=1' ), 'riga su un altro overlay: link del tema' );
+// Senza `overlay`, nella pagina base: l'overlay della sua riga, non il primo con aree
+$second_url = 'http://shard.test/fc/3.geojson';
+$two_config = get_option( WMWP_APP_CONFIG_OPTION );
+$one_config = $two_config;
+$two_config['config']['MAP']['controls']['overlays'][] = [ 'label' => [ 'it' => 'Sud soltanto' ], 'type' => 'button', 'url' => $second_url ];
+update_option( WMWP_APP_CONFIG_OPTION, $two_config, false );
+$one_layers = get_option( WMWP_APP_OVERLAY_LAYERS_OPTION );
+$one_paths  = get_option( WMWP_AREA_MAP_PATHS_OPTION );
+update_option( WMWP_APP_OVERLAY_LAYERS_OPTION, [ $url => [ 2, 1 ], $second_url => [ 2 ] ], false );
+wmwp_area_map_paths_update( [ $url => [ 'areas' => $areas ], $second_url => [ 'areas' => array_values( array_filter( $areas, fn( array $a ): bool => 2 === (int) $a['layer_id'] ) ) ] ] );
+$area_rows   = [ [ 'page' => $base_page, 'overlay' => $second_url ] ];
+$saved_query = [ $GLOBALS['wp_query']->queried_object ?? null, $GLOBALS['wp_query']->queried_object_id ?? null ];
+$GLOBALS['wp_query']->queried_object    = get_post( $base_page );
+$GLOBALS['wp_query']->queried_object_id = $base_page;
+$on_base = wmwp_area_map( [ 'lang' => 'en' ] );
+[ $GLOBALS['wp_query']->queried_object, $GLOBALS['wp_query']->queried_object_id ] = $saved_query;
+$off_base = wmwp_area_map( [ 'lang' => 'en' ] );
+$check( false !== strpos( $on_base, 'data-wmwp-area="2"' ) && false === strpos( $on_base, 'data-wmwp-area="1"' ), 'nella pagina base la mappa del suo overlay' );
+$check( false !== strpos( $off_base, 'data-wmwp-area="1"' ), 'fuori dalla pagina base il primo overlay con aree' );
+update_option( WMWP_APP_CONFIG_OPTION, $one_config, false );
+update_option( WMWP_APP_OVERLAY_LAYERS_OPTION, $one_layers, false );
+update_option( WMWP_AREA_MAP_PATHS_OPTION, $one_paths, false );
+remove_filter( 'wmwp_area_page_rows', $rows_hook );
+wp_delete_post( $base_page, true );
+$check( false !== strpos( wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] ), 'https://site.test/search/?layer=1' ), 'senza righe il link del tema, come prima' );
 
 // Due mappe nella stessa pagina senza id: prefissi diversi, così skip link e aria non puntano alla prima (review
 // oc:9005, C3); un id fatto solo di caratteri non validi non lascia il prefisso vuoto

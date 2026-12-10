@@ -8,7 +8,7 @@ const vm = require('node:vm');
 
 const SCRIPT = path.join(__dirname, '..', '..', 'assets/js/source-grid-tracks.js');
 
-function load(response, initial) {
+function load(response, initial, extra) {
   const calls = [];
   const fetch = (url) => {
     calls.push(url);
@@ -21,6 +21,7 @@ function load(response, initial) {
     grid: 'sentieri',
     facets: [{ key: 'activity' }, { key: 'track_distance', type: 'slider' }, { key: 'area-1', param: 'layer', ids: ['3', '50'] }]
   };
+  Object.assign(source, extra || {});
   const window = {
     wmWpSearch: { config: { sources: [source], initial: initial || null }, registerSource: (id, impl) => { registered[id] = impl; } }
   };
@@ -65,4 +66,13 @@ test('con un testo search() lo manda alla rotta come q, così com\'è scritto (l
   assert.equal(new URL(calls[0]).searchParams.get('q'), 'Monte Albo');
   await impl.search(query({ rawText: '', text: '' }), null);
   assert.equal(new URL(calls[1]).searchParams.get('q'), null);
+});
+
+test('griglia fissata su un\'area (oc:9120): l\'area va alla rotta come grid_area, senza area il parametro non c\'è', async () => {
+  const fixed = load(ok({ total: 0, items: [], facets: [] }), null, { area: 11 });
+  await fixed.impl.search(query(), null);
+  assert.equal(new URL(fixed.calls[0]).searchParams.get('grid_area'), '11');
+  const free = load(ok({ total: 0, items: [], facets: [] }));
+  await free.impl.search(query(), null);
+  assert.equal(new URL(free.calls[0]).searchParams.get('grid_area'), null);
 });

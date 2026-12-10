@@ -251,6 +251,8 @@ add_action(
 			register_setting( 'wmwp_settings', wmwp_detail_use_page_option( $type ), [ 'type' => 'boolean', 'sanitize_callback' => 'rest_sanitize_boolean' ] );
 			register_setting( 'wmwp_settings', wmwp_detail_page_option( $type ), [ 'type' => 'integer', 'sanitize_callback' => 'absint' ] );
 		}
+		// Righe pagina base ↔ overlay delle pagine delle aree (oc:9120)
+		register_setting( 'wmwp_settings', WMWP_AREA_PAGES_OPTION, [ 'type' => 'array', 'sanitize_callback' => 'wmwp_area_sanitize_rows' ] );
 	}
 );
 
@@ -351,6 +353,7 @@ function wmwp_render_settings_page(): void {
 					</tr>
 				<?php endforeach; ?>
 			</table>
+			<?php echo wmwp_area_pages_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9120) ?>
 			<?php echo wmwp_data_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9076) ?>
 			<?php submit_button(); ?>
 		</form>

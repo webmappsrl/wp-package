@@ -516,6 +516,45 @@ function wmwp_grid_config( string $id ): ?array {
 }
 
 /**
+ * Griglia fissata su un'area di un overlay (oc:9120): la configurazione con `layer` e `area` uguali al layer id
+ * dell'area. Null se l'area non è in nessun overlay del config.json.
+ *
+ * @param array<string, mixed> $config Configurazione della griglia.
+ * @return array<string, mixed>|null
+ */
+function wmwp_grid_area_config( array $config, int $area ): ?array {
+	foreach ( wmwp_app_overlays( wmwp_current_lang() ) as $overlay ) {
+		if ( in_array( $area, array_map( 'intval', array_column( (array) $overlay['areas'], 'layer_id' ) ), true ) ) {
+			return array_merge( $config, [ 'layer' => $area, 'area' => $area ] );
+		}
+	}
+	return null;
+}
+
+/**
+ * Faccette espanse senza quella dell'overlay che contiene l'area (filtrare per le aree dello stesso overlay darebbe
+ * sempre zero); le altre restano nell'ordine.
+ *
+ * @param list<array<string, mixed>> $facets Faccette espanse (wmwp_app_expand_facets()).
+ * @return list<array<string, mixed>>
+ */
+function wmwp_grid_drop_area_facets( array $facets, int $area ): array {
+	return array_values(
+		array_filter(
+			$facets,
+			fn( array $facet ): bool => 'layers' !== ( $facet['field'] ?? '' ) || ! in_array( (string) $area, array_map( 'strval', (array) ( $facet['ids'] ?? [] ) ), true )
+		)
+	);
+}
+
+/** Faccette espanse di una griglia, senza quella dell'overlay della sua area se è fissata su un'area. */
+function wmwp_grid_tracks_facets( array $config, string $lang ): array {
+	$facets = wmwp_app_expand_facets( (array) ( $config['facets'] ?? [] ), $lang );
+	$area   = (int) ( $config['area'] ?? 0 );
+	return $area > 0 ? wmwp_grid_drop_area_facets( $facets, $area ) : $facets;
+}
+
+/**
  * Risultato di una griglia di percorsi per la lingua e i parametri dati: quello della rotta e della prima pagina
  * disegnata sul server. Null senza copia (la rotta risponde 503).
  *
@@ -537,7 +576,7 @@ function wmwp_grid_tracks_result( array $config, array $params, string $lang ) {
 			return new WP_Error( 'wmwp_grid_text_unavailable', 'Text search is not available at the moment.', [ 'status' => 503 ] );
 		}
 	}
-	$facets = wmwp_app_expand_facets( (array) ( $config['facets'] ?? [] ), $lang );
+	$facets = wmwp_grid_tracks_facets( $config, $lang );
 	$result = wmwp_tracks_query(
 		$copy,
 		(int) ( $config['layer'] ?? 0 ),
@@ -571,6 +610,11 @@ add_action(
 						'type'    => 'string',
 						'default' => 'it',
 					],
+					// Griglia fissata su un'area (oc:9120): layer id dell'area
+					'grid_area' => [
+						'type'    => 'integer',
+						'default' => 0,
+					],
 				],
 				'callback'            => 'wmwp_grid_tracks_rest',
 			]
@@ -578,13 +622,20 @@ add_action(
 	}
 );
 
-/** Rotta `wmwp/v1/tracks`: la griglia `grid` del tema con i parametri della richiesta; 503 senza copia. */
+/**
+ * Rotta `wmwp/v1/tracks`: la griglia `grid` del tema con i parametri della richiesta, fissata sull'area `grid_area` se
+ * c'è; 503 senza copia, 404 con una griglia o un'area sconosciute.
+ */
 function wmwp_grid_tracks_rest( WP_REST_Request $request ) {
 	$lang   = strtolower( substr( sanitize_key( (string) $request->get_param( 'lang' ) ), 0, 2 ) ) ?: 'it';
 	$copy   = wmwp_tracks_copy();
 	$config = wmwp_grid_config( (string) $request->get_param( 'grid' ) );
 	if ( null === $copy ) {
 		return new WP_Error( 'wmwp_tracks_unavailable', 'Trails are not available at the moment.', [ 'status' => 503 ] );
+	}
+	$area = (int) $request->get_param( 'grid_area' );
+	if ( null !== $config && $area > 0 ) {
+		$config = wmwp_grid_area_config( $config, $area );
 	}
 	if ( null === $config || 'tracks' !== ( $config['type'] ?? 'tracks' ) ) {
 		return new WP_Error( 'wmwp_grid_unknown', 'Unknown grid.', [ 'status' => 404 ] );
@@ -799,14 +850,17 @@ function wmwp_grid_pager_html( int $page, int $pages, string $param ): string {
 }
 
 /**
- * Shortcode [wmwp_tracks_grid id="…"]: griglia dei percorsi di un layer, configurata dal tema con il filter
+ * Shortcode [wmwp_tracks_grid id="…" area="…"]: griglia dei percorsi di un layer, configurata dal tema con il filter
  * `wmwp_grid_config`. È l'interfaccia della ricerca (search.js) in modalità griglia, con una source sola sulla rotta
- * `wmwp/v1/tracks`; la prima pagina arriva già dal server.
+ * `wmwp/v1/tracks`; la prima pagina arriva già dal server. Con `area` (layer id di un'area di un overlay, oc:9120) la
+ * griglia mostra i percorsi dell'area, senza la faccetta del suo overlay.
  *
  * @param array<string, string>|string $atts Attributi.
  */
 function wmwp_render_tracks_grid( $atts ): string {
-	$id = (string) ( shortcode_atts( [ 'id' => '' ], (array) $atts )['id'] );
+	$atts = shortcode_atts( [ 'id' => '', 'area' => '' ], (array) $atts );
+	$id   = (string) $atts['id'];
+	$area = absint( $atts['area'] );
 	if ( wmwp_grid_rendered() ) {
 		if ( defined( 'WP_DEBUG' ) && WP_DEBUG ) {
 			trigger_error( 'wp-package: una griglia sola per pagina', E_USER_NOTICE ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
@@ -815,6 +869,9 @@ function wmwp_render_tracks_grid( $atts ): string {
 	}
 	wmwp_grid_rendered( true );
 	$config = wmwp_grid_config( $id );
+	if ( null !== $config && $area > 0 ) {
+		$config = wmwp_grid_area_config( $config, $area );
+	}
 	$lang   = wmwp_current_lang();
 	// Prima la copia: senza, anche il layer (che si ricava dalla copia) manca, e il rebuild va programmato subito invece di
 	// aspettare il cron orario
@@ -852,9 +909,12 @@ function wmwp_render_tracks_grid( $atts ): string {
 			// Campo «cerca» della griglia (oc:9003): nome e suggerimento dal tema
 			'search_label' => (string) ( $config['search_label'] ?? '' ),
 			'placeholder'  => (string) ( $config['placeholder'] ?? '' ),
-			'facets'   => wmwp_app_expand_facets( (array) ( $config['facets'] ?? [] ), $lang ),
+			'facets'   => wmwp_grid_tracks_facets( $config, $lang ),
 		],
 	];
+	if ( $area > 0 ) {
+		$sources[0]['area'] = $area;
+	}
 	return wmwp_grid_render( $sources, $params, $result, $nouns, $lang );
 }
 add_shortcode( 'wmwp_tracks_grid', 'wmwp_render_tracks_grid' );

@@ -1,6 +1,7 @@
 <?php
 /**
- * Sitemap dei dettagli (oc:8969): tracce e POI dell'indice, in ogni lingua, nella sitemap del core (`wp-sitemap.xml`).
+ * Sitemap dei dettagli (oc:8969): tracce e POI dell'indice, in ogni lingua, nella sitemap del core (`wp-sitemap.xml`);
+ * con le pagine delle aree che hanno percorsi (oc:9120).
  * Come tutta la sitemap del core, esiste solo con il sito indicizzabile (`blog_public = 1`).
  */
 
@@ -19,7 +20,7 @@ class WMWP_Detail_Sitemap_Provider extends WP_Sitemaps_Provider {
 	}
 
 	/**
-	 * Sottotipi: tracce e POI.
+	 * Sottotipi: tracce e POI, più le pagine delle aree (`area`, oc:9120) quando c'è almeno una riga pagina ↔ overlay.
 	 *
 	 * @return array<string, object>
 	 */
@@ -27,6 +28,9 @@ class WMWP_Detail_Sitemap_Provider extends WP_Sitemaps_Provider {
 		$subtypes = [];
 		foreach ( WMWP_DETAIL_TYPES as $type ) {
 			$subtypes[ $type ] = (object) [ 'name' => $type ];
+		}
+		if ( wmwp_area_page_rows() ) {
+			$subtypes['area'] = (object) [ 'name' => 'area' ];
 		}
 		return $subtypes;
 	}
@@ -37,6 +41,9 @@ class WMWP_Detail_Sitemap_Provider extends WP_Sitemaps_Provider {
 	 * @return list<string>
 	 */
 	private function locations( string $subtype ): array {
+		if ( 'area' === $subtype ) {
+			return wmwp_area_sitemap_urls();
+		}
 		$index = wmwp_detail_index();
 		$urls  = [];
 		foreach ( (array) ( $index['urls'][ $subtype ] ?? [] ) as $id => $by_lang ) {
@@ -52,7 +59,7 @@ class WMWP_Detail_Sitemap_Provider extends WP_Sitemaps_Provider {
 
 	/**
 	 * @param int    $page_num       Pagina, da 1.
-	 * @param string $object_subtype `track` o `poi`.
+	 * @param string $object_subtype `track`, `poi` o `area`.
 	 * @return list<array{loc: string}>
 	 */
 	public function get_url_list( $page_num, $object_subtype = '' ) {
@@ -65,7 +72,7 @@ class WMWP_Detail_Sitemap_Provider extends WP_Sitemaps_Provider {
 		);
 	}
 
-	/** @param string $object_subtype `track` o `poi`. */
+	/** @param string $object_subtype `track`, `poi` o `area`. */
 	public function get_max_num_pages( $object_subtype = '' ) {
 		return (int) max( 1, ceil( count( $this->locations( (string) $object_subtype ) ) / self::PER_PAGE ) );
 	}
