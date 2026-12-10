@@ -103,7 +103,7 @@ Copre [R1](overview.md#r1) e la parte «nessuna riga» di [R7](overview.md#r7).
   visibili o `screen-reader-text`; per togliere una riga si sceglie «— Select —». `register_setting( 'wmwp_settings',
   WMWP_AREA_PAGES_OPTION, [ 'type' => 'array', 'sanitize_callback' => 'wmwp_area_sanitize_rows' ] )`.
 - [x] **Step 4:** test → `PASS`; `tests/php/detail-base.php` e `tests/php/detail-route.php` → `PASS` (non regressione).
-- [ ] **Step 5: Commit** (lo fa il dev): `feat(oc:9120): righe pagina base ↔ overlay nel pannello dei dettagli`
+- [x] **Step 5: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `feat(oc:9120): righe pagina base ↔ overlay nel pannello dei dettagli`
 
 ### Task 2: indirizzi, risoluzione e template dell'area
 
@@ -173,7 +173,7 @@ Copre [R2](overview.md#r2), la parte di template di [R3](overview.md#r3) e [R7](
   `_n( '%s route', '%s routes' )`, link «Back to %s» alla pagina base, poi la griglia `[wmwp_tracks_grid id="<WMWP_AREA_GRID_ID>" area="<id>"]`
   (fino al Task 5 l'attributo `area` non è letto e la griglia mostra il suo messaggio); con `count === 0`, al posto della griglia «There are no routes in this area yet.»; `wmwp_template_footer()`.
 - [x] **Step 5:** test → `PASS`; `tests/php/detail-route.php`, `detail-index.php` → `PASS`.
-- [ ] **Step 6: Commit** (lo fa il dev): `feat(oc:9120): indirizzi e template delle pagine delle aree`
+- [x] **Step 6: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `feat(oc:9120): indirizzi e template delle pagine delle aree`
 
 ### Task 3: SEO, lingue e sitemap
 
@@ -213,7 +213,7 @@ Copre la parte SEO di [R3](overview.md#r3).
 - [x] **Step 2:** test → `FAIL`.
 - [x] **Step 3:** scrivere le funzioni e cambiare gli hook.
 - [x] **Step 4:** test → `PASS`; `tests/php/detail-seo.php`, `detail-sitemap.php` → `PASS`.
-- [ ] **Step 5: Commit** (lo fa il dev): `feat(oc:9120): SEO, hreflang e sitemap delle pagine delle aree`
+- [x] **Step 5: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `feat(oc:9120): SEO, hreflang e sitemap delle pagine delle aree`
 
 ### Task 4: link delle mappe delle aree e overlay della pagina base
 
@@ -237,7 +237,7 @@ Copre [R4](overview.md#r4), [R5](overview.md#r5) e la parte mappe di [R7](overvi
 - [x] **Step 2:** test → `FAIL` sui casi nuovi.
 - [x] **Step 3:** modificare `wmwp_area_map()`.
 - [x] **Step 4:** `tests/php/area-map-render.php` e `area-map-paths.php` → `PASS`.
-- [ ] **Step 5: Commit** (lo fa il dev): `feat(oc:9120): le mappe delle aree portano alla pagina dell'area`
+- [x] **Step 5: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `feat(oc:9120): le mappe delle aree portano alla pagina dell'area`
 
 ### Task 5: griglia dei percorsi fissata su un'area
 
@@ -270,7 +270,7 @@ Copre [R6](overview.md#r6).
 - [x] **Step 2:** test → `FAIL`.
 - [x] **Step 3:** modificare shortcode, rotta, `wmwp_grid_tracks_result()` e la source JS.
 - [x] **Step 4:** `tests/php/grid-render.php`, `tracks-route.php` → `PASS`; test JS → tutti verdi.
-- [ ] **Step 5: Commit** (lo fa il dev): `feat(oc:9120): griglia dei percorsi fissata su un'area`
+- [x] **Step 5: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `feat(oc:9120): griglia dei percorsi fissata su un'area`
 
 ### Task 6: traduzioni, versione e documentazione
 
@@ -293,7 +293,7 @@ Copre [R8](overview.md#r8) e [R9](overview.md#r9).
   doppioni, 404/503, dati del template e `wmwp_area_current()`, griglia con `area`, sitemap senza le aree a 0 percorsi,
   rischi della rinomina e dell'overlay sparito; controllo di forma con `wm-context-guard`.
 - [x] **Step 3:** tutti i test PHP di `tests/php/` e i test JS → `PASS`.
-- [ ] **Step 4: Commit** (lo fa il dev): `docs(oc:9120): pagine delle aree, traduzioni e versione 0.11.0`
+- [x] **Step 4: Commit** (fatto il 10/12 in un commit unico per repo, `2afc8e3`, su richiesta del dev): `docs(oc:9120): pagine delle aree, traduzioni e versione 0.11.0`
 
 Le prove nel browser e l'accessibilità si fanno una volta per plugin e child insieme: Task 4 del piano di
 `wp-forestas`, esito in `notes.md` di questo repo.

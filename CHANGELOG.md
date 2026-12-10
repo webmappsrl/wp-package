@@ -10,7 +10,8 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
   `config.json` dà a ogni area l'indirizzo `/<pagina base>/<slug del nome>/`. Righe pagina ↔ overlay nel pannello
   («Pagine delle aree», option `wmwp_area_pages`) e dal tema con il filter `wmwp_area_page_rows`; template `area.php`
   con `$area` (`wmwp_area_current()`); risposte 404 e 503 come i dettagli; meta, canonical e hreflang con il filter
-  `wmwp_area_meta` e `wmwp_page_meta()`; sottotipo `area` della sitemap, senza le aree con 0 percorsi.
+  `wmwp_area_meta` e `wmwp_page_meta()`; sottotipo `area` della sitemap, senza le aree con 0 percorsi. Una riga con la
+  pagina non pubblicata resta nel pannello, inattiva, e torna in uso quando la pagina si pubblica.
 - `wmwp_area_url()`, `wmwp_area_url_for()`, `wmwp_area_page_rows()`, `wmwp_area_row_for_overlay()`,
   `wmwp_area_page_overlay()` per i temi (oc:9120).
 - Attributo `area` di `[wmwp_tracks_grid]` e parametro `grid_area` della rotta `wmwp/v1/tracks`: la griglia dei
