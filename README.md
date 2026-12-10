@@ -102,6 +102,13 @@ La configurazione la dà il tema con il filter `wmwp_grid_config` (`apply_filter
   `from_overlays` e gli slider; la griglia dei POI usa quelle della source `pois` della ricerca;
 - `per_page`, `nouns` (`one`/`other` con `%s`, per «27 sentieri»).
 
+**Griglia fissata su un'area** (oc:9120). `[wmwp_tracks_grid id="…" area="<layer id>"]` mostra i percorsi di un'area di
+un overlay: `layer` della configurazione diventa l'area, e la faccetta del suo overlay sparisce (filtrare per le aree
+dello stesso overlay darebbe sempre zero); quelle degli altri overlay restano. La source del JS ha la chiave `area` e
+manda la rotta con `grid_area`. Un'area che non è in nessun overlay del `config.json`: il messaggio della griglia, e la
+rotta risponde 404. Per l'id `area` (`WMWP_AREA_GRID_ID`) il plugin dà una configurazione di base (percorsi, 12 per
+pagina, faccette degli overlay), che il tema sostituisce con la sua.
+
 **Percorsi dal server.** La griglia dei percorsi non scarica l'indice nel browser (2,7 MB senza compressione né cache su
 Forestas): lavora su una **copia delle tracce** (`includes/tracks-copy.php`, option `wmwp_tracks_copy` senza autoload),
 scritta dal rebuild dell'indice dei dettagli dallo stesso download della lista Elasticsearch e solo quando quel rebuild
@@ -132,7 +139,9 @@ Lo shortcode `[wmwp_area_map overlay="<url>"]` e la funzione `wmwp_area_map( [ '
 (oc:9005, `includes/area-map.php`) disegnano le aree di un overlay del `config.json` in un SVG, per scegliere un'area:
 non è una mappa da navigare (quella è `wmwp_map()`). L'overlay si indica con l'indirizzo del suo geojson, che si legge
 in `url` di `wmwp_app_overlays()`; senza indicazione, o se l'overlay chiesto non c'è più (una riga nel log), vale il
-primo overlay con aree.
+primo overlay con aree. Senza indicazione nella pagina base di una riga delle «Pagine delle aree» vale l'overlay della
+riga, e con una riga sull'overlay della mappa card ed elenco portano alla pagina dell'area invece che al `link` del
+tema (oc:9120).
 
 - **Path dal cron.** Le geometrie le legge solo il cron degli overlay: quando un geojson cambia,
   `wmwp_area_map_paths_update()` proietta le aree (longitudine corretta per la latitudine media, nord in alto,
@@ -163,6 +172,45 @@ primo overlay con aree.
   Ognuno comincia con un commento di versione (`/* wp-package area-map v2 */`): dopo un aggiornamento del plugin, un
   override con una versione diversa da quella del template del plugin va riallineato. Il JS cerca le classi
   `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
+
+## Pagine delle aree
+
+Scelte e storia in
+[docs/knowledge/9120-pagine-delle-aree-di-un-overlay.md](docs/knowledge/9120-pagine-delle-aree-di-un-overlay.md).
+
+Ogni area di un overlay del `config.json` può avere una pagina, senza post in WordPress (oc:9120,
+`includes/area-pages.php`): si collega una **pagina base** a un overlay, e ogni area dell'overlay ha l'indirizzo
+`/<percorso della pagina base>/<slug del nome dell'area>/` (con WPML il prefisso della lingua e la pagina tradotta).
+
+- **Righe pagina ↔ overlay.** Nel pannello, sotto «Pagine di dettaglio», la tabella «Pagine delle aree»: una pagina
+  pubblicata e l'url dell'overlay, quante righe servono (option `wmwp_area_pages`). Il tema può imporre righe con il
+  filter `wmwp_area_page_rows` (lista di `[ 'page' => id, 'overlay' => url ]`): vengono prima, nel pannello sono
+  bloccate, e una riga salvata con la stessa pagina o lo stesso overlay non conta. Una pagina base dei dettagli non può
+  essere pagina base delle aree; una pagina non pubblicata toglie la riga. `wmwp_area_page_rows()` dà le righe in uso,
+  `wmwp_area_row_for_overlay( $url )` e `wmwp_area_page_overlay( $page_id )` la riga di un overlay e l'overlay di una
+  pagina.
+- **Slug.** Dal nome dell'area (`name ?? title` del layer, come l'etichetta dell'overlay), solo fra le aree dello
+  stesso overlay: due aree con lo stesso slug, la prima per layer id lo tiene e le altre prendono `<slug>-<layer id>`.
+  Rinominare un'area in `MAP.layers` cambia l'indirizzo, e il vecchio risponde 404.
+- **Risposte.** 200 con i dati; 404 per un'area che non è nell'overlay o un overlay che non è più nel `config.json`
+  (nel pannello la riga lo dice); 503 con `Retry-After` e il template `detail-unavailable.php` senza la copia del
+  `config.json` o degli overlay. Una pagina vera con lo stesso percorso (es. una figlia della pagina base) la serve
+  WordPress. Le regole di rewrite si rigenerano da sole quando cambiano le basi.
+- **Template** `area.php`, sostituibile in `wp-package/` del tema, con `$area` (`wmwp_area_current()`): `type`
+  (`area`), `id` (layer id), `lang`, `path`, `url`, `urls` (lingua → indirizzo), `name` e `description` (testo senza
+  tag) con `name_lang` e `description_lang` (lingua del testo quando è di ripiego, se no null), `photo` (`url`,
+  `large` 1440×500 se lo shard l'ha generata, `thumbnail`; senza `media` la miniatura `feature_image`, null senza
+  l'una e l'altra), `count` (percorsi; null senza copia delle
+  tracce), `page` e `page_url` (pagina base nella lingua), `overlay` e `overlay_label`. Quello del plugin mostra nome,
+  foto, descrizione, numero, la griglia `[wmwp_tracks_grid id="area" area="<id>"]` e il link alla pagina base; con 0
+  percorsi un messaggio al posto della griglia. Sul `body`: `wmwp-area`.
+- **SEO e lingue.** Titolo del documento, meta, canonical (anche per Impreza, Yoast e Rank Math) e hreflang come i
+  dettagli; il filter `wmwp_area_meta` li cambia. Il selettore di lingua di WPML porta alla stessa area.
+  `wmwp_page_meta()` dà i meta della richiesta, dettaglio o area. Sitemap: sottotipo `area` del provider dei dettagli,
+  quando c'è almeno una riga, con ogni area in ogni lingua tranne quelle con 0 percorsi (nessun link del sito le
+  raggiunge); senza copia delle tracce il numero manca e le aree restano.
+- **Indirizzi.** `wmwp_area_url( $row, $layer_id, $lang )` e `wmwp_area_url_for( $overlay_url, $layer_id, $lang )`
+  ('' se l'area non è nell'overlay o l'overlay non ha una pagina base).
 
 ## Conteggi della copia e POI scelti dal tema
 
@@ -358,6 +406,9 @@ senza chiave registra gli elementi con l'id, e quando la chiave arriva quelle ri
 quando lo shard non risponde; `false` per tornare al 503 (`$stale`, `$type`, `$id`). Vedi «Copia quando lo shard non
 risponde».
 
+Pagine delle aree (oc:9120): **`wmwp_area_page_rows`** (righe pagina ↔ overlay imposte dal tema),
+**`wmwp_area_meta`** (meta della pagina di un'area, come `wmwp_detail_meta`).
+
 Mappa delle aree, conteggi e POI scelti dal tema (oc:9005; vedi le due sezioni sopra): **`wmwp_area_map_config`**
 (fasce, link, `card_tag`, `count_detail`, `list_help`), **`wmwp_tracks_count_rules`** (regole che mettono una traccia in
 un gruppo), **`wmwp_poi_selections`** (selezioni di POI, con `pinned`), **`wmwp_poi_copy_extra_fields`** (campi del
@@ -425,6 +476,7 @@ dettagli `track.php`, `poi.php` e `detail-unavailable.php`, che ricevono `$detai
 e aprono e chiudono la pagina con `wmwp_template_header()`/`wmwp_template_footer()` (temi classici e a blocchi). Sul
 `body` dei dettagli: `wmwp-detail`, `wmwp-detail-<type>`. Il `track.php` di base mostra anche l'avviso del sentiero e la
 percorribilità (`wmwp_track_notice()`, `wmwp_walkability()`), con una resa semplice che il tema sostituisce (oc:9000).
+`area.php` è la pagina di un'area di un overlay, con `$area` (oc:9120: vedi «Pagine delle aree»).
 
 Letture dei dati del dettaglio, per i temi (oc:9000; `includes/detail-data.php`, `status.php`, `detail-status.php`):
 restituiscono dati, mai markup, e non hanno testi visibili; la grafica e le regole del sito (per esempio quali zone
@@ -672,7 +724,7 @@ si scarica solo per un nome mai chiesto; gli SVG dei nomi già chiesti restano i
   vanno nei suoi `us_meta_tags`/`us_rel_canonical`, con Yoast o Rank Math i loro meta si tolgono sui dettagli. Con
   WPML: `hreflang` (li stampa il plugin: WPML lo fa solo per i post) e selettore di lingua sullo stesso elemento.
 - **Sitemap**: provider `wmwpdetail` nella sitemap del core, sottotipi `track` e `poi`, ogni elemento in ogni lingua
-  (solo con `blog_public = 1`).
+  (solo con `blog_public = 1`); con le pagine delle aree anche il sottotipo `area` (oc:9120).
 - **Rewrite**: regole per le sole basi in uso, quelle dell'indice e quelle dello storico (così i percorsi vecchi di una
   base rinominata arrivano ancora al plugin), rigenerate quando l'elenco delle basi cambia; una pagina vera con lo
   stesso percorso la serve WordPress.
@@ -704,7 +756,11 @@ tipo delle tracce dal filtro `wmwp_track_kind_taxonomy` (base e indice), `detail
 filtri dal `config.json`, `app-overlays.php`
 aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
 `tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
-l'indirizzo della scheda PDF (oc:9018).
+l'indirizzo della scheda PDF (oc:9018), `area-pages-rows.php`, `area-pages-route.php` e `area-pages-seo.php` le pagine
+delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9120), con i dati di prova di
+`area-pages-fixture.php`, che usa anche `grid-render.php` per la griglia fissata su un'area: girano sul sito vero,
+creano una pagina base di prova e scrivono le option di `config.json`, overlay e copia delle tracce, e alla fine (anche
+con un errore) cancellano la pagina e rimettono le option com'erano.
 I test che toccano l'indice (`detail-aws`, `detail-base`, `detail-cache`, `detail-history`, `detail-index`, `detail-legacy`,
 `detail-render`, `detail-route`, `detail-seo`, `detail-sitemap` e `search-pois.php`) girano sul sito vero e includono
 `history-sandbox.php`, che fa usare allo storico una tabella di prova cancellata alla fine, anche se il test si

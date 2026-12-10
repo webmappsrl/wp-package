@@ -23,11 +23,7 @@ const WMWP_DETAIL_DESCRIPTION_LENGTH = 160;
  */
 function wmwp_detail_meta( array $detail ): array {
 	$props = (array) ( $detail['feature']['properties'] ?? [] );
-	$text  = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( wmwp_detail_text( $props['description'] ?? null, (string) $detail['lang'] ) ) ) );
-	if ( mb_strlen( $text ) > WMWP_DETAIL_DESCRIPTION_LENGTH ) {
-		$cut  = mb_substr( $text, 0, WMWP_DETAIL_DESCRIPTION_LENGTH );
-		$text = rtrim( mb_substr( $cut, 0, (int) mb_strrpos( $cut, ' ' ) ), " ,.;:" ) . '…';
-	}
+	$text  = wmwp_detail_meta_text( wmwp_detail_text( $props['description'] ?? null, (string) $detail['lang'] ) );
 	$image = $props['feature_image']['url'] ?? '';
 
 	$meta = [
@@ -46,6 +42,53 @@ function wmwp_detail_meta( array $detail ): array {
 	return (array) apply_filters( 'wmwp_detail_meta', $meta, $detail );
 }
 
+/** Testo della meta description: senza HTML, spazi uniti, tagliato sulla parola a WMWP_DETAIL_DESCRIPTION_LENGTH. */
+function wmwp_detail_meta_text( string $text ): string {
+	$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+	if ( mb_strlen( $text ) > WMWP_DETAIL_DESCRIPTION_LENGTH ) {
+		$cut  = mb_substr( $text, 0, WMWP_DETAIL_DESCRIPTION_LENGTH );
+		$text = rtrim( mb_substr( $cut, 0, (int) mb_strrpos( $cut, ' ' ) ), " ,.;:" ) . '…';
+	}
+	return $text;
+}
+
+/**
+ * Meta della pagina di un'area (oc:9120): nome, descrizione, foto, URL; il filtro `wmwp_area_meta` li cambia.
+ *
+ * @param array<string, mixed> $area wmwp_area_current().
+ * @return array{title: string, description: string, image: string, url: string, locale: string}
+ */
+function wmwp_area_meta( array $area ): array {
+	$meta = [
+		'title'       => (string) $area['name'],
+		'description' => wmwp_detail_meta_text( (string) $area['description'] ),
+		'image'       => (string) ( $area['photo']['url'] ?? '' ),
+		'url'         => (string) $area['url'],
+		'locale'      => (string) get_locale(),
+	];
+	/**
+	 * Meta della pagina di un'area: titolo, description, immagine, URL, locale.
+	 *
+	 * @param array<string, string> $meta
+	 * @param array<string, mixed>  $area
+	 */
+	return (array) apply_filters( 'wmwp_area_meta', $meta, $area );
+}
+
+/**
+ * Meta della richiesta: quelli del dettaglio o della pagina dell'area, null se non è né l'uno né l'altra.
+ *
+ * @return array{title: string, description: string, image: string, url: string, locale: string}|null
+ */
+function wmwp_page_meta(): ?array {
+	$detail = wmwp_detail_current();
+	if ( $detail ) {
+		return wmwp_detail_meta( $detail );
+	}
+	$area = function_exists( 'wmwp_area_current' ) ? wmwp_area_current() : null;
+	return $area ? wmwp_area_meta( $area ) : null;
+}
+
 /** Vero se il plugin deve stampare i meta da sé: filtro `wmwp_detail_print_meta`, e niente Impreza a farlo. */
 function wmwp_detail_prints_meta(): bool {
 	return (bool) apply_filters( 'wmwp_detail_print_meta', ! function_exists( 'us_output_meta_tags' ) );
@@ -55,11 +98,11 @@ function wmwp_detail_prints_meta(): bool {
 add_filter(
 	'pre_get_document_title',
 	function ( $title ) {
-		$detail = wmwp_detail_current();
-		if ( ! $detail ) {
+		$meta = wmwp_page_meta();
+		if ( null === $meta ) {
 			return $title;
 		}
-		return wmwp_detail_meta( $detail )['title'] . ' – ' . get_bloginfo( 'name', 'display' );
+		return $meta['title'] . ' – ' . get_bloginfo( 'name', 'display' );
 	},
 	20
 );
@@ -68,15 +111,14 @@ add_filter(
 add_action(
 	'wp_head',
 	function () {
-		$detail = wmwp_detail_current();
-		if ( ! $detail ) {
+		$meta = wmwp_page_meta();
+		if ( null === $meta ) {
 			return;
 		}
 		remove_action( 'wp_head', 'rel_canonical' );
 		if ( ! wmwp_detail_prints_meta() ) {
 			return;
 		}
-		$meta = wmwp_detail_meta( $detail );
 		if ( '' !== $meta['url'] ) {
 			printf( '<link rel="canonical" href="%s">' . "\n", esc_url( $meta['url'] ) );
 		}
@@ -105,11 +147,10 @@ add_action(
 add_filter(
 	'us_meta_tags',
 	function ( $tags ) {
-		$detail = wmwp_detail_current();
-		if ( ! $detail || ! is_array( $tags ) ) {
+		$meta = wmwp_page_meta();
+		if ( null === $meta || ! is_array( $tags ) ) {
 			return $tags;
 		}
-		$meta = wmwp_detail_meta( $detail );
 		foreach ( [ 'description', 'og:description' ] as $key ) {
 			unset( $tags[ $key ] );
 			if ( '' !== $meta['description'] ) {
@@ -129,11 +170,11 @@ add_filter(
 add_filter(
 	'us_rel_canonical',
 	function ( $html ) {
-		$detail = wmwp_detail_current();
-		if ( ! $detail || '' === (string) $detail['url'] ) {
+		$meta = wmwp_page_meta();
+		if ( null === $meta || '' === (string) $meta['url'] ) {
 			return $html;
 		}
-		return '<link rel="canonical" href="' . esc_url( (string) $detail['url'] ) . '" />' . "\n";
+		return '<link rel="canonical" href="' . esc_url( (string) $meta['url'] ) . '" />' . "\n";
 	}
 );
 
@@ -141,7 +182,7 @@ add_filter(
 add_action(
 	'template_redirect',
 	function () {
-		if ( ! wmwp_detail_current() ) {
+		if ( null === wmwp_page_meta() ) {
 			return;
 		}
 		if ( defined( 'WPSEO_VERSION' ) ) {

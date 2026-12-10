@@ -39,11 +39,12 @@ function wmwp_detail_hreflangs( array $detail ): array {
 add_action(
 	'wp_head',
 	function () {
-		$detail = wmwp_detail_current();
-		if ( ! $detail ) {
+		// Dettaglio o pagina di un'area (oc:9120): a entrambi basta `urls`
+		$subject = wmwp_detail_current() ?? ( function_exists( 'wmwp_area_current' ) ? wmwp_area_current() : null );
+		if ( ! $subject ) {
 			return;
 		}
-		foreach ( wmwp_detail_hreflangs( $detail ) as $tag => $url ) {
+		foreach ( wmwp_detail_hreflangs( $subject ) as $tag => $url ) {
 			printf( '<link rel="alternate" hreflang="%s" href="%s">' . "\n", esc_attr( $tag ), esc_url( $url ) );
 		}
 	},
@@ -63,7 +64,11 @@ function wmwp_detail_request_urls(): array {
 		return (array) $detail['urls'];
 	}
 	$path = (string) get_query_var( 'wmwp_detail_path' );
-	$item = '' !== $path ? wmwp_detail_find_any( wmwp_detail_normalize_path( $path ) ) : null;
+	if ( '' === $path ) {
+		// Pagina di un'area (oc:9120), anche prima che sia caricata
+		return function_exists( 'wmwp_area_request_urls' ) ? wmwp_area_request_urls() : [];
+	}
+	$item = wmwp_detail_find_any( wmwp_detail_normalize_path( $path ) );
 	return null === $item ? [] : wmwp_detail_urls( $item[0], (int) $item[1] );
 }
 

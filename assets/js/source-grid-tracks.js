@@ -29,6 +29,10 @@
       }
       var url = new URL(source.endpoint);
       url.searchParams.set('grid', source.grid);
+      // Griglia fissata su un'area di un overlay (oc:9120)
+      if (source.area) {
+        url.searchParams.set('grid_area', String(source.area));
+      }
       url.searchParams.set('lang', query.lang || '');
       // Testo cercato: lo ripulisce e lo cerca il server con l'API dello shard, come la ricerca unica (oc:9003)
       if (query.rawText) {

@@ -2,55 +2,372 @@ msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
+"POT-Creation-Date: 2026-12-10T11:11:52+00:00\n"
+"PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
+"Language: it_IT\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-10T15:18:00+00:00\n"
-"PO-Revision-Date: 2026-11-09 17:00+0000\n"
-"Language: it_IT\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
 
 #. Plugin Name of the plugin
-#: index.php
-#: includes/settings.php:275
+#: includes/settings.php:278
 msgid "WP Package"
 msgstr ""
 
 #. Plugin URI of the plugin
-#: index.php
 msgid "https://github.com/webmappsrl/wp-package"
 msgstr ""
 
+#. Description of the plugin
+msgid ""
+"Unified site search and detail pages for Webmapp shards: tracks and POIs "
+"from the shard APIs, sources added by the theme."
+msgstr ""
+"Ricerca unica del sito e pagine di dettaglio per gli shard Webmapp: tracce e "
+"POI dalle API dello shard, source aggiunte dal tema."
+
 #. Author of the plugin
-#: index.php
 msgid "Webmapp"
 msgstr ""
 
 #. Author URI of the plugin
-#: index.php
 msgid "https://webmapp.it"
 msgstr ""
 
-#: includes/map.php:186
-#: templates/search.php:51
+#: includes/area-map.php:268
+msgid "Routes"
+msgstr "Percorsi"
+
+#: includes/area-map.php:370
+msgid "no data"
+msgstr "nessun dato"
+
+#: includes/area-map.php:370
+msgid "route"
+msgid_plural "routes"
+msgstr[0] "percorso"
+msgstr[1] "percorsi"
+
+#. translators: %s: area name followed by its number of routes
+#: includes/area-map.php:397
+msgid "Selected area: %s"
+msgstr "Area selezionata: %s"
+
+#: includes/area-pages.php:154
+msgid "Area pages"
+msgstr "Pagine delle aree"
+
+#: includes/area-pages.php:155
+msgid "Every area of the overlay gets the address /<page path>/<area name>."
+msgstr ""
+"Ogni area dell'overlay ha l'indirizzo /<percorso della pagina>/<nome dell'area>."
+
+#: includes/area-pages.php:167
+msgid "New row"
+msgstr "Nuova riga"
+
+#: includes/area-pages.php:171 includes/settings.php:335
+msgid "Page"
+msgstr "Pagina"
+
+#: includes/area-pages.php:178 includes/area-pages.php:189
+#: includes/settings.php:286 includes/settings.php:342
+msgid "— Select —"
+msgstr "— Scegli —"
+
+#: includes/area-pages.php:187
+msgid "Overlay"
+msgstr "Overlay"
+
+#: includes/area-pages.php:199
+msgid ""
+"This overlay is not in the app configuration: its area pages answer 404."
+msgstr ""
+"Questo overlay non è nella configurazione dell'app: le pagine delle sue aree "
+"rispondono 404."
+
+#: includes/area-pages.php:202 includes/settings.php:349
+msgid "Set by the theme: changes here have no effect."
+msgstr "Impostato dal tema: le modifiche qui non hanno effetto."
+
+#: includes/area-pages.php:204
+msgid "To remove the row, choose «— Select —»."
+msgstr "Per togliere la riga, scegli «— Scegli —»."
+
+# oc:9076 — aggiornamento dei dati dello shard (includes/data-refresh.php, includes/detail-index.php)
+#: includes/data-refresh.php:45
+msgid "Tracks and points of interest"
+msgstr "Percorsi e punti di interesse"
+
+#: includes/data-refresh.php:46
+msgid "Lists, search, detail page addresses and home page counts."
+msgstr ""
+"Elenchi, ricerca, indirizzi delle pagine di dettaglio e conteggi della home."
+
+#: includes/data-refresh.php:56
+msgid "App configuration"
+msgstr "Configurazione dell'app"
+
+#: includes/data-refresh.php:57
+msgid "Filters, layers, map and map areas."
+msgstr "Filtri, layer, mappa e aree della mappa."
+
+#: includes/data-refresh.php:68 includes/settings.php:312
+msgid "Detail pages"
+msgstr "Pagine di dettaglio"
+
+#: includes/data-refresh.php:69
+msgid ""
+"How often the detail of a track or a point of interest is checked again on "
+"the shard."
+msgstr ""
+"Ogni quanto il dettaglio di un percorso o di un punto di interesse si "
+"ricontrolla sullo shard."
+
+#: includes/data-refresh.php:78
+msgid "Icons"
+msgstr "Icone"
+
+#: includes/data-refresh.php:79
+msgid "Icon set of the shard."
+msgstr "Set di icone dello shard."
+
+#: includes/data-refresh.php:212
+msgid "Unknown data."
+msgstr "Dato sconosciuto."
+
+#: includes/data-refresh.php:219
+msgid "An update of this data is already running."
+msgstr "Un aggiornamento di questo dato è già in corso."
+
+#: includes/data-refresh.php:253
+msgid ""
+"Another rebuild of the tracks and points of interest is running: try again "
+"in a minute."
+msgstr ""
+"È già in corso un'altra ricostruzione di percorsi e punti di interesse: "
+"riprova fra un minuto."
+
+#: includes/data-refresh.php:271
+msgid ""
+"The app configuration could not be downloaded from the shard: the previous "
+"copy is kept."
+msgstr ""
+"Non è stato possibile scaricare la configurazione dell'app dallo shard: "
+"resta la copia di prima."
+
+#: includes/data-refresh.php:279
+msgid ""
+"The app configuration is updated, but some map areas could not be "
+"downloaded: the previous ones are kept."
+msgstr ""
+"La configurazione dell'app è aggiornata, ma alcune aree della mappa non si "
+"sono scaricate: restano quelle di prima."
+
+#: includes/data-refresh.php:284
+msgid "App configuration and map areas updated."
+msgstr "Configurazione dell'app e aree della mappa aggiornate."
+
+#: includes/data-refresh.php:310
+msgid "Detail pages will be read again from the shard at the next visit."
+msgstr "Alla prossima visita le pagine di dettaglio si rileggono dallo shard."
+
+#: includes/data-refresh.php:323
+msgid "Icons will be downloaded again from the shard at the next visit."
+msgstr "Alla prossima visita le icone si riscaricano dallo shard."
+
+#: includes/data-refresh.php:347
+msgid "You are not allowed to update this data."
+msgstr "Non hai i permessi per aggiornare questo dato."
+
+#: includes/data-refresh.php:392
+msgid "%1$s: updated at %2$s."
+msgstr "%1$s: aggiornato alle %2$s."
+
+#: includes/data-refresh.php:393
+msgid "%1$s: already updating (%2$s)."
+msgstr "%1$s: aggiornamento già in corso (%2$s)."
+
+#: includes/data-refresh.php:394
+msgid "%1$s: not updated (%2$s)."
+msgstr "%1$s: non aggiornato (%2$s)."
+
+#: includes/data-refresh.php:418
+msgid "Never"
+msgstr "Mai"
+
+#. translators: %d: minutes
+#: includes/data-refresh.php:428
+msgid "%d minute"
+msgid_plural "%d minutes"
+msgstr[0] "%d minuto"
+msgstr[1] "%d minuti"
+
+#. translators: %d: hours
+#: includes/data-refresh.php:432
+msgid "%d hour"
+msgid_plural "%d hours"
+msgstr[0] "%d ora"
+msgstr[1] "%d ore"
+
+#: includes/data-refresh.php:445
+msgid "Shard data updates"
+msgstr "Aggiornamento dei dati dello shard"
+
+#: includes/data-refresh.php:446
+msgid ""
+"The site keeps a copy of these data from the shard. «Update now» copies what "
+"the shard has already published: a change just saved in Nova may not be "
+"there yet, until the shard has processed it."
+msgstr ""
+"Il sito tiene una copia di questi dati dello shard. «Aggiorna ora» copia "
+"quello che lo shard ha già pubblicato: una modifica appena salvata in Nova "
+"può non esserci ancora, finché lo shard non l'ha elaborata."
+
+#: includes/data-refresh.php:447
+msgid ""
+"Scheduled updates run when someone visits the site (WP-Cron): with little "
+"traffic they can run later than the interval."
+msgstr ""
+"Gli aggiornamenti pianificati partono quando qualcuno visita il sito (WP-"
+"Cron): con poco traffico possono arrivare più tardi dell'intervallo."
+
+#: includes/data-refresh.php:457
+msgid "Every %s"
+msgstr "Ogni %s"
+
+#: includes/data-refresh.php:460
+msgid "Update now"
+msgstr "Aggiorna ora"
+
+#: includes/data-refresh.php:463
+msgid "Last good copy: %1$s. Next update: %2$s."
+msgstr "Ultima copia buona: %1$s. Prossimo aggiornamento: %2$s."
+
+#: includes/data-refresh.php:463
+msgid "not scheduled"
+msgstr "non pianificato"
+
+#: includes/data-refresh.php:465
+msgid "Read at each visit: the interval is how long the copy is kept."
+msgstr "Letto a ogni visita: l'intervallo è per quanto si tiene la copia."
+
+#: includes/data-refresh.php:467
+msgid "Last good copy: %s."
+msgstr "Ultima copia buona: %s."
+
+#: includes/data-refresh.php:472
+msgid "The saved value is not allowed: the nearest allowed one is used."
+msgstr ""
+"Il valore salvato non è ammesso: si usa il più vicino fra quelli ammessi."
+
+#: includes/detail-index.php:688
+msgid "The shard did not answer: the previous copy is kept."
+msgstr "Lo shard non ha risposto: resta la copia di prima."
+
+#: includes/detail-index.php:695
+msgid ""
+"The new list was discarded: the keys of the items changed (shard API "
+"changed). The previous copy is kept."
+msgstr ""
+"La lista nuova è stata scartata: le chiavi degli elementi sono cambiate (API "
+"dello shard cambiate). Resta la copia di prima."
+
+#: includes/detail-index.php:701
+msgid ""
+"The history of the addresses could not be read: the previous copy is kept."
+msgstr ""
+"Non è stato possibile leggere lo storico degli indirizzi: resta la copia di "
+"prima."
+
+#: includes/detail-index.php:731
+msgid "The shard returned no items: the previous copy is kept."
+msgstr "Lo shard non ha restituito nessun elemento: resta la copia di prima."
+
+#. translators: 1: type of item, 2: items in the new list, 3: items before
+#: includes/detail-index.php:743
+msgid ""
+"The new list was discarded: %1$s %2$d against %3$d before (half a list, for "
+"example while the shard is reloading). The previous copy is kept."
+msgstr ""
+"La lista nuova è stata scartata: %1$s %2$d contro %3$d di prima (una lista a "
+"metà, per esempio mentre lo shard si ricarica). Resta la copia di prima."
+
+#. translators: %d: number of items
+#: includes/detail-index.php:753
+msgid "%d items."
+msgstr "%d elementi."
+
+#: includes/detail-render.php:50
+msgid "Shard not configured"
+msgstr "Shard non configurato"
+
+#: includes/detail-render.php:107
+msgid "Detail not found"
+msgstr "Dettaglio non trovato"
+
+#: includes/detail-render.php:132
+msgid "Detail not available"
+msgstr "Dettaglio non disponibile"
+
+#: includes/grid.php:740 includes/search-pois.php:487
+msgid "Points of interest are not available right now."
+msgstr "I punti di interesse non sono disponibili in questo momento."
+
+#: includes/grid.php:740
+msgid "Trails are not available at the moment."
+msgstr "I percorsi non sono disponibili in questo momento."
+
+#: includes/grid.php:837 assets/js/search.js:1408
+msgid "Previous page"
+msgstr "Pagina precedente"
+
+#: includes/grid.php:847 assets/js/search.js:1417
+msgid "Next page"
+msgstr "Pagina successiva"
+
+#: includes/map.php:186 templates/search.php:51
 msgid "Map"
 msgstr "Mappa"
 
+#: includes/map.php:239
+msgid "Start"
+msgstr "Partenza"
+
+#: includes/map.php:240
+msgid "Finish"
+msgstr "Arrivo"
+
+#: includes/search-pois.php:648 includes/search.php:153
+msgid "Type"
+msgstr "Tipo"
+
+#: includes/search-pois.php:702
+msgid "Point of interest"
+msgstr "Punto di interesse"
+
 #. translators: 1: parameter name chosen by the theme, 2: parameter key, 3: default name used instead
 #: includes/search.php:54
-#, php-format
-msgid "«%1$s» cannot be the name of the «%2$s» parameter (empty, already used, or a WordPress query var): «%3$s» is used instead."
-msgstr "«%1$s» non può essere il nome del parametro «%2$s» (vuoto, già usato o query var di WordPress): si usa «%3$s»."
+msgid ""
+"«%1$s» cannot be the name of the «%2$s» parameter (empty, already used, or a "
+"WordPress query var): «%3$s» is used instead."
+msgstr ""
+"«%1$s» non può essere il nome del parametro «%2$s» (vuoto, già usato o query "
+"var di WordPress): si usa «%3$s»."
 
 #. translators: 1: filter key chosen by the theme, 2: key used instead
 #: includes/search.php:81
-#, php-format
-msgid "The filter key «%1$s» is a WordPress query var or a search parameter: «%2$s» is used instead."
-msgstr "La chiave del filtro «%1$s» è una query var di WordPress o un parametro della ricerca: si usa «%2$s»."
+msgid ""
+"The filter key «%1$s» is a WordPress query var or a search parameter: «%2$s» "
+"is used instead."
+msgstr ""
+"La chiave del filtro «%1$s» è una query var di WordPress o un parametro "
+"della ricerca: si usa «%2$s»."
 
 #: includes/search.php:105
 msgid "Trails"
@@ -58,13 +375,11 @@ msgstr "Percorsi"
 
 #. translators: %s: number of trails, singular
 #: includes/search.php:108
-#, php-format
 msgid "%s trail"
 msgstr "%s percorso"
 
 #. translators: %s: number of trails, plural
 #: includes/search.php:110
-#, php-format
 msgid "%s trails"
 msgstr "%s percorsi"
 
@@ -74,13 +389,11 @@ msgstr "Cerca un percorso"
 
 #. translators: %s: number of selected trails, singular
 #: includes/search.php:132
-#, php-format
 msgid "%s trail selected"
 msgstr "%s percorso selezionato"
 
 #. translators: %s: number of selected trails, plural
 #: includes/search.php:134
-#, php-format
 msgid "%s trails selected"
 msgstr "%s percorsi selezionati"
 
@@ -88,37 +401,135 @@ msgstr "%s percorsi selezionati"
 msgid "Selected trails"
 msgstr "Percorsi selezionati"
 
-#: includes/settings.php:280
+#: includes/search.php:140 includes/settings.php:318
+msgid "Points of interest"
+msgstr "Punti di interesse"
+
+#. translators: %s: number of points of interest, singular
+#: includes/search.php:143
+msgid "%s point of interest"
+msgstr "%s punto di interesse"
+
+#. translators: %s: number of points of interest, plural
+#: includes/search.php:145
+msgid "%s points of interest"
+msgstr "%s punti di interesse"
+
+#: includes/settings.php:283
 msgid "Shard"
 msgstr ""
 
-#: includes/settings.php:283
-#: includes/settings.php:339
-msgid "— Select —"
-msgstr "— Scegli —"
-
-#: includes/settings.php:289
+#: includes/settings.php:292
 msgid "The shard list could not be loaded from wm-types."
 msgstr "Non è stato possibile leggere l'elenco degli shard da wm-types."
 
-#: includes/settings.php:294
+#: includes/settings.php:297
 msgid "App ID"
 msgstr ""
 
-#: includes/settings.php:298
+#: includes/settings.php:301
 msgid "Elasticsearch API"
 msgstr "API Elasticsearch"
 
-#: includes/settings.php:299
+#: includes/settings.php:302
 msgid "not configured"
 msgstr "non configurata"
+
+#: includes/settings.php:305
+msgid "Webapp"
+msgstr "Webapp"
+
+#: includes/settings.php:308
+msgid ""
+"Leave empty to use the webapp of the shard and app above (a custom domain "
+"from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
+msgstr ""
+"Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un "
+"dominio proprio da environment.ts, oppure https://<ID app>."
+"<shard>.webmapp.it/)."
+
+#: includes/settings.php:313
+msgid ""
+"By default the address of a detail page starts with its type: for a track, "
+"the type the theme chooses (e.g. /trail/…; /track/ without one or when the "
+"theme chooses none) and for a point of interest its POI type (/poi/ without "
+"one). Under a page, every address starts with the path of that page."
+msgstr ""
+"Di norma l'indirizzo di una pagina di dettaglio inizia con il suo tipo: per "
+"una traccia il tipo scelto dal tema (es. /sentiero/…; /track/ se non ce l'ha "
+"o se il tema non ne sceglie) e per un punto di interesse il suo tipo (/poi/ "
+"se non ce l'ha). Sotto una pagina, ogni indirizzo inizia con il percorso di "
+"quella pagina."
+
+#: includes/settings.php:317 templates/search.php:70
+msgid "Tracks"
+msgstr "Tracce"
+
+#: includes/settings.php:332
+msgid "Address under a page"
+msgstr "Indirizzo sotto una pagina"
+
+#: templates/area-map-card.php:21
+msgid "Image not available"
+msgstr "Immagine non disponibile"
+
+#: templates/area-map-card.php:30
+msgid "See the routes of the area"
+msgstr "Vedi i percorsi dell'area"
+
+#: templates/area-map-list.php:19
+msgid "See the areas as a list"
+msgstr "Vedi le aree come elenco"
+
+#: templates/area-map.php:27
+msgid "Skip the areas map"
+msgstr "Salta la mappa delle aree"
+
+#: templates/area-map.php:30
+msgid "Areas map"
+msgstr "Mappa delle aree"
+
+#: templates/area-map.php:44
+msgid "Number of routes per area"
+msgstr "Numero di percorsi per area"
+
+#: templates/area-map.php:48
+msgid "selected area"
+msgstr "area selezionata"
+
+#. translators: %s: number of routes
+#: templates/area.php:32
+msgid "%s route"
+msgid_plural "%s routes"
+msgstr[0] "%s percorso"
+msgstr[1] "%s percorsi"
+
+#: templates/area.php:35
+msgid "There are no routes in this area yet."
+msgstr "In quest'area non ci sono ancora percorsi."
+
+#. translators: %s: title of the page with all the areas
+#: templates/area.php:41
+msgid "Back to %s"
+msgstr "Torna a %s"
+
+#: templates/detail-unavailable.php:15
+msgid "Page temporarily unavailable"
+msgstr "Pagina momentaneamente non disponibile"
+
+#: templates/detail-unavailable.php:16
+msgid ""
+"The data of this page cannot be loaded right now. Please try again in a few "
+"minutes."
+msgstr ""
+"In questo momento non è possibile caricare i dati di questa pagina. Riprova "
+"tra qualche minuto."
 
 #: templates/search.php:19
 msgid "Results by type"
 msgstr "Risultati per tipo"
 
-#: templates/search.php:24
-#: templates/search.php:41
+#: templates/search.php:24 templates/search.php:41
 msgid "Filters"
 msgstr "Filtri"
 
@@ -126,13 +537,11 @@ msgstr "Filtri"
 msgid "Show results"
 msgstr "Mostra i risultati"
 
-#: templates/search.php:35
-#: templates/search.php:86
+#: templates/search.php:35 templates/search.php:86
 msgid "Search the site"
 msgstr "Cerca nel sito"
 
-#: templates/search.php:38
-#: templates/search.php:91
+#: templates/search.php:38 templates/search.php:91
 msgid "Search"
 msgstr "Cerca"
 
@@ -160,302 +569,9 @@ msgstr "Selezione"
 msgid "Deselect all"
 msgstr "Deseleziona tutto"
 
-#: includes/settings.php:314
-#: templates/search.php:70
-msgid "Tracks"
-msgstr "Tracce"
-
 #: templates/search.php:72
 msgid "Track format"
 msgstr "Formato delle tracce"
-
-#: assets/js/map-embed.js:16
-#: assets/js/search.js:940
-msgid "The map is not available right now. Please try again later."
-msgstr "La mappa non è disponibile in questo momento. Riprova più tardi."
-
-#: assets/js/map-embed.js:34
-#: assets/js/search.js:899
-msgid "Zoom in on the map"
-msgstr "Ingrandisci la mappa"
-
-#: assets/js/map-embed.js:35
-#: assets/js/search.js:900
-msgid "Zoom out of the map"
-msgstr "Riduci la mappa"
-
-#: assets/js/map-embed.js:36
-#: assets/js/search.js:901
-msgid "Show the map full screen"
-msgstr "Mappa a schermo intero"
-
-#: assets/js/map-embed.js:37
-#: assets/js/search.js:902
-msgid "Exit full screen"
-msgstr "Esci dallo schermo intero"
-
-#: assets/js/map-embed.js:38
-#: assets/js/search.js:904
-msgid "Map: arrow keys to move it, + and − to zoom in and out"
-msgstr "Mappa: frecce per spostarla, + e − per ingrandire e ridurre"
-
-#: assets/js/search.js:369
-msgid "All"
-msgstr "Tutti"
-
-#. translators: %s: code and name of the result (e.g. C 104 A Andala Segura)
-#: assets/js/search.js:424
-#, js-format
-msgid "Select %s"
-msgstr "Seleziona %s"
-
-#. translators: %s: number and type of results (e.g. 1 trail)
-#: assets/js/search.js:535
-#, js-format
-msgid "Select %s in this search"
-msgstr "Seleziona %s della ricerca"
-
-#. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:538
-#, js-format
-msgid "Select all %s in this search"
-msgstr "Seleziona tutti i %s della ricerca"
-
-#. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:586
-#, js-format
-msgid "Download %1$s as %2$s"
-msgstr "Scarica %1$s in %2$s"
-
-#. translators: 1: results ready, 2: number and type of results (e.g. 769 trails)
-#: assets/js/search.js:617
-#, js-format
-msgid "Preparing the file: %1$s of %2$s"
-msgstr "Preparo il file: %1$s di %2$s"
-
-#: assets/js/search.js:626
-msgid "None of the selected results has a route."
-msgstr "Nessuno dei risultati scelti ha un tracciato."
-
-#. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:631
-#, js-format
-msgid "File ready: %1$s as %2$s."
-msgstr "File pronto: %1$s in %2$s."
-
-#. translators: %s: number and type of results (e.g. 2 trails)
-#: assets/js/search.js:634
-#, js-format
-msgid "Not included because they have no route: %s."
-msgstr "Non inclusi perché senza tracciato: %s."
-
-#: assets/js/search.js:640
-msgid "The download did not work. Please try again."
-msgstr "Lo scarico non è riuscito. Riprova."
-
-#: assets/js/search.js:675
-#: assets/js/search.js:1407
-msgid "Remove all filters"
-msgstr "Togli tutti i filtri"
-
-#: assets/js/search.js:684
-msgid "No results."
-msgstr "Nessun risultato."
-
-#. translators: %s: the searched text
-#: assets/js/search.js:687
-#, js-format
-msgid "No results for “%s”. Check the spelling or try a shorter text."
-msgstr "Nessun risultato per «%s». Controlla come è scritto o prova con un testo più breve."
-
-#. translators: 1: result type (e.g. Trails), 2: number of results
-#: assets/js/search.js:697
-#, js-format
-msgid "%1$s: %2$s"
-msgstr "%1$s: %2$s"
-
-#: assets/js/search.js:700
-#: assets/js/search.js:756
-#: assets/js/search.js:992
-#: assets/js/search.js:996
-msgid "These results are not available right now. Please try again later."
-msgstr "Questi risultati non sono disponibili in questo momento. Riprova più tardi."
-
-#. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:709
-#, js-format
-msgid "See all: %s"
-msgstr "Vedi tutti: %s"
-
-#: assets/js/search.js:835
-msgid "Remove from selection"
-msgstr "Togli dalla selezione"
-
-#: assets/js/search.js:835
-msgid "Add to selection"
-msgstr "Aggiungi alla selezione"
-
-#. translators: 1: routes loaded so far, 2: routes to load
-#: assets/js/search.js:882
-#, js-format
-msgid "Loading the routes: %1$s of %2$s"
-msgstr "Carico i tracciati: %1$s di %2$s"
-
-#: assets/js/search.js:903
-msgid "Close"
-msgstr "Chiudi"
-
-#: assets/js/search.js:921
-msgid "Framed on the area that contains all the results"
-msgstr "Inquadratura sul riquadro che contiene tutti i risultati"
-
-#. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:925
-#, js-format
-msgid "%s. The other results are dashed."
-msgstr "%s. Gli altri risultati sono tratteggiati."
-
-#. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:928
-#, js-format
-msgid "Framed on the selection: %s. The other results are dashed."
-msgstr "Inquadratura sulla selezione: %s. Gli altri risultati sono tratteggiati."
-
-#. translators: %s: number of results, e.g. 3 trails
-#: assets/js/search.js:932
-#, js-format
-msgid "Not on the map because they have no route: %s."
-msgstr "Non sono sulla mappa perché senza tracciato: %s."
-
-#: assets/js/search.js:1289
-msgid "Show less"
-msgstr "Mostra meno"
-
-#: assets/js/search.js:1289
-msgid "Show more"
-msgstr "Mostra di più"
-
-#: assets/js/search.js:1342
-msgid "Previous page"
-msgstr "Pagina precedente"
-
-#. translators: %s: page number
-#: assets/js/search.js:1348
-#, js-format
-msgid "Page %s"
-msgstr "Pagina %s"
-
-#: assets/js/search.js:1351
-msgid "Next page"
-msgstr "Pagina successiva"
-
-#: assets/js/search.js:1379
-msgid "Active filters:"
-msgstr "Filtri attivi:"
-
-#. translators: 1: filter name (e.g. Activity), 2: filter value (e.g. Mountain bike)
-#: assets/js/search.js:1389
-#, js-format
-msgid "Remove filter %1$s: %2$s"
-msgstr "Togli il filtro %1$s: %2$s"
-
-#. translators: %s: total length, e.g. 179.5 km
-#: assets/js/source-tracks.js:238
-#, js-format
-msgid "%s in total"
-msgstr "%s complessivi"
-
-#: includes/settings.php:309
-msgid "Detail pages"
-msgstr "Pagine di dettaglio"
-
-#: includes/settings.php:310
-msgid "By default the address of a detail page starts with its type: for a track, the type the theme chooses (e.g. /trail/…; /track/ without one or when the theme chooses none) and for a point of interest its POI type (/poi/ without one). Under a page, every address starts with the path of that page."
-msgstr "Di norma l'indirizzo di una pagina di dettaglio inizia con il suo tipo: per una traccia il tipo scelto dal tema (es. /sentiero/…; /track/ se non ce l'ha o se il tema non ne sceglie) e per un punto di interesse il suo tipo (/poi/ se non ce l'ha). Sotto una pagina, ogni indirizzo inizia con il percorso di quella pagina."
-
-#: includes/search.php:140
-#: includes/settings.php:315
-msgid "Points of interest"
-msgstr "Punti di interesse"
-
-#: includes/settings.php:329
-msgid "Address under a page"
-msgstr "Indirizzo sotto una pagina"
-
-#: includes/settings.php:332
-msgid "Page"
-msgstr "Pagina"
-
-#: includes/settings.php:346
-msgid "Set by the theme: changes here have no effect."
-msgstr "Impostato dal tema: le modifiche qui non hanno effetto."
-
-#: templates/detail-unavailable.php:15
-msgid "Page temporarily unavailable"
-msgstr "Pagina momentaneamente non disponibile"
-
-#: templates/detail-unavailable.php:16
-msgid "The data of this page cannot be loaded right now. Please try again in a few minutes."
-msgstr "In questo momento non è possibile caricare i dati di questa pagina. Riprova tra qualche minuto."
-
-#. Description of the plugin
-#: index.php
-msgid "Unified site search and detail pages for Webmapp shards: tracks and POIs from the shard APIs, sources added by the theme."
-msgstr "Ricerca unica del sito e pagine di dettaglio per gli shard Webmapp: tracce e POI dalle API dello shard, source aggiunte dal tema."
-
-#: includes/settings.php:302
-msgid "Webapp"
-msgstr "Webapp"
-
-#: includes/settings.php:305
-msgid "Leave empty to use the webapp of the shard and app above (a custom domain from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
-msgstr "Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un dominio proprio da environment.ts, oppure https://<ID app>.<shard>.webmapp.it/)."
-
-#: includes/map.php:239
-msgid "Start"
-msgstr "Partenza"
-
-#: includes/map.php:240
-msgid "Finish"
-msgstr "Arrivo"
-
-#: includes/detail-render.php:49
-msgid "Shard not configured"
-msgstr "Shard non configurato"
-
-#: includes/detail-render.php:104
-msgid "Detail not found"
-msgstr "Dettaglio non trovato"
-
-#: includes/detail-render.php:129
-msgid "Detail not available"
-msgstr "Dettaglio non disponibile"
-
-#: includes/grid.php:575
-#: includes/search-pois.php:307
-msgid "Points of interest are not available right now."
-msgstr "I punti di interesse non sono disponibili in questo momento."
-
-#: includes/search-pois.php:468
-#: includes/search.php:153
-msgid "Type"
-msgstr "Tipo"
-
-#: includes/search-pois.php:522
-msgid "Point of interest"
-msgstr "Punto di interesse"
-
-#. translators: %s: number of points of interest, singular
-#: includes/search.php:143
-#, php-format
-msgid "%s point of interest"
-msgstr "%s punto di interesse"
-
-#. translators: %s: number of points of interest, plural
-#: includes/search.php:145
-#, php-format
-msgid "%s points of interest"
-msgstr "%s punti di interesse"
 
 #: templates/track.php:32
 msgid "Notice"
@@ -463,240 +579,226 @@ msgstr "Avviso"
 
 #. translators: %s: walkability status, e.g. Walkable
 #: templates/track.php:42
-#, php-format
 msgid "Walkability: %s"
 msgstr "Percorribilità: %s"
 
 #. translators: %s: date of the last update
 #: templates/track.php:47
-#, php-format
 msgid "(updated on %s)"
 msgstr "(aggiornato il %s)"
 
-#: includes/grid.php:575
-msgid "Trails are not available at the moment."
-msgstr "I percorsi non sono disponibili in questo momento."
+#: assets/js/map-embed.js:16 assets/js/search.js:960
+msgid "The map is not available right now. Please try again later."
+msgstr "La mappa non è disponibile in questo momento. Riprova più tardi."
+
+#: assets/js/map-embed.js:34 assets/js/search.js:919
+msgid "Zoom in on the map"
+msgstr "Ingrandisci la mappa"
+
+#: assets/js/map-embed.js:35 assets/js/search.js:920
+msgid "Zoom out of the map"
+msgstr "Riduci la mappa"
+
+#: assets/js/map-embed.js:36 assets/js/search.js:921
+msgid "Show the map full screen"
+msgstr "Mappa a schermo intero"
+
+#: assets/js/map-embed.js:37 assets/js/search.js:922
+msgid "Exit full screen"
+msgstr "Esci dallo schermo intero"
+
+#: assets/js/map-embed.js:38 assets/js/search.js:924
+msgid "Map: arrow keys to move it, + and − to zoom in and out"
+msgstr "Mappa: frecce per spostarla, + e − per ingrandire e ridurre"
+
+#: assets/js/search.js:389
+msgid "All"
+msgstr "Tutti"
+
+#. translators: %s: code and name of the result (e.g. C 104 A Andala Segura)
+#: assets/js/search.js:444
+msgid "Select %s"
+msgstr "Seleziona %s"
+
+#. translators: %s: number and type of results (e.g. 1 trail)
+#: assets/js/search.js:555
+msgid "Select %s in this search"
+msgstr "Seleziona %s della ricerca"
+
+#. translators: %s: number and type of results (e.g. 42 trails)
+#: assets/js/search.js:558
+msgid "Select all %s in this search"
+msgstr "Seleziona tutti i %s della ricerca"
+
+#. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
+#: assets/js/search.js:606
+msgid "Download %1$s as %2$s"
+msgstr "Scarica %1$s in %2$s"
+
+#. translators: 1: results ready, 2: number and type of results (e.g. 769 trails)
+#: assets/js/search.js:637
+msgid "Preparing the file: %1$s of %2$s"
+msgstr "Preparo il file: %1$s di %2$s"
+
+#: assets/js/search.js:646
+msgid "None of the selected results has a route."
+msgstr "Nessuno dei risultati scelti ha un tracciato."
+
+#. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
+#: assets/js/search.js:651
+msgid "File ready: %1$s as %2$s."
+msgstr "File pronto: %1$s in %2$s."
+
+#. translators: %s: number and type of results (e.g. 2 trails)
+#: assets/js/search.js:654
+msgid "Not included because they have no route: %s."
+msgstr "Non inclusi perché senza tracciato: %s."
+
+#: assets/js/search.js:660
+msgid "The download did not work. Please try again."
+msgstr "Lo scarico non è riuscito. Riprova."
+
+#: assets/js/search.js:695 assets/js/search.js:1473
+msgid "Remove all filters"
+msgstr "Togli tutti i filtri"
+
+#: assets/js/search.js:704
+msgid "No results."
+msgstr "Nessun risultato."
+
+#. translators: %s: the searched text
+#: assets/js/search.js:707
+msgid "No results for “%s”. Check the spelling or try a shorter text."
+msgstr ""
+"Nessun risultato per «%s». Controlla come è scritto o prova con un testo più "
+"breve."
+
+#. translators: 1: result type (e.g. Trails), 2: number of results
+#: assets/js/search.js:717
+msgid "%1$s: %2$s"
+msgstr "%1$s: %2$s"
+
+#: assets/js/search.js:720 assets/js/search.js:776 assets/js/search.js:1012
+#: assets/js/search.js:1016
+msgid "These results are not available right now. Please try again later."
+msgstr ""
+"Questi risultati non sono disponibili in questo momento. Riprova più tardi."
+
+#. translators: %s: number and type of results (e.g. 42 trails)
+#: assets/js/search.js:729
+msgid "See all: %s"
+msgstr "Vedi tutti: %s"
+
+#: assets/js/search.js:855
+msgid "Remove from selection"
+msgstr "Togli dalla selezione"
+
+#: assets/js/search.js:855
+msgid "Add to selection"
+msgstr "Aggiungi alla selezione"
+
+#. translators: 1: routes loaded so far, 2: routes to load
+#: assets/js/search.js:902
+msgid "Loading the routes: %1$s of %2$s"
+msgstr "Carico i tracciati: %1$s di %2$s"
+
+#: assets/js/search.js:923
+msgid "Close"
+msgstr "Chiudi"
+
+#: assets/js/search.js:941
+msgid "Framed on the area that contains all the results"
+msgstr "Inquadratura sul riquadro che contiene tutti i risultati"
+
+#. translators: %s: selected results, e.g. 3 trails selected
+#: assets/js/search.js:945
+msgid "%s. The other results are dashed."
+msgstr "%s. Gli altri risultati sono tratteggiati."
+
+#. translators: %s: selected results, e.g. 3 trails selected
+#: assets/js/search.js:948
+msgid "Framed on the selection: %s. The other results are dashed."
+msgstr ""
+"Inquadratura sulla selezione: %s. Gli altri risultati sono tratteggiati."
+
+#. translators: %s: number of results, e.g. 3 trails
+#: assets/js/search.js:952
+msgid "Not on the map because they have no route: %s."
+msgstr "Non sono sulla mappa perché senza tracciato: %s."
 
 #. translators: %s: number of hours
-#: assets/js/search.js:1046
-#, js-format
+#: assets/js/search.js:1066
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] "%s ora"
 msgstr[1] "%s ore"
 
 #. translators: %s: number of minutes
-#: assets/js/search.js:1048
-#, js-format
+#: assets/js/search.js:1068
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] "%s minuto"
 msgstr[1] "%s minuti"
 
 #. translators: 1: hours, 2: minutes (e.g. 1 hour and 30 minutes)
-#: assets/js/search.js:1050
-#, js-format
+#: assets/js/search.js:1070
 msgid "%1$s and %2$s"
 msgstr "%1$s e %2$s"
 
 #. translators: 1: lower value, 2: upper value (e.g. 4 km, 10 km)
-#: assets/js/search.js:1060
-#, js-format
+#: assets/js/search.js:1080
 msgid "from %1$s to %2$s"
 msgstr "da %1$s a %2$s"
 
 #. translators: %s: upper value (e.g. 10 km)
-#: assets/js/search.js:1064
-#, js-format
+#: assets/js/search.js:1084
 msgid "up to %s"
 msgstr "fino a %s"
 
 #. translators: %s: lower value (e.g. 4 km)
-#: assets/js/search.js:1068
-#, js-format
+#: assets/js/search.js:1088
 msgid "from %s"
 msgstr "da %s"
 
-#: assets/js/search.js:1101
+#: assets/js/search.js:1152
 msgid "Minimum"
 msgstr "Minimo"
 
-#: assets/js/search.js:1101
+#: assets/js/search.js:1152
 msgid "Maximum"
 msgstr "Massimo"
 
-#: assets/js/search.js:1126
+#: assets/js/search.js:1177
 msgid "No minimum"
 msgstr "Nessun minimo"
 
-#: assets/js/search.js:1128
+#: assets/js/search.js:1179
 msgid "No maximum"
 msgstr "Nessun massimo"
 
-#: includes/area-map.php:156
-msgid "Routes"
-msgstr "Percorsi"
+#: assets/js/search.js:1355
+msgid "Show less"
+msgstr "Mostra meno"
 
+#: assets/js/search.js:1355
+msgid "Show more"
+msgstr "Mostra di più"
 
-#. translators: %s: area name followed by its number of routes
-#: includes/area-map.php:257
-#, php-format
-msgid "Selected area: %s"
-msgstr "Area selezionata: %s"
+#. translators: %s: page number
+#: assets/js/search.js:1414
+msgid "Page %s"
+msgstr "Pagina %s"
 
-#: templates/area-map-card.php:20
-msgid "Image not available"
-msgstr "Immagine non disponibile"
+#: assets/js/search.js:1445
+msgid "Active filters:"
+msgstr "Filtri attivi:"
 
-#: templates/area-map-card.php:26
-msgid "See the routes of the area"
-msgstr "Vedi i percorsi dell'area"
+#. translators: 1: filter name (e.g. Activity), 2: filter value (e.g. Mountain bike)
+#: assets/js/search.js:1455
+msgid "Remove filter %1$s: %2$s"
+msgstr "Togli il filtro %1$s: %2$s"
 
-#: templates/area-map-list.php:17
-msgid "See the areas as a list"
-msgstr "Vedi le aree come elenco"
-
-#: templates/area-map.php:25
-msgid "Skip the areas map"
-msgstr "Salta la mappa delle aree"
-
-#: templates/area-map.php:28
-msgid "Areas map"
-msgstr "Mappa delle aree"
-
-#: templates/area-map.php:34
-msgid "Number of routes per area"
-msgstr "Numero di percorsi per area"
-
-#: includes/area-map.php
-msgid "route"
-msgid_plural "routes"
-msgstr[0] "percorso"
-msgstr[1] "percorsi"
-
-#: templates/area-map.php
-msgid "selected area"
-msgstr "area selezionata"
-
-#: includes/area-map.php
-msgid "no data"
-msgstr "nessun dato"
-
-# oc:9076 — aggiornamento dei dati dello shard (includes/data-refresh.php, includes/detail-index.php)
-msgid "Tracks and points of interest"
-msgstr "Percorsi e punti di interesse"
-
-msgid "Lists, search, detail page addresses and home page counts."
-msgstr "Elenchi, ricerca, indirizzi delle pagine di dettaglio e conteggi della home."
-
-msgid "App configuration"
-msgstr "Configurazione dell'app"
-
-msgid "Filters, layers, map and map areas."
-msgstr "Filtri, layer, mappa e aree della mappa."
-
-msgid "How often the detail of a track or a point of interest is checked again on the shard."
-msgstr "Ogni quanto il dettaglio di un percorso o di un punto di interesse si ricontrolla sullo shard."
-
-msgid "Icons"
-msgstr "Icone"
-
-msgid "Icon set of the shard."
-msgstr "Set di icone dello shard."
-
-msgid "Unknown data."
-msgstr "Dato sconosciuto."
-
-msgid "An update of this data is already running."
-msgstr "Un aggiornamento di questo dato è già in corso."
-
-msgid "Another rebuild of the tracks and points of interest is running: try again in a minute."
-msgstr "È già in corso un'altra ricostruzione di percorsi e punti di interesse: riprova fra un minuto."
-
-msgid "The app configuration could not be downloaded from the shard: the previous copy is kept."
-msgstr "Non è stato possibile scaricare la configurazione dell'app dallo shard: resta la copia di prima."
-
-msgid "The app configuration is updated, but some map areas could not be downloaded: the previous ones are kept."
-msgstr "La configurazione dell'app è aggiornata, ma alcune aree della mappa non si sono scaricate: restano quelle di prima."
-
-msgid "App configuration and map areas updated."
-msgstr "Configurazione dell'app e aree della mappa aggiornate."
-
-msgid "Detail pages will be read again from the shard at the next visit."
-msgstr "Alla prossima visita le pagine di dettaglio si rileggono dallo shard."
-
-msgid "Icons will be downloaded again from the shard at the next visit."
-msgstr "Alla prossima visita le icone si riscaricano dallo shard."
-
-msgid "You are not allowed to update this data."
-msgstr "Non hai i permessi per aggiornare questo dato."
-
-msgid "%1$s: updated at %2$s."
-msgstr "%1$s: aggiornato alle %2$s."
-
-msgid "%1$s: already updating (%2$s)."
-msgstr "%1$s: aggiornamento già in corso (%2$s)."
-
-msgid "%1$s: not updated (%2$s)."
-msgstr "%1$s: non aggiornato (%2$s)."
-
-msgid "Never"
-msgstr "Mai"
-
-msgid "Shard data updates"
-msgstr "Aggiornamento dei dati dello shard"
-
-msgid "The site keeps a copy of these data from the shard. «Update now» copies what the shard has already published: a change just saved in Nova may not be there yet, until the shard has processed it."
-msgstr "Il sito tiene una copia di questi dati dello shard. «Aggiorna ora» copia quello che lo shard ha già pubblicato: una modifica appena salvata in Nova può non esserci ancora, finché lo shard non l'ha elaborata."
-
-msgid "Scheduled updates run when someone visits the site (WP-Cron): with little traffic they can run later than the interval."
-msgstr "Gli aggiornamenti pianificati partono quando qualcuno visita il sito (WP-Cron): con poco traffico possono arrivare più tardi dell'intervallo."
-
-msgid "Every %s"
-msgstr "Ogni %s"
-
-msgid "Update now"
-msgstr "Aggiorna ora"
-
-msgid "Last good copy: %1$s. Next update: %2$s."
-msgstr "Ultima copia buona: %1$s. Prossimo aggiornamento: %2$s."
-
-msgid "not scheduled"
-msgstr "non pianificato"
-
-msgid "Read at each visit: the interval is how long the copy is kept."
-msgstr "Letto a ogni visita: l'intervallo è per quanto si tiene la copia."
-
-msgid "Last good copy: %s."
-msgstr "Ultima copia buona: %s."
-
-msgid "The saved value is not allowed: the nearest allowed one is used."
-msgstr "Il valore salvato non è ammesso: si usa il più vicino fra quelli ammessi."
-
-msgid "The shard did not answer: the previous copy is kept."
-msgstr "Lo shard non ha risposto: resta la copia di prima."
-
-msgid "The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept."
-msgstr "La lista nuova è stata scartata: le chiavi degli elementi sono cambiate (API dello shard cambiate). Resta la copia di prima."
-
-msgid "The history of the addresses could not be read: the previous copy is kept."
-msgstr "Non è stato possibile leggere lo storico degli indirizzi: resta la copia di prima."
-
-msgid "The shard returned no items: the previous copy is kept."
-msgstr "Lo shard non ha restituito nessun elemento: resta la copia di prima."
-
-msgid "The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept."
-msgstr "La lista nuova è stata scartata: %1$s %2$d contro %3$d di prima (una lista a metà, per esempio mentre lo shard si ricarica). Resta la copia di prima."
-
-msgid "%d items."
-msgstr "%d elementi."
-
-msgid "%d minute"
-msgid_plural "%d minutes"
-msgstr[0] "%d minuto"
-msgstr[1] "%d minuti"
-
-msgid "%d hour"
-msgid_plural "%d hours"
-msgstr[0] "%d ora"
-msgstr[1] "%d ore"
+#. translators: %s: total length, e.g. 179.5 km
+#: assets/js/source-tracks.js:238
+msgid "%s in total"
+msgstr "%s complessivi"

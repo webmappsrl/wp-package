@@ -79,6 +79,24 @@ function wmwp_detail_languages(): array {
 }
 
 /**
+ * Codice di una lingua dei dettagli, anche da due lettere: «en» → «en-us» quando WPML ha l'inglese con la regione. Le
+ * pagine passano spesso la lingua in due lettere (wmwp_current_lang()), WPML vuole il suo codice per trovare la pagina
+ * tradotta e il suo prefisso (oc:9120). `$lang` com'è se nessuna lingua corrisponde.
+ */
+function wmwp_detail_language_code( string $lang ): string {
+	$languages = wmwp_detail_languages();
+	if ( in_array( $lang, $languages, true ) ) {
+		return $lang;
+	}
+	foreach ( $languages as $code ) {
+		if ( strtolower( substr( $code, 0, 2 ) ) === strtolower( substr( $lang, 0, 2 ) ) ) {
+			return $code;
+		}
+	}
+	return $lang;
+}
+
+/**
  * Indice dei dettagli.
  *
  * I percorsi si assegnano per lingua in tre passate, con gli elementi in ordine di chiave (wmwp_detail_key_compare(),

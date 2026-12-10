@@ -136,7 +136,48 @@ if ( is_array( get_option( WMWP_POI_SEARCH_OPTION, null ) ) ) {
 	$check( substr_count( $results, 'data-wmwp="link"' ) > 0 && false !== strpos( $results, 'aria-current="page"' ), 'POI: pagina oltre l\'ultima → l\'ultima' );
 }
 
-$restore();
+// 5. Griglia fissata su un'area (oc:9120): i percorsi dell'area, 12 per pagina, senza le faccette del suo overlay
+$fx          = require __DIR__ . '/area-pages-fixture.php';
+$restore_all = function () use ( $fx, $restore ) {
+	$fx['restore']();
+	$restore();
+};
+set_exception_handler(
+	function ( Throwable $e ) use ( $restore_all ) {
+		$restore_all();
+		echo 'FAIL: errore nel test: ' . $e->getMessage() . ' (' . basename( $e->getFile() ) . ':' . $e->getLine() . ")\n";
+		exit( 1 );
+	}
+);
+$area_copy = [];
+for ( $i = 1; $i <= 13; $i++ ) {
+	$area_copy[] = $track( 100 + $i, 1 === $i ? [ 11, 21 ] : [ 11 ] );
+}
+$area_copy[] = $track( 200, [ 12 ] );
+update_option( WMWP_TRACKS_COPY_OPTION, $area_copy, false );
+wmwp_grid_rendered( false );
+$area_html    = do_shortcode( '[wmwp_tracks_grid id="' . WMWP_AREA_GRID_ID . '" area="11"]' );
+$area_results = substr( $area_html, 0, (int) strpos( $area_html, '<template' ) );
+$check( 12 === substr_count( $area_results, 'data-wmwp="link"' ) && false === strpos( $area_results, 'Sentiero 200' ), 'area: 12 card della prima pagina, solo percorsi dell\'area' );
+$area_inline = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
+$area_inline = (string) end( $area_inline );
+$check( false !== strpos( $area_inline, '"area":11' ), 'area: chiave area nella source del JS' );
+$check( false === strpos( $area_inline, 'Aree geografiche' ) && false !== strpos( $area_inline, 'Aree catastali' ), 'area: faccetta del suo overlay tolta, l\'altra resta' );
+$expanded = wmwp_app_expand_facets( [ [ 'key' => 'activity', 'type' => 'list', 'field' => 'taxonomyActivities' ], [ 'from_overlays' => true ] ], 'it' );
+$kept     = wmwp_grid_drop_area_facets( $expanded, 11 );
+$check( 3 === count( $expanded ) && [ 'activity', $expanded[2]['key'] ] === array_column( $kept, 'key' ), 'wmwp_grid_drop_area_facets: toglie solo la faccetta con l\'area, nell\'ordine' );
+$check( null === wmwp_grid_area_config( [ 'type' => 'tracks' ], 999 ) && 11 === ( wmwp_grid_area_config( [ 'type' => 'tracks' ], 11 )['layer'] ?? null ), 'wmwp_grid_area_config: layer dall\'area, null fuori dagli overlay' );
+wmwp_grid_rendered( false );
+$check( wmwp_grid_message( 'tracks' ) === do_shortcode( '[wmwp_tracks_grid id="' . WMWP_AREA_GRID_ID . '" area="999"]' ), 'area sconosciuta: messaggio' );
+$request = new WP_REST_Request( 'GET', '/wmwp/v1/tracks' );
+$request->set_query_params( [ 'grid' => WMWP_AREA_GRID_ID, 'grid_area' => '11', 'lang' => 'it' ] );
+$response = rest_do_request( $request );
+$check( 200 === $response->get_status() && 13 === (int) ( $response->get_data()['total'] ?? 0 ), 'rotta con grid_area: 13 percorsi dell\'area' );
+$request->set_query_params( [ 'grid' => WMWP_AREA_GRID_ID, 'grid_area' => '999', 'lang' => 'it' ] );
+$response = rest_do_request( $request );
+$check( 404 === $response->get_status() && 'wmwp_grid_unknown' === ( $response->get_data()['code'] ?? '' ), 'rotta con area sconosciuta: 404 wmwp_grid_unknown' );
+$restore_all();
+restore_exception_handler();
 
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

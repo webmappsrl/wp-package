@@ -307,8 +307,9 @@ add_action(
  * Mappa delle aree di un overlay (oc:9005): SVG dai path preparati dal cron, card dell'area scelta, legenda ed elenco.
  * Stringa vuota se l'app non ha overlay con aree o il cron non ha ancora preparato i path.
  *
- * @param array{overlay?: string, id?: string, lang?: string, heading?: int} $args Url dell'overlay (senza, il primo con
- *        aree), prefisso degli id, lingua (senza, quella della pagina), livello del titolo della card.
+ * @param array{overlay?: string, id?: string, lang?: string, heading?: int} $args Url dell'overlay (senza, quello della
+ *        riga se la pagina è una pagina base delle aree, se no il primo con aree), prefisso degli id, lingua (senza,
+ *        quella della pagina), livello del titolo della card.
  */
 function wmwp_area_map( array $args = [] ): string {
 	$lang     = (string) ( $args['lang'] ?? '' ) ?: wmwp_current_lang();
@@ -316,7 +317,11 @@ function wmwp_area_map( array $args = [] ): string {
 	if ( ! $overlays ) {
 		return '';
 	}
-	$wanted  = (string) ( $args['overlay'] ?? '' );
+	$wanted = (string) ( $args['overlay'] ?? '' );
+	if ( '' === $wanted ) {
+		// Nella pagina base di una riga delle pagine delle aree, l'overlay della riga (oc:9120)
+		$wanted = wmwp_area_page_overlay( (int) get_queried_object_id() );
+	}
 	$overlay = $overlays[0];
 	if ( '' !== $wanted ) {
 		$found = array_values( array_filter( $overlays, fn( array $o ): bool => $wanted === $o['url'] ) );
@@ -337,6 +342,8 @@ function wmwp_area_map( array $args = [] ): string {
 	$counts = wmwp_tracks_counts();
 	$layers = wmwp_app_layers_by_id( (array) wmwp_app_config() );
 	$names = array_column( $overlay['areas'], null, 'layer_id' );
+	// Overlay con una pagina base: card ed elenco portano alla pagina dell'area invece che al link del tema (oc:9120)
+	$area_row = wmwp_area_row_for_overlay( (string) $overlay['url'] );
 	$areas = [];
 	foreach ( $map['areas'] as $path ) {
 		$id = (int) $path['layer_id'];
@@ -348,7 +355,10 @@ function wmwp_area_map( array $args = [] ): string {
 		$description = wmwp_app_label( $layer['description'] ?? [], $lang );
 		$count       = null === $counts ? null : (int) ( $counts['layers'][ $id ] ?? 0 );
 		$band        = null === $count ? null : wmwp_area_map_band( $count, $config['bands'] );
-		$link        = null !== $count && $count > 0 && $config['link'] ? ( $config['link'] )( $id, $lang ) : null;
+		$link        = null;
+		if ( null !== $count && $count > 0 ) {
+			$link = null !== $area_row ? wmwp_area_url( $area_row, $id, $lang ) : ( $config['link'] ? ( $config['link'] )( $id, $lang ) : null );
+		}
 		$name        = '' !== $title['text'] ? $title['text'] : (string) $names[ $id ]['label'];
 		$image       = $layer['feature_image'] ?? null;
 		$image       = is_array( $image ) ? ( $image['thumbnail'] ?? ( $image['url'] ?? null ) ) : $image;
