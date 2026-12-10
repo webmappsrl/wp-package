@@ -1,5 +1,5 @@
 > Ticket: oc:9120
-> Stato: approvato il 2026-12-10, esecuzione Native
+> Stato: seguito, con 5 divergenze annotate in notes.md
 
 # Pagine delle aree di un overlay sotto una pagina base — piano di implementazione (wp-package)
 
