@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
-"POT-Creation-Date: 2026-12-10T11:11:52+00:00\n"
+"POT-Creation-Date: 2026-12-10T14:01:01+00:00\n"
 "PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
@@ -15,15 +15,17 @@ msgstr ""
 "X-Domain: wp-package\n"
 
 #. Plugin Name of the plugin
-#: includes/settings.php:278
+#: index.php includes/settings.php:278
 msgid "WP Package"
 msgstr ""
 
 #. Plugin URI of the plugin
+#: index.php
 msgid "https://github.com/webmappsrl/wp-package"
 msgstr ""
 
 #. Description of the plugin
+#: index.php
 msgid ""
 "Unified site search and detail pages for Webmapp shards: tracks and POIs "
 "from the shard APIs, sources added by the theme."
@@ -32,10 +34,12 @@ msgstr ""
 "POI dalle API dello shard, source aggiunte dal tema."
 
 #. Author of the plugin
+#: index.php
 msgid "Webmapp"
 msgstr ""
 
 #. Author URI of the plugin
+#: index.php
 msgid "https://webmapp.it"
 msgstr ""
 
@@ -55,47 +59,53 @@ msgstr[1] "percorsi"
 
 #. translators: %s: area name followed by its number of routes
 #: includes/area-map.php:397
+#, php-format
 msgid "Selected area: %s"
 msgstr "Area selezionata: %s"
 
-#: includes/area-pages.php:154
+#: includes/area-pages.php:189
 msgid "Area pages"
 msgstr "Pagine delle aree"
 
-#: includes/area-pages.php:155
+#: includes/area-pages.php:190
 msgid "Every area of the overlay gets the address /<page path>/<area name>."
 msgstr ""
-"Ogni area dell'overlay ha l'indirizzo /<percorso della pagina>/<nome dell'area>."
+"Ogni area dell'overlay ha l'indirizzo /<percorso della pagina>/<nome "
+"dell'area>."
 
-#: includes/area-pages.php:167
+#: includes/area-pages.php:203
 msgid "New row"
 msgstr "Nuova riga"
 
-#: includes/area-pages.php:171 includes/settings.php:335
+#: includes/area-pages.php:207 includes/settings.php:335
 msgid "Page"
 msgstr "Pagina"
 
-#: includes/area-pages.php:178 includes/area-pages.php:189
+#: includes/area-pages.php:214 includes/area-pages.php:227
 #: includes/settings.php:286 includes/settings.php:342
 msgid "— Select —"
 msgstr "— Scegli —"
 
-#: includes/area-pages.php:187
+#: includes/area-pages.php:225
 msgid "Overlay"
 msgstr "Overlay"
 
-#: includes/area-pages.php:199
+#: includes/area-pages.php:237
 msgid ""
 "This overlay is not in the app configuration: its area pages answer 404."
 msgstr ""
 "Questo overlay non è nella configurazione dell'app: le pagine delle sue aree "
 "rispondono 404."
 
-#: includes/area-pages.php:202 includes/settings.php:349
+#: includes/area-pages.php:240
+msgid "The page is not published: the row is inactive until it is."
+msgstr "La pagina non è pubblicata: la riga resta inattiva finché non lo sarà."
+
+#: includes/area-pages.php:243 includes/settings.php:349
 msgid "Set by the theme: changes here have no effect."
 msgstr "Impostato dal tema: le modifiche qui non hanno effetto."
 
-#: includes/area-pages.php:204
+#: includes/area-pages.php:245
 msgid "To remove the row, choose «— Select —»."
 msgstr "Per togliere la riga, scegli «— Scegli —»."
 
@@ -186,14 +196,17 @@ msgid "You are not allowed to update this data."
 msgstr "Non hai i permessi per aggiornare questo dato."
 
 #: includes/data-refresh.php:392
+#, php-format
 msgid "%1$s: updated at %2$s."
 msgstr "%1$s: aggiornato alle %2$s."
 
 #: includes/data-refresh.php:393
+#, php-format
 msgid "%1$s: already updating (%2$s)."
 msgstr "%1$s: aggiornamento già in corso (%2$s)."
 
 #: includes/data-refresh.php:394
+#, php-format
 msgid "%1$s: not updated (%2$s)."
 msgstr "%1$s: non aggiornato (%2$s)."
 
@@ -203,6 +216,7 @@ msgstr "Mai"
 
 #. translators: %d: minutes
 #: includes/data-refresh.php:428
+#, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
 msgstr[0] "%d minuto"
@@ -210,6 +224,7 @@ msgstr[1] "%d minuti"
 
 #. translators: %d: hours
 #: includes/data-refresh.php:432
+#, php-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] "%d ora"
@@ -238,6 +253,7 @@ msgstr ""
 "Cron): con poco traffico possono arrivare più tardi dell'intervallo."
 
 #: includes/data-refresh.php:457
+#, php-format
 msgid "Every %s"
 msgstr "Ogni %s"
 
@@ -246,6 +262,7 @@ msgid "Update now"
 msgstr "Aggiorna ora"
 
 #: includes/data-refresh.php:463
+#, php-format
 msgid "Last good copy: %1$s. Next update: %2$s."
 msgstr "Ultima copia buona: %1$s. Prossimo aggiornamento: %2$s."
 
@@ -258,6 +275,7 @@ msgid "Read at each visit: the interval is how long the copy is kept."
 msgstr "Letto a ogni visita: l'intervallo è per quanto si tiene la copia."
 
 #: includes/data-refresh.php:467
+#, php-format
 msgid "Last good copy: %s."
 msgstr "Ultima copia buona: %s."
 
@@ -266,11 +284,11 @@ msgid "The saved value is not allowed: the nearest allowed one is used."
 msgstr ""
 "Il valore salvato non è ammesso: si usa il più vicino fra quelli ammessi."
 
-#: includes/detail-index.php:688
+#: includes/detail-index.php:706
 msgid "The shard did not answer: the previous copy is kept."
 msgstr "Lo shard non ha risposto: resta la copia di prima."
 
-#: includes/detail-index.php:695
+#: includes/detail-index.php:713
 msgid ""
 "The new list was discarded: the keys of the items changed (shard API "
 "changed). The previous copy is kept."
@@ -278,19 +296,20 @@ msgstr ""
 "La lista nuova è stata scartata: le chiavi degli elementi sono cambiate (API "
 "dello shard cambiate). Resta la copia di prima."
 
-#: includes/detail-index.php:701
+#: includes/detail-index.php:719
 msgid ""
 "The history of the addresses could not be read: the previous copy is kept."
 msgstr ""
 "Non è stato possibile leggere lo storico degli indirizzi: resta la copia di "
 "prima."
 
-#: includes/detail-index.php:731
+#: includes/detail-index.php:749
 msgid "The shard returned no items: the previous copy is kept."
 msgstr "Lo shard non ha restituito nessun elemento: resta la copia di prima."
 
 #. translators: 1: type of item, 2: items in the new list, 3: items before
-#: includes/detail-index.php:743
+#: includes/detail-index.php:761
+#, php-format
 msgid ""
 "The new list was discarded: %1$s %2$d against %3$d before (half a list, for "
 "example while the shard is reloading). The previous copy is kept."
@@ -299,7 +318,8 @@ msgstr ""
 "metà, per esempio mentre lo shard si ricarica). Resta la copia di prima."
 
 #. translators: %d: number of items
-#: includes/detail-index.php:753
+#: includes/detail-index.php:771
+#, php-format
 msgid "%d items."
 msgstr "%d elementi."
 
@@ -353,6 +373,7 @@ msgstr "Punto di interesse"
 
 #. translators: 1: parameter name chosen by the theme, 2: parameter key, 3: default name used instead
 #: includes/search.php:54
+#, php-format
 msgid ""
 "«%1$s» cannot be the name of the «%2$s» parameter (empty, already used, or a "
 "WordPress query var): «%3$s» is used instead."
@@ -362,6 +383,7 @@ msgstr ""
 
 #. translators: 1: filter key chosen by the theme, 2: key used instead
 #: includes/search.php:81
+#, php-format
 msgid ""
 "The filter key «%1$s» is a WordPress query var or a search parameter: «%2$s» "
 "is used instead."
@@ -375,11 +397,13 @@ msgstr "Percorsi"
 
 #. translators: %s: number of trails, singular
 #: includes/search.php:108
+#, php-format
 msgid "%s trail"
 msgstr "%s percorso"
 
 #. translators: %s: number of trails, plural
 #: includes/search.php:110
+#, php-format
 msgid "%s trails"
 msgstr "%s percorsi"
 
@@ -389,11 +413,13 @@ msgstr "Cerca un percorso"
 
 #. translators: %s: number of selected trails, singular
 #: includes/search.php:132
+#, php-format
 msgid "%s trail selected"
 msgstr "%s percorso selezionato"
 
 #. translators: %s: number of selected trails, plural
 #: includes/search.php:134
+#, php-format
 msgid "%s trails selected"
 msgstr "%s percorsi selezionati"
 
@@ -407,11 +433,13 @@ msgstr "Punti di interesse"
 
 #. translators: %s: number of points of interest, singular
 #: includes/search.php:143
+#, php-format
 msgid "%s point of interest"
 msgstr "%s punto di interesse"
 
 #. translators: %s: number of points of interest, plural
 #: includes/search.php:145
+#, php-format
 msgid "%s points of interest"
 msgstr "%s punti di interesse"
 
@@ -499,6 +527,7 @@ msgstr "area selezionata"
 
 #. translators: %s: number of routes
 #: templates/area.php:32
+#, php-format
 msgid "%s route"
 msgid_plural "%s routes"
 msgstr[0] "%s percorso"
@@ -510,6 +539,7 @@ msgstr "In quest'area non ci sono ancora percorsi."
 
 #. translators: %s: title of the page with all the areas
 #: templates/area.php:41
+#, php-format
 msgid "Back to %s"
 msgstr "Torna a %s"
 
@@ -579,11 +609,13 @@ msgstr "Avviso"
 
 #. translators: %s: walkability status, e.g. Walkable
 #: templates/track.php:42
+#, php-format
 msgid "Walkability: %s"
 msgstr "Percorribilità: %s"
 
 #. translators: %s: date of the last update
 #: templates/track.php:47
+#, php-format
 msgid "(updated on %s)"
 msgstr "(aggiornato il %s)"
 

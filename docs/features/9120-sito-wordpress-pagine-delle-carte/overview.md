@@ -25,7 +25,7 @@ Decisioni del dialogo con il dev (10/12):
   `/en/carte/sarcidano`), e quegli indirizzi stanno dietro i codici QR dei pannelli.
 - **La pagina base si sceglie in «Detail pages»**, come per tracce e POI, e la pagina della singola area è dinamica:
   nessun post WordPress per area.
-- **Più righe pagina ↔ overlay**: oggi serve solo «Carte ↔ Aree geografiche», ma un domani un altro overlay deve
+- **Più righe pagina ↔ overlay**: al 10/12 serve solo «Carte ↔ Aree geografiche», ma un domani un altro overlay deve
   poter avere la sua pagina base (per esempio le aree forestali) senza codice nuovo.
 - **I link delle card li ricava il plugin dall'overlay della mappa**: così la home e la pagina base non possono portare
   a indirizzi di overlay diversi (una mappa delle aree forestali con link cercati fra le aree geografiche darebbe 404).
@@ -105,7 +105,7 @@ di rewrite è superato: si rigenerano da sole quando cambiano le righe (firma in
 
 - Lo storico degli indirizzi delle aree e i redirect dei vecchi slug.
 - Una pagina dell'area senza pagina base (`/area/<slug>`): le aree hanno un indirizzo solo con una riga.
-- Il testo del pulsante della card resta quello di oggi.
+- Il testo del pulsante della card resta quello di 0.10.0, «See the routes of the area».
 
 ## Moduli toccati
 

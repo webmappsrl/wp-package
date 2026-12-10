@@ -37,6 +37,15 @@ Dalla review finale (10/12):
   circa 28 ms in più sulla home con 39 aree. Ora restano in memoria per la richiesta, per overlay e lingua, e si
   svuotano quando si scrivono config.json, overlay, shard o app; test in `area-map-render.php` (una lettura degli
   overlay in 5 indirizzi, slug nuovi dopo un config.json cambiato).
+- **Riga con la pagina non pubblicata persa al salvataggio** (review interna, 10/12): il pannello mostrava solo le righe
+  in uso, quindi una riga salvata con la pagina in bozza non veniva rimandata e al primo «Salva» spariva; ripubblicata la
+  pagina, le aree rispondevano 404 finché qualcuno non rifaceva la riga. Ora il pannello la mostra inattiva, con la sua
+  pagina fra le scelte e l'avviso «The page is not published: the row is inactive until it is.», e il salvataggio la
+  tiene (`wmwp_area_inactive_rows()`); test in `area-pages-rows.php` («riga salvata con la pagina in bozza: nel
+  pannello, inattiva, con la sua pagina»), rosso prima, verde dopo. Supera la scelta del Task 1 annotata fra le
+  divergenze. Nello stesso giro, tre funzioni al posto del codice ripetuto: `wmwp_area_original_page()` (la pagina
+  nella lingua predefinita, prima ricavata con un overlay finto), `wmwp_area_page_in()` (la pagina della riga in una
+  lingua, ora col codice di WPML anche nei dati del template) e `wmwp_area_urls()` (gli indirizzi per lingua).
 - **Test delle aree che dipendevano dal tema attivo**: con il child di Forestas la riga della pagina «Carte» prende il
   primo overlay con aree, che nei test è quello di prova; `area-map-render`, `area-pages-rows`, `area-pages-route`,
   `area-pages-seo` e `detail-sitemap` fallivano per i link e i sottotipi della riga del tema. Ora i test tolgono i
@@ -61,7 +70,7 @@ Dalla review finale (10/12):
 - Suite PHP: 36 file su 38 passano. `detail-print.php` («senza shard: vuoto») e `detail-render.php` («ripiego:
   traccia, motivo del file e dell'API», HTTP 500 dall'API locale) erano rossi già prima del lavoro, sullo stesso sito
   locale, e non toccano codice di questo ticket.
-- Dopo le correzioni della review finale (10/12, sito locale collegato al dev): 37 file su 38. Resta rosso
+- Dopo le correzioni della review finale e della review interna (10/12, sito locale collegato al dev): 37 file su 38. Resta rosso
   `detail-render.php` per lo stesso motivo (con il dev: HTTP 404 dei file v1 della traccia di prova); `detail-print.php`
   ora passa. Test JS: 116 su 116.
 - Test JS: 116 su 116 (Node 22).

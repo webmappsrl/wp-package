@@ -32,13 +32,23 @@ function wmwp_area_clean_row( $row ): ?array {
 	if ( $page <= 0 || '' === $overlay ) {
 		return null;
 	}
-	// La pagina tradotta vale come l'originale: le righe sono una per pagina, non una per lingua
-	$default  = (string) apply_filters( 'wpml_default_language', '' );
-	$original = '' !== $default ? apply_filters( 'wpml_object_id', $page, 'page', true, $default ) : $page;
 	return [
-		'page'    => (int) ( $original ?: $page ),
+		'page'    => wmwp_area_original_page( $page ),
 		'overlay' => $overlay,
 	];
+}
+
+/** Pagina nella lingua predefinita: la pagina tradotta vale come l'originale, le righe sono una per pagina, non una per lingua. */
+function wmwp_area_original_page( int $page ): int {
+	$default  = (string) apply_filters( 'wpml_default_language', '' );
+	$original = '' !== $default ? (int) apply_filters( 'wpml_object_id', $page, 'page', true, $default ) : $page;
+	return $original > 0 ? $original : $page;
+}
+
+/** Pagina base di una riga nella lingua (la traduzione, se c'è; se no l'originale). */
+function wmwp_area_page_in( array $row, string $lang ): int {
+	$page = (int) apply_filters( 'wpml_object_id', (int) $row['page'], 'page', true, wmwp_detail_language_code( $lang ) );
+	return $page > 0 ? $page : (int) $row['page'];
 }
 
 /**
@@ -114,9 +124,9 @@ function wmwp_area_sanitize_rows( $value ): array {
 
 /** Overlay della riga di una pagina base (anche tradotta), '' se la pagina non è una base. */
 function wmwp_area_page_overlay( int $page_id ): string {
-	$row = $page_id > 0 ? wmwp_area_clean_row( [ 'page' => $page_id, 'overlay' => 'https://x' ] ) : null;
-	foreach ( null === $row ? [] : wmwp_area_page_rows() as $candidate ) {
-		if ( $candidate['page'] === $row['page'] ) {
+	$page = $page_id > 0 ? wmwp_area_original_page( $page_id ) : 0;
+	foreach ( $page > 0 ? wmwp_area_page_rows() : [] as $candidate ) {
+		if ( $candidate['page'] === $page ) {
 			return $candidate['overlay'];
 		}
 	}
@@ -137,13 +147,38 @@ function wmwp_area_row_for_overlay( string $overlay ): ?array {
 	return null;
 }
 
-/** Sezione «Area pages» del pannello: righe del tema disattivate, righe salvate e una vuota per aggiungerne. */
+/**
+ * Righe salvate dal pannello e non in uso perché la pagina non è pubblicata (bozza, programmata, privata): il pannello
+ * le mostra inattive, così al salvataggio non si perdono e tornano in uso quando la pagina si pubblica. Le righe che
+ * ripetono una pagina o un overlay già in uso, o la base dei dettagli, restano fuori.
+ *
+ * @return list<array{page: int, overlay: string, theme: bool}>
+ */
+function wmwp_area_inactive_rows(): array {
+	$active       = wmwp_area_page_rows();
+	$pages        = array_fill_keys( array_column( $active, 'page' ), true );
+	$urls         = array_fill_keys( array_column( $active, 'overlay' ), true );
+	$detail_pages = array_filter( array_map( 'wmwp_detail_base_page', WMWP_DETAIL_TYPES ) );
+	$saved        = get_option( WMWP_AREA_PAGES_OPTION, [] );
+	$rows         = [];
+	foreach ( is_array( $saved ) ? $saved : [] as $row ) {
+		$row    = wmwp_area_clean_row( $row );
+		$status = null === $row ? false : get_post_status( $row['page'] );
+		if ( null === $row || false === $status || 'publish' === $status || isset( $pages[ $row['page'] ] ) || isset( $urls[ $row['overlay'] ] ) || in_array( $row['page'], $detail_pages, true ) ) {
+			continue;
+		}
+		$pages[ $row['page'] ]   = true;
+		$urls[ $row['overlay'] ] = true;
+		$rows[]                  = $row + [ 'theme' => false ];
+	}
+	return $rows;
+}
+
+/** Sezione «Area pages» del pannello: righe del tema disattivate, righe salvate (anche inattive) e una vuota per aggiungerne. */
 function wmwp_area_pages_settings_html(): string {
 	$overlays = wmwp_app_overlays( wmwp_detail_languages()[0] );
 	$known    = array_column( $overlays, 'label', 'url' );
-	// Le righe in uso, del tema e salvate; una salvata che non è più in uso (pagina in bozza, overlay del tema) non si
-	// mostra e al salvataggio si perde
-	$rows     = wmwp_area_page_rows();
+	$rows     = array_merge( wmwp_area_page_rows(), wmwp_area_inactive_rows() );
 	$rows[]   = [
 		'page'    => 0,
 		'overlay' => '',
@@ -162,6 +197,7 @@ function wmwp_area_pages_settings_html(): string {
 			$prefix  = $theme ? 'wmwp_area_theme_' . $fixed : WMWP_AREA_PAGES_OPTION . '_' . $index;
 			$name    = WMWP_AREA_PAGES_OPTION . '[' . $index . ']';
 			$missing = '' !== $row['overlay'] && ! isset( $known[ $row['overlay'] ] );
+			$status  = 0 === $row['page'] ? 'publish' : (string) get_post_status( $row['page'] );
 			?>
 			<tr>
 				<th scope="row"><?php echo esc_html( 0 === $row['page'] ? __( 'New row', 'wp-package' ) : get_the_title( $row['page'] ) ); ?></th>
@@ -177,6 +213,8 @@ function wmwp_area_pages_settings_html(): string {
 									'selected'          => (int) $row['page'],
 									'show_option_none'  => esc_html__( '— Select —', 'wp-package' ),
 									'option_none_value' => '0',
+									// Una riga inattiva tiene la sua pagina fra le scelte, anche se non è pubblicata
+									'post_status'       => array_unique( [ 'publish', $status ] ),
 									'echo'              => 0,
 								]
 							);
@@ -198,6 +236,9 @@ function wmwp_area_pages_settings_html(): string {
 						<?php if ( $missing ) : ?>
 							<p class="description"><?php echo esc_html__( 'This overlay is not in the app configuration: its area pages answer 404.', 'wp-package' ); ?></p>
 						<?php endif; ?>
+						<?php if ( 'publish' !== $status ) : ?>
+							<p class="description"><?php echo esc_html__( 'The page is not published: the row is inactive until it is.', 'wp-package' ); ?></p>
+						<?php endif; ?>
 						<?php if ( $theme ) : ?>
 							<p class="description"><?php echo esc_html__( 'Set by the theme: changes here have no effect.', 'wp-package' ); ?></p>
 						<?php elseif ( 0 !== $row['page'] ) : ?>
@@ -217,8 +258,7 @@ function wmwp_area_pages_settings_html(): string {
 
 /** Percorso della pagina base di una riga in una lingua (la pagina tradotta, se c'è), '' se la pagina non c'è. */
 function wmwp_area_base( array $row, string $lang ): string {
-	$page = (int) apply_filters( 'wpml_object_id', (int) $row['page'], 'page', true, wmwp_detail_language_code( $lang ) );
-	$page = $page > 0 ? $page : (int) $row['page'];
+	$page = wmwp_area_page_in( $row, $lang );
 	return 'publish' === get_post_status( $page ) ? trim( (string) get_page_uri( $page ), '/' ) : '';
 }
 
@@ -390,20 +430,15 @@ function wmwp_area_build( array $row, int $layer_id, string $lang ): array {
 	$title       = wmwp_app_label( $layer['title'] ?? $layer['name'] ?? [], $lang );
 	$description = wmwp_app_label( $layer['description'] ?? [], $lang );
 	$counts      = wmwp_tracks_counts();
-	$page        = (int) apply_filters( 'wpml_object_id', (int) $row['page'], 'page', true, $lang );
-	$page        = $page > 0 ? $page : (int) $row['page'];
-	$urls        = [];
-	foreach ( wmwp_detail_languages() as $code ) {
-		$urls[ $code ] = wmwp_area_url( $row, $layer_id, $code );
-	}
-	$url = wmwp_area_url( $row, $layer_id, $lang );
+	$page        = wmwp_area_page_in( $row, $lang );
+	$url         = wmwp_area_url( $row, $layer_id, $lang );
 	return [
 		'type'             => 'area',
 		'id'               => $layer_id,
 		'lang'             => $lang,
 		'path'             => trim( (string) wp_parse_url( $url, PHP_URL_PATH ), '/' ),
 		'url'              => $url,
-		'urls'             => array_filter( $urls ),
+		'urls'             => wmwp_area_urls( $row, $layer_id ),
 		'name'             => '' !== $title['text'] ? $title['text'] : (string) ( $labels[ $layer_id ]['label'] ?? $layer_id ),
 		'name_lang'        => '' !== $title['text'] ? $title['lang'] : ( $labels[ $layer_id ]['label_lang'] ?? null ),
 		'description'      => trim( wp_strip_all_tags( $description['text'] ) ),
@@ -445,9 +480,18 @@ function wmwp_area_request_urls(): array {
 	if ( 200 !== $result['status'] ) {
 		return [];
 	}
+	return wmwp_area_urls( $result['row'], (int) $result['id'] );
+}
+
+/**
+ * URL della pagina di un'area in ogni lingua del sito (lingua → URL), senza le lingue in cui non c'è.
+ *
+ * @return array<string, string>
+ */
+function wmwp_area_urls( array $row, int $layer_id ): array {
 	$urls = [];
 	foreach ( wmwp_detail_languages() as $code ) {
-		$urls[ $code ] = wmwp_area_url( $result['row'], (int) $result['id'], $code );
+		$urls[ $code ] = wmwp_area_url( $row, $layer_id, $code );
 	}
 	return array_filter( $urls );
 }

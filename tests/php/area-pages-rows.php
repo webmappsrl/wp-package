@@ -157,7 +157,16 @@ wmwp_render_settings_page();
 $html = (string) ob_get_clean();
 $check( false !== strpos( $html, 'Area pages' ), 'sezione delle pagine delle aree' );
 // wp_dropdown_pages() scrive gli attributi fra apici singoli
-$check( 1 === preg_match( '#name=[\'"]wmwp_area_pages\[0\]\[page\][\'"]#', $html ) && 1 === preg_match( '#name=[\'"]wmwp_area_pages\[1\]\[page\][\'"]#', $html ) && 0 === preg_match( '#name=[\'"]wmwp_area_pages\[2\]#', $html ), 'una riga salvata e una vuota da aggiungere' );
+// Righe: [0] la salvata in uso, [1] quella con la pagina in bozza, [2] la vuota
+$check( 1 === preg_match( '#name=[\'"]wmwp_area_pages\[0\]\[page\][\'"]#', $html ) && 1 === preg_match( '#name=[\'"]wmwp_area_pages\[2\]\[page\][\'"]#', $html ) && 0 === preg_match( '#name=[\'"]wmwp_area_pages\[3\]#', $html ), 'una riga salvata e una vuota da aggiungere' );
+// Una riga salvata con la pagina non pubblicata resta nel pannello, inattiva, con la sua pagina scelta: al salvataggio
+// non si perde, e torna attiva quando la pagina si pubblica
+$inactive = preg_match( '#<select[^>]*name=[\'"]wmwp_area_pages\[1\]\[page\][\'"][^>]*>.*?</select>#s', $html, $select ) ? $select[0] : '';
+$check(
+	1 === preg_match( '#value=[\'"]' . $c . '[\'"][^>]*selected#', $inactive ) && false !== strpos( $html, 'The page is not published: the row is inactive until it is.' ),
+	'riga salvata con la pagina in bozza: nel pannello, inattiva, con la sua pagina'
+);
+$check( [ [ 'page' => $c, 'overlay' => 'https://x.test/fc/3.geojson' ] ] === wmwp_area_sanitize_rows( [ [ 'page' => (string) $c, 'overlay' => 'https://x.test/fc/3.geojson' ] ] ), 'riga con la pagina in bozza: il salvataggio la tiene' );
 $check( 1 === preg_match( '#<select[^>]*disabled[^>]*>#', $html ) && false !== strpos( $html, 'Set by the theme: changes here have no effect.' ), 'riga del tema disattivata' );
 $check( false !== strpos( $html, 'This overlay is not in the app configuration: its area pages answer 404.' ), 'avviso per l\'overlay che non c\'è' );
 $check( false !== strpos( $html, 'Geographic areas' ), 'overlay della copia fra le scelte' );

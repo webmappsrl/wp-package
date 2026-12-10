@@ -186,9 +186,10 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
   pubblicata e l'url dell'overlay, quante righe servono (option `wmwp_area_pages`). Il tema può imporre righe con il
   filter `wmwp_area_page_rows` (lista di `[ 'page' => id, 'overlay' => url ]`): vengono prima, nel pannello sono
   bloccate, e una riga salvata con la stessa pagina o lo stesso overlay non conta. Una pagina base dei dettagli non può
-  essere pagina base delle aree; una pagina non pubblicata toglie la riga. `wmwp_area_page_rows()` dà le righe in uso,
-  `wmwp_area_row_for_overlay( $url )` e `wmwp_area_page_overlay( $page_id )` la riga di un overlay e l'overlay di una
-  pagina.
+  essere pagina base delle aree. Una pagina non pubblicata (bozza, programmata, privata) rende la riga inattiva: il
+  pannello la mostra con un avviso e con la sua pagina scelta, al salvataggio resta, e torna in uso quando la pagina si
+  pubblica (`wmwp_area_inactive_rows()`). `wmwp_area_page_rows()` dà le righe in uso, `wmwp_area_row_for_overlay( $url )`
+  e `wmwp_area_page_overlay( $page_id )` la riga di un overlay e l'overlay di una pagina.
 - **Slug.** Dal nome dell'area (`name ?? title` del layer, come l'etichetta dell'overlay), solo fra le aree dello
   stesso overlay: due aree con lo stesso slug, la prima per layer id lo tiene e le altre prendono `<slug>-<layer id>`.
   Rinominare un'area in `MAP.layers` cambia l'indirizzo, e il vecchio risponde 404.
