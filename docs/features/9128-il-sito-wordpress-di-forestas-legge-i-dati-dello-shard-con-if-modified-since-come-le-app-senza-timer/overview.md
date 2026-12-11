@@ -1,5 +1,5 @@
 > Ticket: oc:9128
-> Stato: approvata il 2026-12-11
+> Stato: chiusa il 2026-12-11 · approvata il 2026-12-11
 
 # Il sito WordPress legge i dati dello shard con If-Modified-Since, come le app, senza timer
 
@@ -52,58 +52,63 @@ bisogno di una modifica nello shard (`forestas`, `wm-package`) resta com'è e va
 - <a id="r1"></a>**R1** — Il `config.json` e i geojson degli overlay si leggono dalla copia su AWS (`aws_api`) con una
   richiesta condizionale (`If-None-Match` e `If-Modified-Since`) da ogni pagina che li usa: con `304` vale la copia
   salvata. Nessun evento WP-Cron per la configurazione.
+  - Verifica: [app-config.php](../../../tests/php/app-config.php) › `la richiesta porta If-Modified-Since`
+  - Verifica: [app-overlays.php](../../../tests/php/app-overlays.php) › `pagina: richiesta condizionale`
+  - Verifica: [app-config.php](../../../tests/php/app-config.php) › `nessun evento WP-Cron per il config`
 - <a id="r2"></a>**R2** — Le icone si leggono da `<aws_api>/json/icons.json` con una richiesta condizionale da ogni
   pagina che le usa. La copia salvata scade solo per liberare spazio: se è aggiornata lo decide la richiesta
   condizionale, e una copia scaduta si riscarica intera. La copia porta la versione del plugin (`WMWP_VERSION`): con
   una versione diversa conta come mancante, così un rilascio che cambia il calcolo degli SVG vale dalla prima pagina.
+  - Verifica: [icons.php](../../../tests/php/icons.php) › `304 → SVG dalla copia`
+  - Verifica: [icons.php](../../../tests/php/icons.php) › `altra versione → set riscaricato senza validatori`
 - <a id="r3"></a>**R3** — Il dettaglio di una traccia (`<aws_api>/tracks/<id>.json`) si chiede con una richiesta
   condizionale a ogni visita della pagina di dettaglio, senza controllo a intervalli. La copia salvata resta un
   transient di 6 ore (`WMWP_DETAIL_JSON_TTL`), che non è caricato a ogni richiesta: la scadenza serve solo a liberare
   spazio, e una copia scaduta si riscarica intera.
+  - Verifica: [detail-aws.php](../../../tests/php/detail-aws.php) › `con il 304 si riusa il JSON in cache`
 - <a id="r4"></a>**R4** — Nel giro della copia delle tracce i POI si leggono da `<aws_api>/<app>/pois.geojson` con
   una richiesta condizionale: con `304` vale la copia salvata.
+  - Verifica: [detail-cache.php](../../../tests/php/detail-cache.php) › `giro dopo: con il 304 i POI dalla copia`
 - <a id="r5"></a>**R5** — La copia della lista delle tracce (indice degli indirizzi, griglie, conteggi, copia per la
   ricerca dei POI) resta con il suo evento WP-Cron e con lo scarto delle liste a metà, finché la lista di
   Elasticsearch non ha un `ETag`.
+  - Verifica: [data-refresh.php](../../../tests/php/data-refresh.php) › `evento dei percorsi`
+  - Verifica: [detail-cache.php](../../../tests/php/detail-cache.php) › `risposta parziale → indice vecchio`
 - <a id="r6"></a>**R6** — Nel pannello «Aggiornamento dei dati dello shard» le righe `config`, `details` e `icons` non
   ci sono più; restano la riga delle tracce, come oggi, e i dati che un tema aggiunge con `wmwp_data_sources`.
+  - Verifica: [data-refresh.php](../../../tests/php/data-refresh.php) › `config.json, icone e dettagli non hanno più una voce: li legge la pagina (oc:9128)`
 - <a id="r7"></a>**R7** — Dopo l'aggiornamento del plugin l'evento WP-Cron del `config.json`
   (`WMWP_APP_CONFIG_CRON_HOOK`) non resta pianificato su nessun sito; restano l'evento delle tracce e le ricorrenze
   `wmwp_every_<secondi>`, che usano anche i temi.
+  - Verifica: [data-refresh.php](../../../tests/php/data-refresh.php) › `pulizia della 0.11.0: evento del config.json e generazione dei dettagli tolti`
 - <a id="r8"></a>**R8** — L'azione `wmwp_data_config_refreshed` parte ogni volta che arriva un `config.json` nuovo
   (risposta `200`): i temi che la ascoltano si rinnovano senza timer.
+  - Verifica: [app-config.php](../../../tests/php/app-config.php) › `config cambiato: copia nuova e azione di rinnovo`
 - <a id="r9"></a>**R9** — Le richieste condizionali partono solo nelle pagine del front-end, da `template_redirect` in
   poi, la prima volta che la pagina usa il file e una sola volta per richiesta; wp-admin, admin-ajax, REST, WP-Cron e
   WP-CLI leggono la copia salvata. Nella pagina il timeout è di 3 secondi: se la fonte non risponde, la pagina usa la
   copia salvata.
+  - Verifica: [live.php](../../../tests/php/live.php) › `in WP-CLI le richieste dal vivo non partono`
+  - Verifica: [live.php](../../../tests/php/live.php) › `timeout di 3 secondi`
+  - Verifica: [app-overlays.php](../../../tests/php/app-overlays.php) › `fuori dalle pagine: nessuna richiesta`
 - <a id="r10"></a>**R10** — Una sola richiesta alla volta fa la richiesta condizionale del `config.json` e il lavoro che
   segue un `200` (overlay, aree, [R8](#r8)); le altre intanto usano la copia salvata, senza aspettare.
+  - Verifica: [live.php](../../../tests/php/live.php) › `con il lucchetto preso un secondo lavoro non parte`
 - <a id="r11"></a>**R11** — Il dettaglio di un POI (`<origin>/api/ec/poi/<id>`, senza validatori) si scarica a ogni
   visita della pagina di dettaglio, senza cache a scadenza; se la fonte non risponde si serve la copia salvata, come
   oggi (`X-WMWP-Stale`), che scade come quella delle tracce ([R3](#r3)).
+  - Verifica: [detail-aws.php](../../../tests/php/detail-aws.php) › `POI: una richiesta a ogni visita, senza validatori`
+  - Verifica: [detail-aws.php](../../../tests/php/detail-aws.php) › `POI con la fonte giù → la copia, segnalata`
 
 ## Rischi
 
-Dalla challenge dell'11/12, con le prove misurate su dev e UAT e la scelta del dev per ognuno:
+Superati quelli della challenge dell'11/12 su `wmwp_app_config()` in ogni richiesta PHP ([R9](#r9)), sul `config.json`
+riscritto a ogni salvataggio ([R1](#r1), [R10](#r10)), sulla copia senza scadenza ([R3](#r3)) e sulle icone salvate già in
+SVG ([R2](#r2)). Ancora aperti, in [notes.md](notes.md#follow-up):
 
-- **Conteggi e faccette hanno bisogno di tutte le tracce.** L'API di Elasticsearch dello shard non pagina
-  (`take(10000)`) e i conteggi (`wmwp_tracks_counts_build()`) e le faccette (`wmwp_grid_compute_facets()`) girano su
-  ogni traccia: dal vivo ogni home scaricherebbe 2,8 MB (0,3–0,5 s) e, con lo shard giù, home ed elenchi resterebbero
-  vuoti. → La copia resta con il suo timer ([R5](#r5)) finché la lista non ha un `ETag`.
-- **`wmwp_app_config()` gira su `init` in ogni richiesta PHP** (via `wmwp_area_bases()` e il filtro
-  `wmwp_area_page_rows` del child, con l'opzione `area_overlay` vuota su dev e UAT): con la richiesta condizionale lì
-  dentro chiamerebbero AWS anche wp-admin, admin-ajax, REST e WP-Cron, con i timeout pensati per WP-Cron (15 e 30 s).
-  → Richieste solo nelle pagine del front-end, timeout di 3 s e copia salvata se la fonte non risponde ([R9](#r9)).
-- **Lo shard riscrive il `config.json` a ogni salvataggio**, anche senza modifiche (`StorageService::storeAppConfig()`):
-  con il solo `If-Modified-Since` ogni salvataggio in Nova darebbe un `200`, e le pagine di quel momento rifarebbero
-  tutte lo stesso lavoro (0,7 s di config e 1,4 s di overlay misurati in locale; 6,2 s e 159 MB se cambia
-  `MAP.layers`). → `If-None-Match` con l'`ETag` del contenuto ([R1](#r1)) e un lucchetto ([R10](#r10)).
-- **Il dettaglio dei POI non ha validatori** e `pois.geojson` non ha i campi del dettaglio del sito. → Si scarica a ogni
-  visita (0,09–0,28 s, [R11](#r11)); la miglioria è in [notes.md](notes.md#follow-up).
-- **Una copia senza scadenza è caricata a ogni richiesta** (transient senza scadenza = autoload, senza object cache
-  esterna): con tutti i dettagli visitati, circa 80 MB. → La copia scade dopo 6 ore solo per liberare spazio ([R3](#r3)).
-- **Le icone sono salvate già trasformate in SVG**: senza la scadenza di un giorno, un rilascio che cambia il calcolo
-  non arriverebbe ai siti. → La copia porta la versione del plugin ([R2](#r2)).
+- **Conteggi e faccette hanno bisogno di tutte le tracce**: la copia della lista resta con il suo timer ([R5](#r5))
+  finché la lista di Elasticsearch non ha un `ETag`.
+- **Il dettaglio dei POI non ha validatori**: si scarica a ogni visita ([R11](#r11)).
 
 Ipotetici, ignorati: `aws_api` di produzione senza validatori; `config.json` assente su AWS per un'app nuova; una cache di
 pagina davanti a WordPress in produzione; il ritorno alla 0.11.0, che scarta la copia del config con l'indirizzo AWS
@@ -120,11 +125,10 @@ finché non gira il suo WP-Cron.
 
 ## Moduli toccati
 
-Previsti, in `wp-package`:
-- `includes/data-refresh.php` (fonti, pannello, pianificazione, rimozione degli eventi)
-- `includes/app-config.php`, `includes/app-overlays.php` (config e overlay dalla copia AWS, a richiesta)
-- `includes/icons.php` (icone a richiesta)
-- `includes/detail-render.php` (dettaglio di tracce e POI a ogni visita)
-- `includes/detail-index.php` (POI da AWS nel giro della copia delle tracce)
-- `languages/` (testi del pannello), `README.md`, `CHANGELOG.md`, `docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md`
-- `tests/php/` (data-refresh, app-config, app-overlays, icons, detail-cache, detail-index, detail-aws)
+Toccati, in `wp-package`:
+- `includes/live.php` (nuovo), `includes/app-config.php`, `includes/app-overlays.php`, `includes/icons.php`
+- `includes/detail-render.php`, `includes/detail-index.php`, `includes/detail-route.php`, `includes/data-refresh.php`
+- `includes/area-map.php`, `includes/area-pages.php`, `includes/map.php` (solo commenti)
+- `index.php`, `uninstall-cleanup.php`, `languages/` (`.pot`, `.po`, `.mo`)
+- `README.md`, `CHANGELOG.md`, `docs/knowledge/` (8969, 9005, 9076)
+- `tests/php/`: 41 file, `live.php` nuovo; in tutti il blocco di `WMWP_LOCAL_TESTS`

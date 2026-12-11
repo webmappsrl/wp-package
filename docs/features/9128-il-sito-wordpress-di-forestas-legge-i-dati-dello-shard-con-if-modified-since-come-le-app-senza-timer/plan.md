@@ -1,5 +1,5 @@
 > Ticket: oc:9128
-> Stato: approvato il 2026-12-11, esecuzione nativa
+> Stato: seguito, con 6 divergenze annotate in notes.md
 
 # Dati dello shard con richieste condizionali, senza timer — piano di implementazione (wp-package)
 
