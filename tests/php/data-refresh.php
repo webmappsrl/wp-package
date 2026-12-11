@@ -13,6 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
+
 $failures = [];
 $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 	if ( ! $ok ) {
@@ -29,7 +36,7 @@ foreach ( [ 'wmwp_data_sources', 'wmwp_data_interval', 'wmwp_data_schedule_name'
 
 // Opzioni, transient ed eventi rimessi com'erano alla fine, anche se il test si interrompe
 $saved_options = [];
-foreach ( [ WMWP_DATA_INTERVALS_OPTION, WMWP_DETAIL_CHECK_GENERATION_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION, WMWP_DATA_TRACKS_AT_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_CONFIG_FAILED_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_AREA_MAP_PATHS_OPTION, WMWP_DETAIL_REJECTS_OPTION, WMWP_DETAIL_REBUILT_AT ] as $option ) {
+foreach ( [ WMWP_DATA_INTERVALS_OPTION, 'wmwp_detail_check_generation', WMWP_DATA_TRACKS_RESULT_OPTION, WMWP_DATA_TRACKS_AT_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_AREA_MAP_PATHS_OPTION, WMWP_DETAIL_REJECTS_OPTION, WMWP_DETAIL_REBUILT_AT, WMWP_DETAIL_POIS_COPY_OPTION ] as $option ) {
 	$saved_options[ $option ] = get_option( $option, null );
 }
 $saved_transients = [];
@@ -59,20 +66,25 @@ set_exception_handler(
 // 1. Elenco dei dati, predefiniti uguali ai tempi di prima, voce aggiunta dal tema
 delete_option( WMWP_DATA_INTERVALS_OPTION );
 $sources = wmwp_data_sources();
-foreach ( [ 'tracks' => 3600, 'config' => 3600, 'details' => 60, 'icons' => 86400 ] as $id => $default ) {
+$check( ! isset( $sources['config'] ) && ! isset( $sources['icons'] ) && ! isset( $sources['details'] ), 'config.json, icone e dettagli non hanno più una voce: li legge la pagina (oc:9128)' );
+foreach ( [ 'tracks' => 3600 ] as $id => $default ) {
 	$check( isset( $sources[ $id ] ) && $default === (int) $sources[ $id ]['default'] && $default === wmwp_data_interval( $id ), "{$id}: predefinito {$default}" );
 	$check( isset( $sources[ $id ] ) && is_callable( $sources[ $id ]['refresh'] ) && is_callable( $sources[ $id ]['last'] ) && in_array( $default, $sources[ $id ]['intervals'], true ), "{$id}: refresh, last e predefinito fra gli ammessi" );
 }
-$check( WMWP_DETAIL_CRON_HOOK === $sources['tracks']['hook'] && WMWP_APP_CONFIG_CRON_HOOK === $sources['config']['hook'] && null === $sources['details']['hook'] && null === $sources['icons']['hook'], 'eventi dei dati del plugin' );
-$check( [ 900, 1800, 3600, 7200, 21600, 43200, 86400 ] === $sources['tracks']['intervals'] && [ 60, 300, 900 ] === $sources['details']['intervals'], 'intervalli ammessi di percorsi e dettagli' );
-$theme_source = function ( array $list ): array {
+$check( WMWP_DETAIL_CRON_HOOK === $sources['tracks']['hook'], 'evento dei percorsi' );
+$check( [ 900, 1800, 3600, 7200, 21600, 43200, 86400 ] === $sources['tracks']['intervals'], 'intervalli ammessi dei percorsi' );
+$theme_runs   = 0;
+$theme_source = function ( array $list ) use ( &$theme_runs ): array {
 	$list['test-theme'] = [
 		'label'       => 'Test',
 		'description' => '',
 		'hook'        => 'wmwp_test_theme_refresh',
 		'default'     => 1000,
 		'intervals'   => [ 900, 1800 ],
-		'refresh'     => fn() => [ 'status' => 'ok', 'message' => '' ],
+		'refresh'     => function () use ( &$theme_runs ) {
+			++$theme_runs;
+			return [ 'status' => 'ok', 'message' => '' ];
+		},
 		'last'        => fn() => null,
 	];
 	return $list;
@@ -83,11 +95,11 @@ $check( 900 === wmwp_data_interval( 'test-theme' ), 'predefinito del tema fuori 
 remove_filter( 'wmwp_data_sources', $theme_source );
 
 // 2. Intervalli salvati: ammesso, fuori elenco (il più vicino), mancante
-update_option( WMWP_DATA_INTERVALS_OPTION, [ 'tracks' => 900, 'config' => 1000, 'details' => 86400 ], false );
-$check( 900 === wmwp_data_interval( 'tracks' ), 'intervallo ammesso salvato' );
-$check( 900 === wmwp_data_interval( 'config' ), 'fuori elenco: il più vicino ammesso' );
-$check( 900 === wmwp_data_interval( 'details' ), 'dettagli: mai oltre 15 minuti' );
-$check( 86400 === wmwp_data_interval( 'icons' ), 'mancante: predefinito' );
+update_option( WMWP_DATA_INTERVALS_OPTION, [ 'tracks' => 1000, 'config' => 900, 'details' => 86400 ], false );
+$check( 900 === wmwp_data_interval( 'tracks' ), 'fuori elenco: il più vicino ammesso' );
+$check( 0 === wmwp_data_interval( 'config' ), 'voce tolta, valore rimasto salvato: 0' );
+$check( 0 === wmwp_data_interval( 'details' ), 'dettagli: voce tolta, 0' );
+$check( 0 === wmwp_data_interval( 'icons' ), 'icone: voce tolta, 0' );
 $check( 0 === wmwp_data_interval( 'nessun-dato' ), 'dato sconosciuto: 0' );
 $check( 'wmwp_every_900' === wmwp_data_schedule_name( 900 ) && isset( wp_get_schedules()['wmwp_every_900'] ) && 900 === (int) wp_get_schedules()['wmwp_every_900']['interval'], 'ricorrenza registrata' );
 
@@ -113,7 +125,7 @@ $check( 1 === count( $recurring ) && 'wmwp_every_900' === $recurring[0]['schedul
 $check( 1 === count( $single ), 'evento singolo lasciato' );
 wmwp_data_schedule();
 $check( $after === $events( WMWP_DETAIL_CRON_HOOK ), 'secondo giro: nessuna modifica' );
-$check( 1 === count( $events( WMWP_APP_CONFIG_CRON_HOOK ) ) && 'wmwp_every_900' === $events( WMWP_APP_CONFIG_CRON_HOOK )[0]['schedule'], 'configurazione pianificata con il suo intervallo' );
+$check( [] === $events( WMWP_APP_CONFIG_CRON_HOOK ), 'nessun evento per il config.json' );
 
 // 4. Un aggiornamento per dato alla volta
 set_transient( 'wmwp_data_lock_tracks', 1, 60 );
@@ -121,26 +133,8 @@ $check( 'busy' === wmwp_data_run( 'tracks' )['status'], 'blocco preso: già in c
 delete_transient( 'wmwp_data_lock_tracks' );
 $check( 'error' === wmwp_data_run( 'nessun-dato' )['status'], 'dato sconosciuto: errore' );
 
-// 5. Esiti dei dati del plugin. Configurazione con lo shard finto: riuscita (config senza overlay) e shard giù. Il
-// rinnovo degli overlay riscrive anche i percorsi della mappa delle aree e i POI per layer: rimessi alla fine con le altre
-// opzioni (un giro con il config finto li svuotava nel WordPress locale)
-$config_body = wp_json_encode( [ 'MAP' => [ 'controls' => [ 'overlays' => [] ] ] ] );
-$fake_ok     = fn( $pre, $args, $url ) => false !== strpos( (string) $url, 'config.json' ) ? [ 'headers' => [], 'body' => $config_body, 'response' => [ 'code' => 200, 'message' => 'OK' ], 'cookies' => [], 'filename' => null ] : $pre;
-$fake_down   = fn() => new WP_Error( 'test', 'shard giù nel test' );
-if ( '' !== wmwp_app_config_url() ) {
-	add_filter( 'pre_http_request', $fake_ok, 10, 3 );
-	$before_at = time();
-	$result    = wmwp_data_run( 'config' );
-	remove_filter( 'pre_http_request', $fake_ok, 10 );
-	$check( 'ok' === $result['status'] && (int) call_user_func( wmwp_data_sources()['config']['last'] ) >= $before_at, 'configurazione: riuscita, ultima copia aggiornata: ' . wp_json_encode( $result ) );
-	$copy = get_option( WMWP_APP_CONFIG_OPTION );
-	add_filter( 'pre_http_request', $fake_down, 10, 3 );
-	$result = wmwp_data_run( 'config' );
-	remove_filter( 'pre_http_request', $fake_down, 10 );
-	$check( 'error' === $result['status'] && $copy === get_option( WMWP_APP_CONFIG_OPTION ), 'configurazione con lo shard giù: errore, copia di prima' );
-} else {
-	$check( false, 'configurazione: shard e app non impostati nel WordPress locale' );
-}
+// 5. Esiti dei dati del plugin
+$fake_down = fn() => new WP_Error( 'test', 'shard giù nel test' );
 
 // Percorsi: un'altra ricostruzione in corso dà «già in corso», lo shard giù dà errore senza toccare l'indice
 set_transient( WMWP_DETAIL_INDEX_LOCK, 1, 60 );
@@ -149,8 +143,8 @@ update_option( WMWP_DATA_TRACKS_RESULT_OPTION, $old_result, false );
 $check( 'busy' === wmwp_data_run( 'tracks' )['status'], 'percorsi: ricostruzione in corso, l\'esito del giro di prima non vale per il clic' );
 $check( $old_result === get_option( WMWP_DATA_TRACKS_RESULT_OPTION ), 'percorsi: l\'esito del giro di prima resta' );
 delete_transient( WMWP_DETAIL_INDEX_LOCK );
-// Il giro di WP-Cron della configurazione finisce con la stessa azione di «Aggiorna ora»: un tema si aggancia a quella sola
-$check( false !== has_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_data_config_cron_done' ) && has_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_data_config_cron_done' ) > has_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_app_overlays_refresh' ), 'giro della configurazione: azione dopo gli overlay' );
+// Nessuno ascolta più il giro di WP-Cron del config.json (oc:9128)
+$check( false === has_action( WMWP_APP_CONFIG_CRON_HOOK ), 'nessuna funzione sul giro di WP-Cron del config.json' );
 $index_before = get_transient( WMWP_DETAIL_INDEX_KEY );
 add_filter( 'pre_http_request', $fake_down, 10, 3 );
 $result = wmwp_data_run( 'tracks' );
@@ -171,11 +165,11 @@ if ( is_array( $guard ) && (int) ( $guard['counts']['track'] ?? 0 ) > 10 ) {
 	$check( WMWP_DETAIL_MAX_REJECTS === (int) get_option( WMWP_DETAIL_REJECTS_OPTION, 0 ), 'scarti non contati per un clic' );
 }
 
-// Dettagli: la generazione dei controlli cresce; icone: cache vuota
-$generation = (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 );
-$check( 'ok' === wmwp_data_run( 'details' )['status'] && $generation + 1 === (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 ), 'dettagli: generazione nuova' );
-set_transient( WMWP_ICONS_CACHE_KEY, [ 'x' => [ 'svg' => '', 'until' => time() + 60 ] ], 60 );
-$check( 'ok' === wmwp_data_run( 'icons' )['status'] && false === get_transient( WMWP_ICONS_CACHE_KEY ), 'icone: cache svuotata' );
+// Sito aggiornato dalla 0.11.0: l'evento del config.json e la generazione dei controlli dei dettagli se ne vanno
+wp_schedule_event( time() + HOUR_IN_SECONDS, 'hourly', WMWP_APP_CONFIG_CRON_HOOK );
+update_option( 'wmwp_detail_check_generation', 3, false );
+wmwp_data_legacy_cleanup();
+$check( false === wp_next_scheduled( WMWP_APP_CONFIG_CRON_HOOK ) && null === get_option( 'wmwp_detail_check_generation', null ), 'pulizia della 0.11.0: evento del config.json e generazione dei dettagli tolti' );
 // Durate delle cache dagli intervalli: l'indice resta almeno due giri
 update_option( WMWP_DATA_INTERVALS_OPTION, [ 'tracks' => 86400 ], false );
 $check( 2 * DAY_IN_SECONDS === wmwp_detail_index_ttl(), 'indice in cache per due giri da 24 ore' );
@@ -186,7 +180,8 @@ $check( WMWP_DETAIL_INDEX_TTL === wmwp_detail_index_ttl(), 'indice in cache alme
 $admins = get_users( [ 'role' => 'administrator', 'number' => 1, 'fields' => 'ID' ] );
 wp_set_current_user( 0 );
 $check( '' === wmwp_data_settings_html() && '' === wmwp_data_refresh_forms_html(), 'senza manage_options: niente sezione' );
-$check( null === wmwp_data_refresh_request( 'details', wp_create_nonce( 'wmwp_data_refresh_details' ) ), 'senza manage_options: nessun aggiornamento' );
+add_filter( 'wmwp_data_sources', $theme_source );
+$check( null === wmwp_data_refresh_request( 'test-theme', wp_create_nonce( 'wmwp_data_refresh_test-theme' ) ) && 0 === $theme_runs, 'senza manage_options: nessun aggiornamento' );
 if ( $admins ) {
 	wp_set_current_user( (int) $admins[0] );
 	$section = wmwp_data_settings_html();
@@ -195,19 +190,19 @@ if ( $admins ) {
 		$check( false !== strpos( $section, '<label for="wmwp_data_interval_' . $id . '">' ) && false !== strpos( $section, 'id="wmwp_data_interval_' . $id . '"' ), "{$id}: select con l'etichetta" );
 		$check( false !== strpos( $section, 'form="wmwp-data-refresh-' . $id . '"' ) && false !== strpos( $forms, 'id="wmwp-data-refresh-' . $id . '"' ), "{$id}: pulsante nel suo form" );
 	}
-	preg_match( '#<select name="wmwp_data_intervals\[details\]".*?</select>#s', $section, $select );
-	$check( 3 === substr_count( $select[0] ?? '', '<option' ), 'dettagli: solo i tre intervalli ammessi' );
-	$check( false === strpos( $forms, 'options.php' ) && 4 <= substr_count( $forms, 'name="_wpnonce"' ), 'pulsanti fuori dal form delle impostazioni, con nonce' );
-	$generation = (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 );
-	$check( null === wmwp_data_refresh_request( 'details', 'nonce-sbagliato' ) && $generation === (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 ), 'nonce sbagliato: nessun aggiornamento' );
-	$check( 'ok' === ( wmwp_data_refresh_request( 'details', wp_create_nonce( 'wmwp_data_refresh_details' ) )['status'] ?? '' ), 'nonce giusto: aggiornato' );
-	$check( [ 'tracks' => 900, 'details' => 60 ] === wmwp_data_sanitize_intervals( [ 'tracks' => 1, 'details' => 60, 'altro' => 5 ] ), 'salvataggio: solo dati conosciuti, al più vicino ammesso' );
+	preg_match( '#<select name="wmwp_data_intervals\[test-theme\]".*?</select>#s', $section, $select );
+	$check( 2 === substr_count( $select[0] ?? '', '<option' ), 'voce del tema: solo i due intervalli ammessi' );
+	$check( false === strpos( $forms, 'options.php' ) && count( wmwp_data_sources() ) <= substr_count( $forms, 'name="_wpnonce"' ), 'pulsanti fuori dal form delle impostazioni, con nonce' );
+	$check( null === wmwp_data_refresh_request( 'test-theme', 'nonce-sbagliato' ) && 0 === $theme_runs, 'nonce sbagliato: nessun aggiornamento' );
+	$check( 'ok' === ( wmwp_data_refresh_request( 'test-theme', wp_create_nonce( 'wmwp_data_refresh_test-theme' ) )['status'] ?? '' ) && 1 === $theme_runs, 'nonce giusto: aggiornato' );
+	$check( [ 'tracks' => 900, 'test-theme' => 900 ] === wmwp_data_sanitize_intervals( [ 'tracks' => 1, 'test-theme' => 1000, 'details' => 60, 'altro' => 5 ] ), 'salvataggio: solo dati conosciuti, al più vicino ammesso' );
 	$notice = wmwp_data_notice_html( [ 'id' => 'tracks', 'status' => 'error', 'message' => 'Motivo.', 'at' => time() ] );
 	$check( false !== strpos( $notice, 'notice-error' ) && false !== strpos( $notice, 'role="alert"' ) && false !== strpos( $notice, 'Motivo.' ), 'avviso di errore annunciato' );
 } else {
 	$check( false, 'nessun amministratore nel WordPress locale' );
 }
 
+remove_filter( 'wmwp_data_sources', $theme_source );
 $restore();
 
 if ( $failures ) {

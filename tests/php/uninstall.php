@@ -13,6 +13,13 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
+
 $failures = [];
 $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 	if ( ! $ok ) {
@@ -27,6 +34,12 @@ foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELE
 	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
 }
 $check( in_array( 'wmwp_area_map_missing_', wmwp_uninstall_transient_prefixes(), true ), 'transient della mappa senza overlay fra quelli cancellati' );
+// oc:9128: copia di pois.geojson, validatori degli overlay, lucchetto delle letture dal front-end, generazione dei
+// controlli dei dettagli della 0.11.0; le copie delle icone (`wmwp_icons` della 0.11.0, `wmwp_icons_v2`)
+foreach ( [ WMWP_DETAIL_POIS_COPY_OPTION, WMWP_APP_OVERLAY_STATE_OPTION, WMWP_LIVE_LOCK_OPTION, 'wmwp_detail_check_generation' ] as $option ) {
+	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
+}
+$check( in_array( 'wmwp_icons', wmwp_uninstall_transient_prefixes(), true ), 'transient delle icone fra quelli cancellati' );
 
 // Cancellazione per prefisso: via i transient del prefisso (valore e scadenza), restano gli altri
 set_transient( 'wmwp_area_map_missing_testuninstall', 1, 60 );

@@ -3,6 +3,46 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.12.0 — 2026-12-11
+
+### Aggiunto
+- Letture dalla pagina senza timer (`includes/live.php`, oc:9128): `config.json` (`<awsApi>/<app>/config.json`),
+  geojson degli overlay e set delle icone si controllano sul bucket dello shard nella prima pagina del front-end che li
+  usa, una volta per richiesta, con `If-None-Match`/`If-Modified-Since`; con il 304 nessuna scrittura. Al più 3 secondi
+  per richiesta e 3 secondi in tutto per host nella pagina, un host che non risponde non si richiama nella stessa
+  pagina, una pagina alla volta rinnova la copia (option `wmwp_live_lock`, che si toglie solo se è ancora di chi l'ha
+  preso). Anche file e API dei dettagli passano da
+  lì: nelle pagine 3 secondi invece di 5. Filtro `wmwp_live_requests` per dire in quali richieste si legge.
+- Validatori degli overlay nell'option `wmwp_app_overlay_state_v1`: con tutti 304, o con un errore, la pagina non
+  legge le geometrie; un overlay mai letto che non risponde ci entra senza validatori.
+- `wmwp_live_get_many()`: più richieste condizionali in parallelo (`WpOrg\Requests\Requests::request_multiple()`, con
+  gli argomenti, i filtri e il blocco di `WP_HTTP_BLOCK_EXTERNAL` di `wp_remote_get()`); i geojson degli overlay si
+  chiedono tutti insieme.
+- `pois.geojson` del giro delle tracce dal bucket dello shard (`<awsApi>/<app>/pois.geojson`), con la richiesta
+  condizionale e la copia compressa nell'option `wmwp_detail_pois_copy_v1`; senza `awsApi` l'API dello shard come
+  prima (oc:9128). Ha il suo timeout di 10 secondi anche in una pagina, fuori dai 3 secondi per host
+  (`wmwp_conditional_get()`).
+
+### Cambiato
+- Il dettaglio di tracce e POI si legge a ogni visita, una volta per richiesta: una modifica nel backend si vede alla
+  visita dopo. La copia di 6 ore resta per la richiesta condizionale e per lo shard che non risponde (oc:9128).
+- Icone: la copia `wmwp_icons_v2` tiene gli SVG dei nomi chiesti con i validatori del set e la versione del plugin; la
+  prima icona di una pagina controlla il set con la richiesta condizionale (oc:9128).
+- L'azione `wmwp_data_config_refreshed` parte quando la pagina trova un `config.json` nuovo, non più a ogni giro
+  (oc:9128).
+- Al primo caricamento si tolgono l'evento `wmwp_app_config_refresh` della 0.11.0 e le option
+  `wmwp_app_config_failed_at` e `wmwp_detail_check_generation`; la disinstallazione cancella anche le option nuove e
+  i transient delle icone (oc:9128).
+- I test PHP partono solo con `WMWP_LOCAL_TESTS=1`, impostata dal solo ambiente locale, e rimettono anche validatori
+  degli overlay, conteggi delle tracce e copia di `pois.geojson`; `area-pages-fixture.php` e `history-sandbox.php`
+  lanciati da soli si fermano (oc:9128).
+
+### Tolto
+- Righe `config`, `details` e `icons` del pannello «Aggiornamento dei dati dello shard», con i loro «Aggiorna ora»
+  (oc:9128).
+- Filter `wmwp_detail_cache_ttl`, `wmwp_detail_check_key()` e la generazione dei controlli dei dettagli (oc:9128).
+- `wmwp_app_config_refresh()`, `wmwp_app_config_schedule()` e l'evento WP-Cron `wmwp_app_config_refresh` (oc:9128).
+
 ## 0.11.0 — 2026-12-10
 
 ### Aggiunto

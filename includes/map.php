@@ -82,7 +82,8 @@ function wmwp_parse_map_layer_colors( array $config ): array {
 
 /**
  * Carta di base e colori dei layer dell'app configurata, dalla copia del suo config.json (wmwp_app_config(),
- * scaricata da WP-Cron, oc:9018). Senza copia: OpenStreetMap e nessun colore, finché il cron non l'ha scaricata.
+ * oc:9018, rinnovata dalla pagina con la richiesta condizionale, oc:9128). Senza copia: OpenStreetMap e nessun colore,
+ * finché una pagina non l'ha scaricata.
  * La transient con prefisso `wmwp_map_config_` era la cache di prima della 0.6.0: non si legge più, e scade da sola.
  *
  * @return array{tiles: array, layer_colors: array}

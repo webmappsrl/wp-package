@@ -12,6 +12,13 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
 require __DIR__ . '/history-sandbox.php';
 add_filter( 'wmwp_track_kind_taxonomy', fn() => '', 99 );
 
@@ -21,6 +28,8 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 		$failures[] = $what;
 	}
 };
+// Review interna (C6): la copia di pois.geojson del sito si rimette com'era alla fine
+$saved_pois_copy = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
 
 $saved_shard = get_option( WMWP_OPTION_SHARD );
 $saved_app   = get_option( WMWP_OPTION_APP_ID );
@@ -113,12 +122,14 @@ add_filter( 'pre_http_request', $fake, 10, 3 );
 $forget_details = function () {
 	foreach ( [ 10, 11, 12 ] as $id ) {
 		delete_transient( 'wmwp_detail_json_track_' . $id );
-		delete_transient( wmwp_detail_check_key( 'track', (int) $id ) );
 	}
+	wmwp_live_reset();
 };
 $forget_details();
 
+// Ogni giro è una richiesta a sé (il cron): la memoria della richiesta si azzera
 $rebuild = function () {
+	wmwp_live_reset();
 	delete_transient( 'wmwp_detail_index' );
 	delete_transient( 'wmwp_detail_index_lock' );
 	delete_option( 'wmwp_detail_index_rebuilt_at' );
@@ -224,6 +235,8 @@ if ( null === $saved_done ) {
 } else {
 	update_option( WMWP_DETAIL_LEGACY_OPTION, $saved_done, false );
 }
+
+null === $saved_pois_copy ? delete_option( WMWP_DETAIL_POIS_COPY_OPTION ) : update_option( WMWP_DETAIL_POIS_COPY_OPTION, $saved_pois_copy, false );
 
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

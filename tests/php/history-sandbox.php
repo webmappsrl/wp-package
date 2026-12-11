@@ -17,6 +17,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
+
+// Non è un test: lanciato da solo con `wp eval-file` scriverebbe i dati di prova senza rimetterli (oc:9128)
+$wmwp_included_by = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 1 )[0]['function'] ?? '';
+if ( ! in_array( $wmwp_included_by, [ 'require', 'require_once', 'include', 'include_once' ], true ) ) {
+	echo "FAIL: file di supporto, si include da un test\n";
+	exit( 1 );
+}
+unset( $wmwp_included_by );
+
 if ( ! function_exists( 'wmwp_detail_history_create_table' ) ) {
 	echo "FAIL: wmwp_detail_history_create_table non esiste\n";
 	exit( 1 );
@@ -37,7 +52,7 @@ $wmwp_sandbox_index = [
 // Con l'indice si riscrivono anche la copia dei POI per la ricerca (oc:9000) e quella delle tracce per le griglie
 // (oc:9003): vanno rimesse com'erano
 // Anche gli indirizzi vecchi passati e falliti e le aree dei POI (oc:9018), che una ricostruzione del test riscrive
-foreach ( [ 'wmwp_detail_index_last', 'wmwp_detail_index_rebuilt_at', 'wmwp_detail_bases', 'wmwp_detail_index_rejects', 'wmwp_poi_search_copy', 'wmwp_tracks_copy', 'wmwp_detail_legacy_done', 'wmwp_detail_legacy_failed', 'wmwp_poi_layers_v1' ] as $wmwp_sandbox_option ) {
+foreach ( [ 'wmwp_detail_index_last', 'wmwp_detail_index_rebuilt_at', 'wmwp_detail_bases', 'wmwp_detail_index_rejects', 'wmwp_poi_search_copy', 'wmwp_tracks_copy', 'wmwp_detail_legacy_done', 'wmwp_detail_legacy_failed', 'wmwp_poi_layers_v1', 'wmwp_tracks_counts_v1', 'wmwp_data_tracks_result', 'wmwp_data_tracks_at', 'wmwp_detail_pois_copy_v1' ] as $wmwp_sandbox_option ) {
 	$wmwp_sandbox_index['options'][ $wmwp_sandbox_option ] = get_option( $wmwp_sandbox_option, null );
 }
 

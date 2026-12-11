@@ -3,13 +3,22 @@
  * Test (oc:8969): lettura del dettaglio e controllo che l'id porti ancora all'elemento chiesto. Lo shard è finto
  * (`pre_http_request`). Una traccia il cui nome dà lo slug chiesto è valida; con un altro nome (l'id è passato a
  * un'altra traccia) è un 404; un POI, il cui dettaglio non ha il nome, si controlla con l'id della fonte; con lo shard
- * in errore il risultato è un WP_Error (503), o la copia in cache se c'è (oc:8990, casi 5).
+ * in errore il risultato è un WP_Error (503), o la copia in cache se c'è (oc:8990, casi 5). Il dettaglio si legge a ogni
+ * visita (oc:9128): nella stessa richiesta una seconda lettura non richiama lo shard, e wmwp_live_reset() fa da visita
+ * nuova.
  * Si lancia con: wp eval-file tests/php/detail-render.php
  * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
 }
 require __DIR__ . '/history-sandbox.php';
 
@@ -165,16 +174,19 @@ $check( is_array( $detail ) && isset( $detail['feature']['properties'] ), 'il de
 // 2. L'id è passato a un'altra traccia → 404 (null)
 delete_transient( 'wmwp_detail_json_track_5' );
 delete_transient( 'wmwp_detail_json_poi_9' );
+wmwp_live_reset();
 $shard['track'] = [ 'it' => 'Altro nome' ];
 $check( null === wmwp_detail_load( $track ), 'nome che non torna → null' );
 
 // 3. POI senza nome: controllo con l'id della fonte, nome dall'indice
 delete_transient( 'wmwp_detail_json_track_5' );
 delete_transient( 'wmwp_detail_json_poi_9' );
+wmwp_live_reset();
 $detail = wmwp_detail_load( $poi );
 $check( is_array( $detail ) && 'Nuraghe' === $detail['name'], 'POI valido con il nome dall\'indice' );
 $shard['source'] = 'D-78';
 delete_transient( 'wmwp_detail_json_poi_9' );
+wmwp_live_reset();
 $check( null === wmwp_detail_load( $poi ), 'POI con un altro id della fonte → null' );
 
 // 3a. Traccia con la chiave stabile della fonte: decide la fonte, non il nome. Rinominata resta lei; con lo stesso nome
@@ -189,14 +201,17 @@ $discesa = [
 $detail  = wmwp_detail_load( $discesa );
 $check( is_array( $detail ) && 6 === $detail['id'], 'traccia con la stessa fonte' );
 delete_transient( 'wmwp_detail_json_track_6' );
+wmwp_live_reset();
 $shard['track6'] = [ 'it' => 'Discesa al mare' ];
 $check( is_array( wmwp_detail_load( $discesa ) ), 'traccia rinominata con la stessa fonte → resta valida' );
 delete_transient( 'wmwp_detail_json_track_6' );
+wmwp_live_reset();
 $shard['track6'] = [ 'it' => 'Discesa' ];
 $shard['fonte6'] = 'T-99';
 $check( null === wmwp_detail_load( $discesa ), 'stesso nome, altra fonte → null' );
 $shard['fonte6'] = 'T-6';
 delete_transient( 'wmwp_detail_json_track_6' );
+wmwp_live_reset();
 
 // Doppione con l'indirizzo -<fonte> e un dettaglio senza la fonte (file generato prima che la fonte ci fosse): il nome
 // decide, con il suffisso della fonte dell'indice
@@ -211,7 +226,8 @@ $check( wmwp_detail_matches( $monte, [ 'properties' => [ 'name' => [ 'it' => 'Mo
 $check( ! wmwp_detail_matches( [ 'type' => 'track', 'id' => 21, 'lang' => 'it', 'path' => 'sentiero/monte-n-12-b' ], [ 'properties' => [ 'name' => [ 'it' => 'Monte' ] ] ], [ 'source' => '4077' ] ), 'doppione -<fonte> testuale di un altro elemento' );
 set_transient( 'wmwp_detail_index', $index, 600 );
 
-// 3b. Cache breve del JSON (60 s): due letture di fila chiamano lo shard una volta; un errore non si mette in cache
+// 3b. Due letture nella stessa richiesta chiamano lo shard una volta; ogni visita lo richiama; un errore non si mette in
+// cache
 $shard['source'] = 'D-77';
 $calls8969       = 0;
 add_filter(
@@ -226,28 +242,28 @@ add_filter(
 	3
 );
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $shard['track'] = [ 'it' => 'Salita' ];
 wmwp_detail_fetch( 'track', 5 );
 wmwp_detail_fetch( 'track', 5 );
-$check( 1 === $calls8969, 'due letture in 60 s → una chiamata allo shard (' . $calls8969 . ')' );
-add_filter( 'wmwp_detail_cache_ttl', '__return_zero' );
-delete_transient( 'wmwp_detail_json_track_5' );
-$calls8969 = 0;
+$check( 1 === $calls8969, 'due letture nella stessa richiesta → una chiamata allo shard (' . $calls8969 . ')' );
+wmwp_live_reset();
 wmwp_detail_fetch( 'track', 5 );
-wmwp_detail_fetch( 'track', 5 );
-$check( 2 === $calls8969, 'cache spenta con il filtro → due chiamate' );
-remove_all_filters( 'wmwp_detail_cache_ttl' );
+$check( 2 === $calls8969, 'visita dopo → di nuovo una chiamata (' . $calls8969 . ')' );
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 // In cache la versione di prima della rinomina: si rilegge lo shard invece di dare 404
 set_transient( 'wmwp_detail_json_track_5', [ 'feature' => [ 'type' => 'Feature', 'properties' => [ 'id' => 5, 'name' => [ 'it' => 'Vecchia' ] ], 'geometry' => null ], 'checked' => time() ], 60 );
 $riletta = wmwp_detail_load( $track );
 $check( is_array( $riletta ) && 'Salita' === $riletta['name'], 'JSON vecchio in cache → riletto dallo shard, non 404' );
 $check( 'Salita' === ( get_transient( 'wmwp_detail_json_track_5' )['feature']['properties']['name']['it'] ?? '' ), 'la cache prende il JSON nuovo' );
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 
 // 4. Elemento che la fonte non ha (404: cancellato, o id che non esiste): pagina 404, non 503
 $shard['status'] = 404;
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $assente = wmwp_detail_fetch( 'track', 5, true );
 $check( is_wp_error( $assente ) && 'wmwp_detail_not_found' === $assente->get_error_code(), 'fetch: 404 della fonte → wmwp_detail_not_found' );
 $check( null === wmwp_detail_load( $track ), 'elemento cancellato → null (404), non WP_Error (503)' );
@@ -256,6 +272,7 @@ $check( null === wmwp_detail_load( $poi ), 'POI cancellato → null (404)' );
 // 4b. Shard in errore (5xx, rete) → WP_Error: la pagina è «non disponibile» (503)
 $shard['status'] = 500;
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $errore = wmwp_detail_load( $track );
 $check( is_wp_error( $errore ) && 'wmwp_detail_unavailable' === $errore->get_error_code(), 'shard in errore → WP_Error wmwp_detail_unavailable' );
 $check( false === get_transient( 'wmwp_detail_json_track_5' ), 'l\'errore non va in cache' );
@@ -297,11 +314,11 @@ $with_aws = function ( $urls ) use ( $fake_aws ) {
 	$urls['aws_api'] = $fake_aws;
 	return $urls;
 };
-// Copia del JSON in cache, con l'ETag, e il segno del controllo scaduto: la lettura dopo chiede alla fonte
+// Copia del JSON in cache, con l'ETag, e una visita nuova: la lettura dopo chiede alla fonte
 $copy    = function ( string $type, int $id, array $props = [], int $expires = HOUR_IN_SECONDS ) {
 	$feature = [ 'type' => 'Feature', 'properties' => $props + [ 'id' => $id, 'name' => [ 'it' => 'Copia' ] ], 'geometry' => null ];
 	set_transient( 'wmwp_detail_json_' . $type . '_' . $id, [ 'feature' => $feature, 'etag' => '"c1"', 'modified' => '' ], $expires );
-	delete_transient( wmwp_detail_check_key( $type, $id ) );
+	wmwp_live_reset();
 };
 $name_of = function ( $feature ): string {
 	return is_array( $feature ) ? (string) ( $feature['properties']['name']['it'] ?? '' ) : 'errore';
@@ -326,7 +343,7 @@ $log_clear = function () use ( $log_file ) {
 set_transient( 'wmwp_detail_index', $index, 600 );
 update_option( 'wmwp_detail_index_rebuilt_at', time(), false );
 
-// 5a. Copia in cache, segno scaduto, API 500 → la copia, il segnale e un avviso
+// 5a. Copia in cache, API 500 → la copia, il segnale e un avviso
 $check( ! wmwp_detail_served_stale(), 'ripiego: prima del ripiego nessun segnale' );
 $copy( 'poi', 8990 );
 $log_clear();
@@ -336,11 +353,15 @@ $check( 'Copia' === $name_of( wmwp_detail_fetch( 'poi', 8990 ) ), 'ripiego: API 
 $check( wmwp_detail_served_stale() && wmwp_detail_served_stale( 'poi', 8990 ), 'ripiego: segnale acceso' );
 $check( $log_has( '[wp-package] dettaglio poi 8990 dalla copia, fonte non raggiungibile: API: HTTP 500' ), 'ripiego: avviso nel log (' . implode( ' | ', $log_lines() ) . ')' );
 
-// 5b. Seconda visita nello stesso minuto: nessuna richiesta, nessun avviso, la copia resta segnalata
-$check( 'Copia' === $name_of( wmwp_detail_fetch( 'poi', 8990 ) ), 'ripiego: seconda visita → la copia' );
-$check( 1 === $fake['calls'], 'ripiego: due visite in 60 s → una richiesta allo shard (' . $fake['calls'] . ')' );
-$check( 1 === count( $log_lines() ), 'ripiego: due visite in 60 s → un avviso (' . count( $log_lines() ) . ')' );
-$check( wmwp_detail_served_stale( 'poi', 8990 ), 'ripiego: seconda visita nello stesso minuto → ancora segnalata' );
+// 5b. Seconda lettura nella stessa richiesta: nessuna richiesta, nessun avviso, la copia resta segnalata
+$check( 'Copia' === $name_of( wmwp_detail_fetch( 'poi', 8990 ) ), 'ripiego: seconda lettura → la copia' );
+$check( 1 === $fake['calls'], 'ripiego: due letture nella stessa richiesta → una richiesta allo shard (' . $fake['calls'] . ')' );
+$check( 1 === count( $log_lines() ), 'ripiego: due letture nella stessa richiesta → un avviso (' . count( $log_lines() ) . ')' );
+$check( wmwp_detail_served_stale( 'poi', 8990 ), 'ripiego: seconda lettura → ancora segnalata' );
+// La visita dopo richiama la fonte
+wmwp_live_reset();
+wmwp_detail_fetch( 'poi', 8990 );
+$check( 2 === $fake['calls'], 'ripiego: visita dopo → di nuovo una richiesta (' . $fake['calls'] . ')' );
 
 // 5c. Errore di rete: il motivo nel log è il messaggio dell'errore
 $copy( 'poi', 8990 );
@@ -362,7 +383,7 @@ remove_filter( 'wmwp_api_urls', $with_aws, 100 );
 
 // 5e. Nessuna copia, API 500 → 503 come oggi, con l'avviso
 delete_transient( 'wmwp_detail_json_poi_8990' );
-delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
+wmwp_live_reset();
 $log_clear();
 $no_copy = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $no_copy ) && 'wmwp_detail_unavailable' === $no_copy->get_error_code(), 'ripiego: nessuna copia → wmwp_detail_unavailable' );
@@ -371,14 +392,14 @@ $check( $log_has( '[wp-package] dettaglio poi 8990 503, nessuna copia: API: HTTP
 $check( false === get_transient( 'wmwp_detail_json_poi_8990' ), 'ripiego: l\'errore non va in cache' );
 
 // 5f. Copia in cache, API 404 → resta 404: l'elemento non c'è più, e la sua copia esce dalla cache. All'errore dopo
-// (segno scaduto, API 500) non torna fuori la copia di un elemento cancellato: 503
+// (visita dopo, API 500) non torna fuori la copia di un elemento cancellato: 503
 $copy( 'poi', 8990 );
 $fake['api'] = 404;
 $not_found   = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $not_found ) && 'wmwp_detail_not_found' === $not_found->get_error_code(), 'ripiego: 404 con la copia → wmwp_detail_not_found' );
 $check( ! wmwp_detail_served_stale( 'poi', 8990 ), 'ripiego: 404 → niente segnale' );
 $check( false === get_transient( 'wmwp_detail_json_poi_8990' ), 'ripiego: 404 → la copia esce dalla cache' );
-delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
+wmwp_live_reset();
 $fake['api']  = 500;
 $after_delete = wmwp_detail_fetch( 'poi', 8990 );
 $check( is_wp_error( $after_delete ) && 'wmwp_detail_unavailable' === $after_delete->get_error_code(), 'ripiego: 404 e poi API 500 → wmwp_detail_unavailable, non la copia dell\'elemento cancellato' );
@@ -435,26 +456,25 @@ $check( is_wp_error( $old_copy ) && 'wmwp_detail_unavailable' === $old_copy->get
 $copy( 'track', 6, [ 'name' => [ 'it' => 'Discesa' ], 'out_source_feature_id' => 'T-OLD' ] );
 $check( '/sentiero/discesa/' === substr( wmwp_detail_url_by_id( 'track', 6, 'it' ), -18 ), 'ripiego: indirizzo per id con la copia e la fonte giù → indirizzo dell\'indice' );
 
-// 5m. Ripresa dopo un ripiego: con il segno 'stale' scaduto e la fonte che risponde 200, esce il JSON fresco, il segnale
-// si spegne, il segno torna 1 e la copia si aggiorna
+// 5m. Ripresa dopo un ripiego: alla visita dopo, con la fonte che risponde 200, esce il JSON fresco, il segnale si
+// spegne e la copia si aggiorna
 $fake['api'] = 500;
 $copy( 'poi', 8990 );
 wmwp_detail_fetch( 'poi', 8990 );
-$check( 'stale' === get_transient( wmwp_detail_check_key( 'poi', 8990 ) ) && wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: dopo il ripiego il segno vale stale e il segnale è acceso' );
-delete_transient( wmwp_detail_check_key( 'poi', 8990 ) );
+$check( wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: dopo il ripiego il segnale è acceso' );
+wmwp_live_reset();
 $fake['api'] = 200;
 $recovered   = wmwp_detail_fetch( 'poi', 8990 );
 $stored      = get_transient( 'wmwp_detail_json_poi_8990' );
 $check( 'Fresca' === $name_of( $recovered ), 'ripresa: con la fonte tornata esce il JSON fresco' );
 $check( ! wmwp_detail_served_stale( 'poi', 8990 ), 'ripresa: il segnale si spegne' );
-$check( 1 === get_transient( wmwp_detail_check_key( 'poi', 8990 ) ), 'ripresa: il segno del controllo torna 1' );
 $check( is_array( $stored ) && 'Fresca' === $name_of( $stored['feature'] ?? null ), 'ripresa: la copia è aggiornata' );
 
 remove_filter( 'pre_http_request', $fake_http, 20 );
 foreach ( [ [ 'poi', 8990 ], [ 'track', 8990 ], [ 'track', 6 ] ] as [ $clean_type, $clean_id ] ) {
 	delete_transient( 'wmwp_detail_json_' . $clean_type . '_' . $clean_id );
-	delete_transient( wmwp_detail_check_key( $clean_type, $clean_id ) );
 }
+wmwp_live_reset();
 
 false === $saved[0] ? delete_transient( 'wmwp_detail_index' ) : set_transient( 'wmwp_detail_index', $saved[0], HOUR_IN_SECONDS );
 false === $saved[1] ? delete_option( 'wmwp_detail_index_rebuilt_at' ) : update_option( 'wmwp_detail_index_rebuilt_at', $saved[1], false );
