@@ -11,6 +11,13 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
 require __DIR__ . '/history-sandbox.php';
 
 $failures = [];
@@ -19,6 +26,8 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 		$failures[] = $what;
 	}
 };
+// Review interna (C6): la copia di pois.geojson del sito si rimette com'era alla fine
+$saved_pois_copy = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
 
 if ( ! function_exists( 'wmwp_poi_search_build' ) ) {
 	echo "FAIL: wmwp_poi_search_build non esiste\n";
@@ -339,6 +348,8 @@ delete_option( 'wmwp_detail_index_rejects' );
 if ( null !== $theme_sources ) {
 	$GLOBALS['wp_filter']['wp_package_search_sources'] = $theme_sources;
 }
+
+null === $saved_pois_copy ? delete_option( WMWP_DETAIL_POIS_COPY_OPTION ) : update_option( WMWP_DETAIL_POIS_COPY_OPTION, $saved_pois_copy, false );
 
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

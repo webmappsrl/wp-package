@@ -26,28 +26,56 @@ Le opzioni sono `wmwp_shard` e `wmwp_app_id`: un'installazione automatica può s
 ## Aggiornamento dei dati dello shard
 
 In **Impostazioni → WP Package**, sezione «Aggiornamento dei dati dello shard» (oc:9076, `includes/data-refresh.php`),
-ogni dato che il sito copia dallo shard ha l'ultima copia buona, il prossimo giro, «ogni quanto» e «Aggiorna ora»:
+ogni dato che il sito copia dallo shard con un evento WP-Cron ha l'ultima copia buona, il prossimo giro, «ogni quanto»
+e «Aggiorna ora»:
 
 | Dato | Cosa riguarda | Predefinito | Intervalli |
 |---|---|---|---|
 | `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 15 minuti a 24 ore |
-| `config` | `config.json`, overlay e aree | 1 ora | da 5 minuti a 24 ore |
-| `details` | quanto dura la cache breve del dettaglio di una traccia o di un POI | 1 minuto | da 1 a 15 minuti |
-| `icons` | set di icone dello shard | 1 giorno | da 1 a 24 ore |
 
-- Gli intervalli scelti stanno nell'option `wmwp_data_intervals`; i dati con un evento (`tracks`, `config`) li
-  pianifica il plugin su `init` con le ricorrenze `wmwp_every_<secondi>`, lasciando gli eventi singoli dello stesso hook.
-- Alla fine di ogni rinnovo della configurazione, dal giro di WP-Cron o da «Aggiorna ora», il plugin lancia l'azione
-  `wmwp_data_config_refreshed`: un tema che rinnova dati legati alla configurazione si aggancia solo a quella.
+- Gli intervalli scelti stanno nell'option `wmwp_data_intervals`; i dati con un evento li pianifica il plugin su
+  `init` con le ricorrenze `wmwp_every_<secondi>`, lasciando gli eventi singoli dello stesso hook. Un tema aggiunge le
+  sue righe con il filtro `wmwp_data_sources`.
 - «Aggiorna ora» gira un dato alla volta (`busy` se ce n'è già uno) e dice l'esito: per `tracks` una lista a metà si
-  scarta sempre e non conta fra gli scarti, l'attesa di 5 minuti fra due ricostruzioni non vale; per `details` cresce
-  la generazione dei controlli (`wmwp_detail_check_generation`), così la visita dopo rilegge lo shard.
+  scarta sempre e non conta fra gli scarti, l'attesa di 5 minuti fra due ricostruzioni non vale.
 - WP-Cron gira solo con le visite: con poco traffico l'intervallo è un minimo. Il pulsante copia quello che lo shard ha
   già pubblicato: file e indice li scrivono le code dello shard dopo il salvataggio in Nova.
-- **Tornare a una versione di prima del plugin** dopo aver cambiato un intervallo lascia gli eventi con quell'intervallo:
-  `wp cron event delete wmwp_detail_refresh_index wmwp_app_config_refresh`, e la versione di prima li ripianifica ogni ora.
+- **Tornare a una versione di prima del plugin** dopo aver cambiato un intervallo lascia l'evento delle tracce con
+  quell'intervallo: `wp cron event delete wmwp_detail_refresh_index`, e la versione di prima lo ripianifica ogni ora,
+  insieme a quello del `config.json`.
 
-Perché i percorsi partono da 15 minuti, la generazione dei controlli e le cache legate all'intervallo:
+**Letture dalla pagina, senza timer** (oc:9128, `includes/live.php`). `config.json`, geojson degli overlay e set delle
+icone non hanno una riga nel pannello: li controlla la prima pagina del front-end che li usa, una volta per richiesta,
+con la richiesta condizionale (`If-None-Match` con l'ETag, `If-Modified-Since` con la data), come le app. Con il 304
+resta la copia, senza scritture nel database; con il 200 la copia si rinnova. Ogni richiesta aspetta al più 3 secondi,
+e un host che non ha risposto non si richiama nella stessa pagina: con AWS giù una pagina aspetta al più 3 secondi e
+mostra la copia. Nella pagina ogni host ha 3 secondi in tutto: una richiesta ha il tempo che gli resta, e finito quello
+gli altri file usano la copia, così un host lento non somma i suoi tempi. Le letture valgono solo nelle pagine del front-end (dopo `template_redirect`; non in admin, AJAX,
+cron, REST e WP-CLI; il filtro `wmwp_live_requests` lo cambia) e una pagina alla volta rinnova la copia (lucchetto
+nell'option `wmwp_live_lock`, che dopo 60 secondi si considera abbandonato; chi l'ha preso lo toglie solo se è ancora
+suo).
+
+- **`config.json`**: `<awsApi>/<app>/config.json`. Quando è nuovo, nella stessa richiesta si controllano gli overlay e
+  il plugin lancia l'azione `wmwp_data_config_refreshed`: un tema che rinnova dati legati alla configurazione si
+  aggancia solo a quella. La copia della 0.11.0, presa dall'API dello shard, vale finché non arriva quella da AWS.
+- **Overlay**: i geojson indicati nel `config.json`, chiesti tutti insieme in parallelo (`wmwp_live_get_many()`, con
+  gli argomenti, i filtri e il blocco di `WP_HTTP_BLOCK_EXTERNAL` di `wp_remote_get()`): la pagina aspetta il più
+  lento, non la somma. I validatori stanno in
+  un'option piccola
+  (`wmwp_app_overlay_state_v1`), così con tutti 304 la pagina non legge le geometrie; lo stesso con un errore (rete,
+  404 di un file tolto dal bucket, 5xx), che lascia le aree di prima e una riga nel log. Un overlay mai letto che non
+  risponde entra nell'option senza validatori, così dalla pagina dopo non fa leggere le geometrie. Due overlay con lo
+  stesso indirizzo sono un file solo.
+- **Icone**: vedi «Icone del set dello shard».
+- **Dettagli** di tracce e POI: a ogni visita, vedi «Pagine di dettaglio».
+- **POI del giro delle tracce**: `<awsApi>/<app>/pois.geojson`, con la richiesta condizionale e la copia compressa
+  nell'option `wmwp_detail_pois_copy_v1` (senza `awsApi`, l'API dello shard come prima). Ha il timeout del giro delle
+  tracce (10 secondi) anche quando l'indice lo ricostruisce una pagina: non usa i 3 secondi dell'host nella pagina e un
+  suo errore non fa contare l'host come caduto (`wmwp_conditional_get()`).
+- Al primo caricamento della 0.12.0 l'evento `wmwp_app_config_refresh` della 0.11.0 si toglie da solo, con le option
+  `wmwp_app_config_failed_at` e `wmwp_detail_check_generation`.
+
+Perché i percorsi partono da 15 minuti e perché config, overlay, icone e dettagli non hanno più una riga:
 [docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md](docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md).
 
 ## Ricerca
@@ -143,14 +171,15 @@ primo overlay con aree. Senza indicazione nella pagina base di una riga delle «
 riga, e con una riga sull'overlay della mappa card ed elenco portano alla pagina dell'area invece che al `link` del
 tema (oc:9120).
 
-- **Path dal cron.** Le geometrie le legge solo il cron degli overlay: quando un geojson cambia,
+- **Path al rinnovo degli overlay.** Le geometrie si leggono solo quando un geojson degli overlay cambia (lo vede la
+  pagina con la richiesta condizionale, oc:9128): allora
   `wmwp_area_map_paths_update()` proietta le aree (longitudine corretta per la latitudine media, nord in alto,
   coordinate intere, path relativi, nessuna semplificazione per area, quindi confini condivisi identici) e le scrive
   nell'option `wmwp_area_map_paths_v1`, in ordine geografico (fasce da nord a sud, da ovest a est), che è l'ordine del
   tasto Tab. Per ogni area anche il punto del numero di percorsi (`lx`, `ly`): il polo di inaccessibilità del suo
   poligono più grande, cioè il punto interno più lontano dai bordi (`wmwp_area_map_pole()`), dentro anche quando
   l'area è concava. Le 39 aree di Forestas pesano 70 kB, 16 kB compressi, e i punti si calcolano in mezzo secondo.
-  Prima del primo giro del cron la mappa non c'è.
+  Prima che una pagina abbia letto gli overlay la mappa non c'è.
 - **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (all'inizio quella con più percorsi),
   scelta con clic,
   Invio o Spazio, mai al passaggio del mouse; un link la scavalca; la card mostra immagine, titolo e descrizione del
@@ -160,8 +189,8 @@ tema (oc:9120).
   un gruppo `aria-hidden` (nome e numero li dice già il pulsante); la legenda ha la voce «area selezionata». Senza copia
   delle tracce niente numeri né legenda, e la card dice «nessun dato». Più mappe nella stessa pagina senza `id` hanno
   prefissi diversi (`wmwp-area-map`, `wmwp-area-map-2`…). L'elenco è in ordine alfabetico, senza badare a maiuscole e
-  accenti. I path si ricalcolano con l'azione `wmwp_app_overlays_saved` (`$overlays`, `$changed`), che il cron degli
-  overlay lancia dopo averli salvati.
+  accenti. I path si ricalcolano con l'azione `wmwp_app_overlays_saved` (`$overlays`, `$changed`), che il rinnovo
+  degli overlay lancia dopo averli salvati.
 - **Configurazione dal tema** con il filter `wmwp_area_map_config`: `bands` (fasce di numero di percorsi: `min`, `max` o
   null, `class` messa sull'area e sul campione della legenda, `label`) e `link` (callable `( int $layer_id, string
   $lang ): ?string`, l'indirizzo dei percorsi di un'area; nessun link per un'area con 0 percorsi), `card_tag`
@@ -249,7 +278,7 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
   wm-webapp. La prima li dà tutti, nell'ordine della `HOME`; la seconda il primo con quell'`item_type` (`activities`,
   `poi_types`, l'identifier di una famiglia di tassonomia), null se non c'è. Ogni box ha `item_type`, `title` e `items`,
   e ogni elemento `res`, `title` (per lingua o stringa, da leggere con `wmwp_text()`) e `image_url` (anche vuoto); gli
-  elementi senza `res` si scartano. Leggono solo la copia del cron: senza copia o senza `HOME` nessun box. Quali box
+  elementi senza `res` si scartano. Leggono il `config.json` di `wmwp_app_config()`: senza copia o senza `HOME` nessun box. Quali box
   usare e come disegnarli lo decide il tema.
 
 ## Interfaccia pubblica
@@ -314,9 +343,9 @@ calcolano senza il filtro stesso. I filtri valgono nel tab in cui si scelgono: c
 tab e «Vedi tutti» contano il solo testo, ed è quello che il tab mostra appena aperto); «Indietro» li ritrova.
 
 **Filtri dal `config.json` dell'app** (oc:9018), come le app Webmapp: il tema dice quali filtri vuole, il plugin ci
-mette valori, nomi e ordine dello shard. Il `config.json` (e i geojson degli overlay) li scarica solo WP-Cron, ogni
-ora, con richiesta condizionale (`wmwp_app_config()`, `wmwp_app_config_refresh()`); senza copia questi filtri non ci
-sono e la ricerca funziona lo stesso. Tre forme, nella lista `facets` della source, al posto di un filtro:
+mette valori, nomi e ordine dello shard. Il `config.json` (e i geojson degli overlay) li controlla la pagina con la
+richiesta condizionale, una volta per richiesta (`wmwp_app_config()`, oc:9128); senza copia questi filtri non ci sono
+e la ricerca funziona lo stesso. Tre forme, nella lista `facets` della source, al posto di un filtro:
 
 - `[ 'key' => 'activity', 'from_config' => 'activities' ]` (o `layers`, `poi_types`): opzioni di `MAP.filters`,
   solo quelle pubblicate (`include`), nell'ordine dell'array, con il nome nella lingua della pagina (`labels`) e la
@@ -334,8 +363,8 @@ sono e la ricerca funziona lo stesso. Tre forme, nella lista `facets` della sour
   parametro dell'indirizzo, `layer`, come nelle app (`?layer=3,50`): `param` e `ids` della faccetta dicono a
   `parseState()` e `stateToSearch()` quali id sono suoi. Il parametro è fisso (`WMWP_APP_AREA_PARAM`), perché lo legge
   anche la rotta dei POI (`layer[]`): un `param` del tema si ignora. Chiave `area-<posizione dell'overlay>`
-  (`key_prefix`). Le geometrie le legge solo il cron; i filtri delle pagine leggono un'option piccola con gli id delle
-  aree.
+  (`key_prefix`). Le geometrie si leggono solo quando un geojson cambia; i filtri delle pagine leggono un'option piccola con gli
+  id delle aree.
 
 Un'opzione scelta resta anche a zero risultati, così si può togliere, con il nome che ha nei risultati che la hanno
 (poi quello del tema, poi l'identifier); le altre a zero non si mostrano. Un valore che non
@@ -386,6 +415,9 @@ base è `/track/`; un tema che vuole gli indirizzi di prima lo aggiunge (es. For
 `WMWP_DATA_ALL_INTERVALS`), `refresh` (senza argomenti, restituisce `['status' => 'ok'|'busy'|'error', 'message' => …]`)
 e `last` (ora dell'ultima copia buona o null). Il plugin pianifica e mostra il dato come i suoi; il tema legge
 l'intervallo scelto con `wmwp_data_interval( $id )`.
+**`wmwp_live_requests`** (oc:9128, `includes/live.php`) — `true` se in questa richiesta `config.json`, overlay e set
+delle icone si controllano sullo shard (predefinito: solo nelle pagine del front-end, dopo `template_redirect`, non in
+admin, AJAX, cron, REST e WP-CLI); con `false` valgono le copie.
 **`wmwp_status_families`** — famiglie «a stati» del registro (`includes/status.php`): identifier → `absent` (stato di
 assenza, null se non c'è) e `states` (`[{identifier, name}]` con i nomi per lingua, nell'ordine dello shard; il primo
 è di solito l'assenza). Di base c'è la percorribilità di wm-package. **`wmwp_walkability_taxonomy`** — identifier della
@@ -589,12 +621,12 @@ formati e per il numero dei filtri letto con il nome («, 34 percorsi»): un tem
 numero. Il plugin non ha ancora un foglio di stile della ricerca; quando ci sarà (grafica di base), la porterà lui.
 
 **Carta di base.** Ricerca e shortcode usano la prima carta di `MAP.tiles` del `config.json` dell'app configurata
-(`<origin dello shard>/api/app/webmapp/<app id>/config.json`), la stessa che la webapp mostra per prima: per Forestas
+(`<awsApi>/<app id>/config.json`), la stessa che la webapp mostra per prima: per Forestas
 la carta Webmapp, `https://api.webmapp.it/tiles/{z}/{x}/{y}.png`, con «© Webmapp © OpenStreetMap». Le tile Webmapp
 arrivano allo zoom 16 (il 17 risponde 404): oltre si ingrandiscono, e la vista si ferma al `MAP.maxZoom` dell'app. Il
-`config.json` lo scarica WP-Cron ogni ora, con richiesta condizionale, e mappa e ricerca leggono la stessa copia
-(`wmwp_app_config()`, oc:9018): una pagina non chiama mai lo shard. Senza copia (sito appena installato, prima del
-giro del cron) resta OpenStreetMap; se lo shard non risponde resta l'ultima copia buona. Il tema cambia la carta con il filter **`wp_package_map_tiles`**
+`config.json` lo controlla la prima pagina del front-end che lo usa, con la richiesta condizionale e al più 3 secondi,
+e mappa e ricerca leggono la stessa copia (`wmwp_app_config()`, oc:9018, oc:9128). Senza copia (sito appena
+installato, prima della prima pagina) resta OpenStreetMap; se lo shard non risponde resta l'ultima copia buona. Il tema cambia la carta con il filter **`wp_package_map_tiles`**
 (`['url' => …, 'maxZoom' => …, 'attributions' => …, 'viewMaxZoom' => …]`, o `[]` per OpenStreetMap); per una carta
 diversa da quella Webmapp l'attribuzione la scrive il tema.
 
@@ -620,23 +652,27 @@ colore della linea.
 
 Ogni traccia e ogni POI dello shard ha una pagina, senza post in WordPress: l'indirizzo `/<base>/<slug>/` (con WPML
 `/en/<base>/<slug>/`) si risolve con un indice costruito dalla lista delle tracce dell'API Elasticsearch e da
-`pois.geojson`, e il JSON del dettaglio si legge con una **cache breve di 60 secondi** (oc:8969; il perché delle
+`pois.geojson`, e il JSON del dettaglio si legge **a ogni visita** (oc:9128; oc:8969 per il resto, il perché delle
 scelte e la loro storia in [docs/knowledge/8969-…](docs/knowledge/8969-pagine-di-dettaglio-di-percorsi-e-punti-di-interesse-sul-sito-wordpress.md)):
 
 - **traccia**: il file pubblicato dallo shard, `<awsApi>/tracks/<id>.json`, con l'`awsApi` che `environment.ts` dà
   per lo shard scelto. Il plugin non distingue gli ambienti: qualunque cosa ci sia dietro quell'indirizzo (S3, o il
   MinIO dietro il dominio dello shard), la logica è la stessa. È lo stesso JSON di `api/ec/track/<id>`, che lo shard
-  prende da lì, ma non passa da Laravel. Dopo la cache breve la richiesta è condizionale (`If-None-Match` con l'ETag, se manca `If-Modified-Since`):
+  prende da lì, ma non passa da Laravel. La richiesta è condizionale (`If-None-Match` con l'ETag, se manca `If-Modified-Since`):
   con il 304 si riusa il JSON già letto, senza scaricarlo. Se il file non c'è ancora (traccia appena creata), o
   `awsApi` manca, si legge `api/ec/track/<id>`;
 - **POI**: `api/ec/poi/<id>` dello shard, che costruisce il dettaglio a ogni chiamata (un file per POI non esiste).
 
-Una modifica nel backend si vede entro l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (da 1 a 15
-minuti, predefinito 1: «Aggiornamento dei dati dello shard»). Un tema che usa il filtro `wmwp_detail_cache_ttl` vince
-sul pannello (0 spegne la cache); il JSON resta salvato 6 ore per la richiesta condizionale, e un JSON in cache che non torna più con l'indirizzo
-(rinomina) si rilegge subito. Un errore senza copia non va in cache: la visita successiva richiama la fonte. Con una
-copia invece anche il controllo fallito vale per la cache breve (segno `WMWP_DETAIL_STALE_MARK`), così la fonte si
-richiama al massimo una volta ogni 60 s. Se lo shard non risponde e c'è già una copia, la pagina esce dalla copia invece del 503 (oc:8990): vedi
+File e API passano da `wmwp_live_get()`: nelle pagine il timeout è di 3 secondi, con il tempo in tutto per host delle
+letture dalla pagina, e un host che non ha risposto non si richiama nella stessa richiesta (con la versione `v1` il
+file senza versione non si chiede, si passa all'API). Fuori dalle pagine, nelle letture dell'indice del cron e da
+WP-CLI, il timeout resta `WMWP_DETAIL_TIMEOUT` (5 secondi).
+
+Una modifica nel backend si vede alla visita dopo (oc:9128). Nella stessa richiesta la fonte si legge una volta: una
+seconda lettura dello stesso dettaglio, anche con `$fresh = true`, riusa la risposta (la memoria della richiesta tiene
+al più 8 dettagli, `WMWP_DETAIL_MEMO_MAX`, così il giro delle letture dell'indice non tiene in memoria cento
+geometrie). Il JSON resta salvato 6 ore per la richiesta condizionale e per la copia quando la fonte non risponde. Un
+errore senza copia non va in cache: la visita successiva richiama la fonte. Se lo shard non risponde e c'è già una copia, la pagina esce dalla copia invece del 503 (oc:8990): vedi
 «Copia quando lo shard non risponde». `aws_api` si può cambiare con il filtro
 `wmwp_api_urls`, come gli altri indirizzi, e lo usa solo il server.
 
@@ -646,13 +682,14 @@ invece del 503. La copia dura almeno un'ora e al massimo 6 ore dall'ultimo contr
 
 - la risposta porta l'header `X-WMWP-Stale: 1` e `nocache_headers()`, così una cache di pagina o una CDN non tiene la
   pagina vecchia oltre il guasto;
-- lo shard si richiama al massimo una volta ogni 60 s (la cache breve), non a ogni visita;
+- lo shard si richiama alla visita dopo, al più una volta per richiesta;
 - il filtro `wmwp_detail_stale_if_error` (predefinito `true`) la spegne; `wmwp_detail_served_stale()` dice se un
   dettaglio è uscito dalla copia;
 - senza copia il 503 resta com'era; il 404 dell'API `api/ec/<tipo>/<id>` resta 404 e cancella la copia, così non esce più nemmeno al
   guasto successivo (il 404 del solo file su AWS non la cancella: è uno dei motivi del ripiego);
 - con `$fresh = true` (rilettura dopo un indirizzo che non torna) e in `wmwp_detail_url_by_id()` la copia non si usa:
-  il comportamento è quello di prima;
+  il comportamento è quello di prima; nella stessa richiesta la lettura fresca non richiama la fonte che non ha
+  risposto;
 - nel log di PHP: `[wp-package] dettaglio <tipo> <id> dalla copia, fonte non raggiungibile: <motivo>`, `… 503, nessuna
   copia: <motivo>` e `… 503, copia non usata: <motivo>` (copia presente ma `$fresh` o filtro spento).
 
@@ -667,8 +704,11 @@ cambiare. `wmwp_webapp_url( 'track', $id )` e `( 'poi', $id )` aprono la mappa s
 **Icone del set dello shard.** `wmwp_icon_svg( $nome )` restituisce l'SVG di un'icona del set IcoMoon dello shard,
 `<awsApi>/json/icons.json` (lo stesso di Nova e dell'app, caricato da `/icons-upload`), decorativo e con il colore del
 testo; '' se il nome non c'è. Il nome di solito è `icon_name` di un termine nel JSON del dettaglio. Il set (circa 1 MB)
-si scarica solo per un nome mai chiesto; gli SVG dei nomi già chiesti restano in cache un giorno (transient
-`wmwp_icons`), un'ora se il set non risponde (oc:8969).
+si scarica intero solo per un nome mai chiesto, una volta per richiesta; gli SVG dei nomi già chiesti stanno nel
+transient `wmwp_icons_v2`, con i validatori del set e la versione del plugin (oc:8969, oc:9128). La prima icona di una
+pagina del front-end controlla il set con la richiesta condizionale: con il 304 la copia resta, con il 200 gli SVG di
+tutti i nomi si ricalcolano. Una copia di un'altra versione del plugin vale come mancante, così un rilascio che cambia
+gli SVG vale dalla prima pagina; se il set non risponde il nome resta senza icona e non entra nella copia.
 
 - **Base**, per tracce e POI, nelle impostazioni «WP Package»: dal tipo (per le tracce il nome del termine della
   famiglia indicata dal filtro `wmwp_track_kind_taxonomy`, per i POI del `poi-type`, nella lingua; `track`/`poi` se
@@ -710,10 +750,10 @@ si scarica solo per un nome mai chiesto; gli SVG dei nomi già chiesti restano i
 - **Indice**: transient `wmwp_detail_index` (2 ore, letto una volta per richiesta) più l'ultimo buono in
   `wmwp_detail_index_last`; un evento cron (`wmwp_detail_refresh_index`) lo rifà ogni ora, così di solito la
   ricostruzione non la paga un visitatore. Non si salva mai vuoto, e un tipo che cala sotto la metà si scarta per due
-  volte di fila (alla terza si accetta). Il JSON di ogni dettaglio resta in cache 6 ore per la richiesta condizionale;
-  il controllo dopo la cache breve è un transient a parte, così con il 304 il JSON non si riscrive (si riscrive solo
-  quando alla copia resta meno di un'ora, quindi dopo l'ultimo controllo riuscito la copia dura almeno un'ora e al
-  massimo 6). Gli errori non entrano in cache, ma una copia già presente si serve quando lo shard non risponde
+  volte di fila (alla terza si accetta). `pois.geojson` arriva dal bucket dello shard con la richiesta condizionale
+  (copia compressa `wmwp_detail_pois_copy_v1`, oc:9128). Il JSON di ogni dettaglio resta in cache 6 ore per la
+  richiesta condizionale; con il 304 non si riscrive (si riscrive solo quando alla copia resta meno di un'ora, quindi
+  dopo l'ultima lettura riuscita la copia dura almeno un'ora e al massimo 6). Gli errori non entrano in cache, ma una copia già presente si serve quando lo shard non risponde
   (oc:8990).
 - **Regola di rewrite**: `<base>/<slug>` tranne feed, embed, trackback e pagine dei commenti della pagina base, che
   restano a WordPress; i nomi riservati di WordPress (`feed`, `page`, `search`…) non diventano basi.
@@ -753,7 +793,10 @@ tipo delle tracce dal filtro `wmwp_track_kind_taxonomy` (base e indice), `detail
 `status.php` il registro degli stati e le tacche, `search-pois.php` la source dei POI (copia e rotta `wmwp/v1/pois`),
 `tracks-copy.php` la copia delle tracce delle griglie, `tracks-route.php` la ricerca sulla copia e la rotta
 `wmwp/v1/tracks`, `grid-render.php` gli shortcode delle griglie (prima pagina dal server),
-`app-config.php` il `config.json` scaricato dal cron e i box `horizontal_scroll` della `HOME`, `app-filters.php` i
+`live.php` le letture dalla pagina (una volta per richiesta, lucchetto, host che non risponde, 3 secondi in tutto per
+host, richieste in parallelo vere sui file di prova serviti dal sito; oc:9128),
+`app-config.php` il `config.json` letto dalla pagina con la richiesta condizionale e i box `horizontal_scroll` della
+`HOME`, `app-filters.php` i
 filtri dal `config.json`, `app-overlays.php`
 aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
 `tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
@@ -766,8 +809,14 @@ I test che toccano l'indice (`detail-aws`, `detail-base`, `detail-cache`, `detai
 `detail-render`, `detail-route`, `detail-seo`, `detail-sitemap` e `search-pois.php`) girano sul sito vero e includono
 `history-sandbox.php`, che fa usare allo storico una tabella di prova cancellata alla fine, anche se il test si
 interrompe, così le righe di prova non riservano percorsi agli elementi veri. Un test che scrive option vere (copia
-del `config.json`, overlay, stato dell'indice) le rimette com'erano anche se si interrompe con un errore, con
+del `config.json`, overlay e loro validatori, stato dell'indice, conteggi delle tracce, copia di `pois.geojson`) le
+rimette com'erano anche se si interrompe con un errore, con
 `set_exception_handler`: con un errore fatale WordPress chiude il processo prima delle funzioni di shutdown, e il sito
 resterebbe sui dati di prova (oc:9018); `detail-data.php`, `detail-kind.php` e
 `detail-status.php` non la includono. Test e sorgente della mappa restano fuori dall'archivio del repo
 (`.gitattributes`).
+I test PHP partono solo con la variabile d'ambiente `WMWP_LOCAL_TESTS=1`, che imposta solo l'ambiente locale (per
+Forestas `compose.local.yml` di wp-forestas): senza, scrivono «FAIL: test non lanciato…» ed escono con 1, così su un
+server non toccano le option vere del sito (oc:9128). Un test nuovo copia il blocco iniziale di un test esistente.
+`area-pages-fixture.php` e `history-sandbox.php` non sono test: lanciati da soli con `wp eval-file` si fermano, perché
+scriverebbero i dati di prova senza rimetterli.

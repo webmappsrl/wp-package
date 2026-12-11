@@ -9,15 +9,15 @@
 ## Come funziona oggi
 
 Pagine `/<base>/<slug>/` per ogni traccia e POI dello shard, senza post in WordPress, risolte con un indice e lette
-dalle API dello shard con una cache breve. Gli indirizzi restano stabili grazie a uno storico dei percorsi in una
+dallo shard a ogni visita (oc:9128; fino ad allora con una cache breve). Gli indirizzi restano stabili grazie a uno storico dei percorsi in una
 tabella del plugin. Funzionamento, durate, risposte, funzioni, filtri e comando WP-CLI: README, sezioni «Interfaccia
 pubblica», «Mappa» e «Pagine di dettaglio». Qui c'è solo il perché delle scelte.
 
 ## Perché così
 
 - **Pagine dinamiche invece di post sincronizzati** (l'approccio di wp-geohub, scartato): i dati restano solo nello
-  shard e la pagina mostra una modifica entro l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (da 1
-  a 15 minuti, predefinito 1; knowledge 9076), senza un processo di sincronizzazione da tenere allineato. Il prezzo è l'indice da ricostruire quando i dati cambiano: per questo si ricostruisce da sé, con un
+  shard e la pagina mostra una modifica alla visita dopo (oc:9128; prima entro l'intervallo «Pagine di dettaglio» del
+  pannello, knowledge 9076), senza un processo di sincronizzazione da tenere allineato. Il prezzo è l'indice da ricostruire quando i dati cambiano: per questo si ricostruisce da sé, con un
   limite di frequenza perché i bot che chiedono slug inventati non scarichino le liste a ogni richiesta.
 - **Una chiave per riconoscere gli elementi**: su dev e UAT lo shard rinumera gli id a ogni reset notturno, quindi
   l'id da solo non basta. Il plugin non sa quale campo sia stabile in uno shard: di base usa `out_source_feature_id` e

@@ -1,8 +1,8 @@
 <?php
 /**
- * Test (oc:8969): lettura degli elementi dallo shard e cache dell'indice. Lo shard è finto (`pre_http_request`):
- * l'indice si costruisce dalla lista delle tracce di Elasticsearch e da `pois.geojson` (che sul dev arriva come
- * stringa JSON da decodificare due volte); con lo shard in errore o con una risposta parziale resta l'indice vecchio;
+ * Test (oc:8969, oc:9128): lettura degli elementi dallo shard e cache dell'indice. Lo shard è finto
+ * (`pre_http_request`): l'indice si costruisce dalla lista delle tracce di Elasticsearch e da `pois.geojson` su AWS
+ * (che può arrivare come stringa JSON da decodificare due volte), con la copia compressa e la richiesta condizionale; con lo shard in errore o con una risposta parziale resta l'indice vecchio;
  * una ricostruzione forzata non si ripete prima di 5 minuti.
  * Si lancia con: wp eval-file tests/php/detail-cache.php
  * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1.
@@ -11,10 +11,20 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
 require __DIR__ . '/history-sandbox.php';
 // Le tracce di prova hanno il tipo in `route-type`: dalla 0.5.0 la famiglia la indica il tema
 // (wmwp_track_kind_taxonomy, oc:9000), qui la indica il test, così non dipende dal tema attivo
 add_filter( 'wmwp_track_kind_taxonomy', fn() => 'route-type', 99 );
+// Le letture dei dettagli per lo storico non sono di questo test (detail-legacy.php): con il tema di Forestas attivo
+// andrebbero sul bucket vero, e un timeout segnerebbe l'host giù anche per i `pois.geojson` delle sezioni dopo
+add_filter( 'wmwp_detail_legacy_can_read', '__return_false', 99 );
 
 $failures = [];
 $check    = function ( bool $ok, string $what ) use ( &$failures ) {
@@ -41,6 +51,8 @@ $reset = function () {
 	delete_option( 'wmwp_detail_index_last' );
 };
 $reset();
+$saved_pois_copy = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
+delete_option( WMWP_DETAIL_POIS_COPY_OPTION );
 
 $hit  = function ( int $id, string $name, ?string $type ) {
 	$hit = [
@@ -71,14 +83,23 @@ $shard = [
 	'status' => 200,
 	'data'   => $full,
 ];
-$calls = 0;
+$calls         = 0;
+$pois_log      = [];
+$pois_force304 = false;
 add_filter(
 	'pre_http_request',
-	function ( $pre, $args, $url ) use ( &$shard, &$calls ) {
+	function ( $pre, $args, $url ) use ( &$shard, &$calls, &$pois_log, &$pois_force304 ) {
 		if ( false === strpos( $url, 'elasticsearch' ) && false === strpos( $url, 'pois.geojson' ) ) {
 			return $pre;
 		}
 		++$calls;
+		if ( false !== strpos( $url, 'pois.geojson' ) ) {
+			$pois_log[] = [ $url, (array) ( $args['headers'] ?? [] ) ];
+			$pois_etag  = '"' . md5( wp_json_encode( $shard['data']['pois'] ) ) . '"';
+			if ( 200 === $shard['status'] && ( $pois_force304 || $pois_etag === ( $args['headers']['If-None-Match'] ?? '' ) ) ) {
+				return [ 'headers' => [], 'body' => '', 'response' => [ 'code' => 304, 'message' => 'Not Modified' ], 'cookies' => [] ];
+			}
+		}
 		if ( 200 !== $shard['status'] ) {
 			return [
 				'headers'  => [],
@@ -95,7 +116,7 @@ add_filter(
 			// Come sul dev: il file è una stringa JSON dentro un JSON
 			: wp_json_encode( wp_json_encode( [ 'type' => 'FeatureCollection', 'features' => $shard['data']['pois'] ] ) );
 		return [
-			'headers'  => [],
+			'headers'  => false !== strpos( $url, 'pois.geojson' ) ? [ 'etag' => '"' . md5( wp_json_encode( $shard['data']['pois'] ) ) . '"' ] : [],
 			'body'     => $body,
 			'response' => [
 				'code'    => 200,
@@ -114,6 +135,96 @@ $check( is_array( $index ) && 5 === $index['count'], 'indice da 5 elementi (3 tr
 $check( [ 'track', 2 ] === ( $index['paths']['it']['cammino/due'] ?? null ), 'traccia sotto la base del suo tipo' );
 $check( [ 'track', 3 ] === ( $index['paths']['it']['track/tre'] ?? null ), 'traccia senza tipo sotto track' );
 $check( [ 'poi', 10 ] === ( $index['paths']['it']['nuraghi/nuraghe-a'] ?? null ), 'POI dal pois.geojson con doppia codifica' );
+
+// 1b. POI dal file su AWS (oc:9128): copia compressa, non in autoload; al giro dopo la richiesta condizionale, e con il
+// 304 l'indice ha ancora i POI
+$aws_api = wmwp_configured_api_urls()['aws_api'];
+$check( '' !== $aws_api && 0 === strpos( wmwp_detail_pois_url(), $aws_api . '/' ) && '/pois.geojson' === substr( wmwp_detail_pois_url(), -13 ), 'indirizzo dei POI su AWS: ' . wmwp_detail_pois_url() );
+$check( 1 === count( $pois_log ) && wmwp_server_url( wmwp_detail_pois_url() ) === $pois_log[0][0], 'POI chiesti al file su AWS: ' . wp_json_encode( array_column( $pois_log, 0 ) ) );
+$pois_copy = get_option( WMWP_DETAIL_POIS_COPY_OPTION );
+$pois_json = wp_json_encode( wp_json_encode( [ 'type' => 'FeatureCollection', 'features' => $full['pois'] ] ) );
+$check( is_array( $pois_copy ) && wmwp_detail_pois_url() === ( $pois_copy['url'] ?? '' ) && '' !== ( $pois_copy['etag'] ?? '' ), 'copia dei POI con indirizzo ed etag' );
+$pois_back = is_array( $pois_copy ) ? gzuncompress( (string) base64_decode( (string) ( $pois_copy['body'] ?? '' ), true ) ) : false;
+$check( $pois_json === $pois_back, 'copia dei POI: il file com\'era, compresso' );
+$check( is_array( $pois_copy ) && strlen( (string) $pois_copy['body'] ) < strlen( $pois_json ), 'copia dei POI più piccola del file (' . strlen( (string) ( $pois_copy['body'] ?? '' ) ) . ' contro ' . strlen( $pois_json ) . ')' );
+global $wpdb;
+$autoload = (string) $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", WMWP_DETAIL_POIS_COPY_OPTION ) );
+$check( in_array( $autoload, [ 'no', 'off' ], true ), 'copia dei POI non in autoload (' . $autoload . ')' );
+delete_option( 'wmwp_detail_index_rebuilt_at' );
+$pois_log = [];
+$index    = wmwp_detail_index( true );
+$check( 1 === count( $pois_log ) && ( $pois_copy['etag'] ?? '-' ) === ( $pois_log[0][1]['If-None-Match'] ?? '' ), 'giro dopo: richiesta condizionale dei POI' );
+$check( is_array( $index ) && [ 'poi', 10 ] === ( $index['paths']['it']['nuraghi/nuraghe-a'] ?? null ), 'giro dopo: con il 304 i POI dalla copia' );
+// 304 senza copia (cancellata): niente POI, l'indice non si ricostruisce
+delete_option( WMWP_DETAIL_POIS_COPY_OPTION );
+delete_option( 'wmwp_detail_index_rebuilt_at' );
+$pois_force304            = true;
+$shard['data']['tracks'][] = $hit( 4, 'Quattro', 'Sentiero' );
+$pois_log                  = [];
+$index                     = wmwp_detail_index( true );
+$check( ! isset( $pois_log[0][1]['If-None-Match'] ), '304 senza copia: richiesta non condizionale' );
+$check( is_array( $index ) && 5 === $index['count'], '304 senza copia: indice di prima' );
+$pois_force304 = false;
+$shard['data'] = $full;
+// Shard senza aws_api: pois.geojson dalla sua API, come prima
+$no_aws = function ( $urls ) {
+	$urls['aws_api'] = '';
+	return $urls;
+};
+add_filter( 'wmwp_api_urls', $no_aws, 99 );
+$app_id = (int) get_option( WMWP_OPTION_APP_ID, 0 );
+$check( wmwp_configured_api_urls()['origin'] . '/api/v2/app/' . $app_id . '/pois.geojson' === wmwp_detail_pois_url(), 'senza aws_api: pois.geojson dall\'API dello shard (' . wmwp_detail_pois_url() . ')' );
+remove_filter( 'wmwp_api_urls', $no_aws, 99 );
+
+// 1c. In una pagina (ricostruzione forzata da un visitatore) pois.geojson ha il suo timeout, come la lista delle tracce:
+// non dipende dal tempo che resta all'host nella pagina, non lo consuma, e un suo errore non segna l'host giù per i
+// dettagli (review interna di oc:9128)
+$pois_saved = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
+$pois_host  = wmwp_live_host( wmwp_detail_pois_url() );
+add_filter( 'wmwp_live_requests', '__return_true' );
+wmwp_live_reset();
+$GLOBALS['wmwp_live']['spent'][ $pois_host ] = WMWP_LIVE_TIMEOUT - 0.1;
+$pois_timeouts = [];
+$pois_timeout  = function ( $pre, $args, $url ) use ( &$pois_timeouts ) {
+	if ( false === strpos( $url, 'pois.geojson' ) ) {
+		return $pre;
+	}
+	$pois_timeouts[] = (float) ( $args['timeout'] ?? 0 );
+	return new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' );
+};
+add_filter( 'pre_http_request', $pois_timeout, 20, 3 );
+$check( null === wmwp_detail_pois(), 'pagina: pois.geojson in errore → niente POI' );
+remove_filter( 'pre_http_request', $pois_timeout, 20 );
+$check( [ (float) WMWP_DETAIL_LIST_TIMEOUT ] === $pois_timeouts, 'pagina: pois.geojson con il timeout del giro delle tracce anche con il tempo dell\'host finito (' . wp_json_encode( $pois_timeouts ) . ')' );
+$check( empty( $GLOBALS['wmwp_live']['down'][ $pois_host ] ), 'pagina: l\'errore di pois.geojson non segna l\'host giù' );
+$check( WMWP_LIVE_TIMEOUT - 0.1 === (float) ( $GLOBALS['wmwp_live']['spent'][ $pois_host ] ?? 0 ), 'pagina: pois.geojson non consuma il tempo dell\'host' );
+remove_all_filters( 'wmwp_live_requests' );
+wmwp_live_reset();
+
+// 1d. Copia dei POI rovinata (non base64): con il 304 vale come assente, senza warning
+update_option(
+	WMWP_DETAIL_POIS_COPY_OPTION,
+	[
+		'url'           => wmwp_detail_pois_url(),
+		'etag'          => '"x"',
+		'last_modified' => '',
+		'body'          => '%%% non base64 %%%',
+	],
+	false
+);
+$pois_force304 = true;
+$warnings      = 0;
+set_error_handler(
+	function () use ( &$warnings ) {
+		++$warnings;
+		return true;
+	}
+);
+$pois_corrupt = wmwp_detail_pois();
+restore_error_handler();
+$pois_force304 = false;
+$check( null === $pois_corrupt && 0 === $warnings, 'copia dei POI rovinata: niente POI e nessun warning (' . $warnings . ')' );
+null === $pois_saved ? delete_option( WMWP_DETAIL_POIS_COPY_OPTION ) : update_option( WMWP_DETAIL_POIS_COPY_OPTION, $pois_saved, false );
 
 // 2. Shard in errore: resta l'indice vecchio
 delete_option( 'wmwp_detail_index_rebuilt_at' );
@@ -406,6 +517,7 @@ if ( ! function_exists( 'wmwp_detail_history_seed_rows' ) ) {
 }
 
 $reset();
+null === $saved_pois_copy ? delete_option( WMWP_DETAIL_POIS_COPY_OPTION ) : update_option( WMWP_DETAIL_POIS_COPY_OPTION, $saved_pois_copy, false );
 
 // Ricostruzione in anticipo: un evento cron ogni ora rifà l'indice, che in cache dura di più, così di solito non la
 // paga un visitore

@@ -2,12 +2,14 @@
 /**
  * Il config.json dell'app (oc:9018), lo stesso che legge la webapp: una copia sola per mappa e ricerca.
  *
- * Si scarica solo da WP-Cron (`WMWP_APP_CONFIG_CRON_HOOK`, ogni ora, e un giro singolo quando la copia manca), mai
- * nella richiesta di un visitatore, con una richiesta condizionale (`If-None-Match`, `If-Modified-Since`): se il file
- * non è cambiato lo shard risponde 304 e non si riscarica. Un errore lascia l'ultima copia buona e lo scrive nel log.
- * La copia sta in un'option (`WMWP_APP_CONFIG_OPTION`) con l'indirizzo da cui viene: cambiando shard o app la copia
- * vecchia non vale più. La chiave è nuova: la transient di prima (`wmwp_map_config_<md5>`, solo carta e colori)
- * non vale come config.json, altrimenti dopo l'aggiornamento il sito resterebbe un giorno senza i filtri.
+ * Si legge dalla copia su AWS (`<aws_api>/<app>/config.json`) con una richiesta condizionale (`If-None-Match`,
+ * `If-Modified-Since`) dalla prima pagina del front-end che lo usa, una volta per richiesta, come fanno le app
+ * (oc:9128): se il file non è cambiato AWS risponde 304, e non si scrive niente. wp-admin, REST, WP-Cron e WP-CLI
+ * leggono la copia senza chiamare (includes/live.php). Un file nuovo lo lavora una richiesta alla volta, con il
+ * lucchetto: copia, overlay e aree, poi l'azione `wmwp_data_config_refreshed`. Un errore lascia l'ultima copia buona e
+ * lo scrive nel log. La copia sta in un'option (`WMWP_APP_CONFIG_OPTION`) con l'indirizzo da cui viene: cambiando shard
+ * o app la copia vecchia non vale più; quella della 0.11.0, scaricata dallo shard, vale finché una pagina non la
+ * rinnova.
  *
  * @package wp-package
  */
@@ -16,115 +18,104 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const WMWP_APP_CONFIG_OPTION    = 'wmwp_app_config_v2';
+const WMWP_APP_CONFIG_OPTION = 'wmwp_app_config_v2';
+// Evento WP-Cron delle versioni fino alla 0.11.0: resta solo per toglierlo dai siti aggiornati (wmwp_data_legacy_cleanup())
 const WMWP_APP_CONFIG_CRON_HOOK = 'wmwp_app_config_refresh';
-const WMWP_APP_CONFIG_TIMEOUT   = 15;
-// Ora dell'ultimo download fallito: senza una copia buona il giro singolo si ripianifica non prima di 5 minuti dopo,
-// invece che a ogni richiesta (un download da 15 secondi e una riga di log al minuto con lo shard giù)
-const WMWP_APP_CONFIG_FAILED_OPTION = 'wmwp_app_config_failed_at';
-const WMWP_APP_CONFIG_RETRY         = 5 * MINUTE_IN_SECONDS;
 
-/** Indirizzo del config.json dell'app configurata, la stessa configurazione che legge la webapp ('' senza shard o app). */
+/** Indirizzo del config.json dell'app configurata su AWS, la stessa copia che legge la webapp ('' senza AWS o app). */
 function wmwp_app_config_url(): string {
+	$aws    = wmwp_configured_api_urls()['aws_api'];
+	$app_id = (int) get_option( WMWP_OPTION_APP_ID, 0 );
+	return ( '' !== $aws && $app_id > 0 ) ? $aws . '/' . $app_id . '/config.json' : '';
+}
+
+/** Indirizzo da cui scaricava il config.json la 0.11.0 (API dello shard): la sua copia vale finché non si rinnova. */
+function wmwp_app_config_legacy_url(): string {
 	$origin = wmwp_configured_api_urls()['origin'];
 	$app_id = (int) get_option( WMWP_OPTION_APP_ID, 0 );
 	return ( '' !== $origin && $app_id > 0 ) ? $origin . '/api/app/webmapp/' . $app_id . '/config.json' : '';
 }
 
 /**
- * Ultima copia buona del config.json dell'app configurata; null se non c'è ancora (in quel caso pianifica un giro del
- * cron). Non chiama mai lo shard.
+ * Ultima copia buona del config.json dell'app configurata; null se non c'è. Nella prima lettura di una pagina del
+ * front-end la rinnova prima con una richiesta condizionale (wmwp_app_config_sync()).
  */
 function wmwp_app_config(): ?array {
 	$url = wmwp_app_config_url();
 	if ( '' === $url ) {
 		return null;
 	}
+	if ( wmwp_live_allowed() && wmwp_live_once( 'config' ) ) {
+		wmwp_app_config_sync();
+	}
 	$stored = get_option( WMWP_APP_CONFIG_OPTION, null );
-	if ( is_array( $stored ) && $url === ( $stored['url'] ?? '' ) && is_array( $stored['config'] ?? null ) ) {
+	$known  = [ $url, wmwp_app_config_legacy_url() ];
+	if ( is_array( $stored ) && in_array( (string) ( $stored['url'] ?? '' ), $known, true ) && is_array( $stored['config'] ?? null ) ) {
 		return $stored['config'];
 	}
-	wmwp_app_config_schedule();
 	return null;
 }
 
 /**
- * Un giro del cron il prima possibile, una volta sola anche con molte richieste; dopo un download fallito, non prima di
- * WMWP_APP_CONFIG_RETRY.
+ * Rinnovo dalla pagina, una richiesta alla volta: con un config.json nuovo si aggiornano overlay e aree e parte
+ * `wmwp_data_config_refreshed`. Con il lucchetto di un'altra richiesta non fa niente: la pagina usa la copia.
  */
-function wmwp_app_config_schedule(): void {
-	$when = max( time(), (int) get_option( WMWP_APP_CONFIG_FAILED_OPTION, 0 ) + WMWP_APP_CONFIG_RETRY );
-	$next = wp_next_scheduled( WMWP_APP_CONFIG_CRON_HOOK );
-	if ( false === $next || $next > $when + MINUTE_IN_SECONDS ) {
-		wp_schedule_single_event( $when, WMWP_APP_CONFIG_CRON_HOOK );
-	}
+function wmwp_app_config_sync(): void {
+	wmwp_live_lock(
+		function (): void {
+			if ( 'new' !== wmwp_app_config_fetch() ) {
+				return;
+			}
+			// Overlay e aree seguono il config nuovo: nella stessa richiesta non si richiedono una seconda volta
+			wmwp_live_once( 'overlays' );
+			wmwp_app_overlays_refresh();
+			/** Configurazione rinnovata: arrivato un config.json nuovo, overlay e aree aggiornati (oc:9076, oc:9128). */
+			do_action( 'wmwp_data_config_refreshed' );
+		}
+	);
 }
 
 /**
- * Scarica il config.json (dal cron). Vero se la copia è aggiornata (200 valido o 304), falso se lo shard non risponde
- * o risponde male: la copia di prima resta.
+ * Richiesta condizionale del config.json su AWS: `new` (200 con `MAP`, copia salvata), `same` (304: niente da
+ * scrivere) o `error` (AWS non risponde o risponde male: la copia di prima resta, e il motivo va nel log). I
+ * validatori valgono solo per una copia dello stesso indirizzo.
  */
-function wmwp_app_config_refresh(): bool {
+function wmwp_app_config_fetch(): string {
 	$url = wmwp_app_config_url();
 	if ( '' === $url ) {
-		return false;
+		return 'error';
 	}
-	$stored  = get_option( WMWP_APP_CONFIG_OPTION, null );
-	$same    = is_array( $stored ) && $url === ( $stored['url'] ?? '' ) && is_array( $stored['config'] ?? null );
-	$headers = [];
-	if ( $same && '' !== (string) ( $stored['etag'] ?? '' ) ) {
-		$headers['If-None-Match'] = (string) $stored['etag'];
+	$stored = get_option( WMWP_APP_CONFIG_OPTION, null );
+	$same   = is_array( $stored ) && $url === ( $stored['url'] ?? '' ) && is_array( $stored['config'] ?? null );
+	$result = wmwp_live_get( $url, $same ? $stored : null );
+	if ( 304 === $result['code'] && $same ) {
+		return 'same';
 	}
-	if ( $same && '' !== (string) ( $stored['last_modified'] ?? '' ) ) {
-		$headers['If-Modified-Since'] = (string) $stored['last_modified'];
-	}
-	// Lo legge il server: all'indirizzo con cui WordPress raggiunge lo shard (wmwp_server_origin)
-	$response = wp_remote_get(
-		wmwp_server_url( $url ),
-		[
-			'timeout' => WMWP_APP_CONFIG_TIMEOUT,
-			'headers' => $headers,
-		]
-	);
-	$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
-	if ( 304 === $code && $same ) {
-		$stored['fetched_at'] = time();
-		update_option( WMWP_APP_CONFIG_OPTION, $stored, false );
-		delete_option( WMWP_APP_CONFIG_FAILED_OPTION );
-		return true;
-	}
-	$config = 200 === $code ? json_decode( wp_remote_retrieve_body( $response ), true ) : null;
-	// Un JSON senza `MAP` (es. un errore dello shard con stato 200) non è un config.json: resta la copia di prima
+	$config = 200 === $result['code'] ? json_decode( $result['body'], true ) : null;
+	// Un JSON senza `MAP` (es. un errore con stato 200) non è un config.json: resta la copia di prima
 	if ( ! is_array( $config ) || ! is_array( $config['MAP'] ?? null ) ) {
-		error_log( 'WP Package: config.json dell\'app non disponibile da ' . $url . ' (' . ( is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . $code ) . '), resta la copia di prima' );
-		update_option( WMWP_APP_CONFIG_FAILED_OPTION, time(), false );
-		return false;
+		error_log( 'WP Package: config.json dell\'app non disponibile da ' . $url . ' (' . wmwp_live_error_text( $result ) . '), resta la copia di prima' );
+		return 'error';
 	}
 	update_option(
 		WMWP_APP_CONFIG_OPTION,
 		[
 			'url'           => $url,
 			'config'        => $config,
-			'etag'          => (string) wp_remote_retrieve_header( $response, 'etag' ),
-			'last_modified' => (string) wp_remote_retrieve_header( $response, 'last-modified' ),
-			'fetched_at'    => time(),
+			'etag'          => $result['etag'],
+			'last_modified' => $result['last_modified'],
 		],
 		false
 	);
-	delete_option( WMWP_APP_CONFIG_FAILED_OPTION );
-	// Overlay e aree dei POI si aggiornano nello stesso giro del cron (wmwp_app_overlays_refresh(), priorità 20)
-	return true;
+	return 'new';
 }
-
-// L'evento lo pianifica il pannello di aggiornamento (data-refresh.php, oc:9076), con l'intervallo scelto
-add_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_app_config_refresh' );
 
 /**
  * Box `horizontal_scroll` della `HOME` del config.json (oc:9091), la stessa fonte dei caroselli della home di
  * webmapp-app e wm-webapp: nell'ordine della `HOME`, ognuno con `item_type` (`activities`, `poi_types`, l'identifier di
  * una famiglia di tassonomia…), `title` e gli elementi. Un elemento resta se ha un `res`; `title` passa così com'è
  * (oggetto per lingua o stringa: si legge con wmwp_text()), `image_url` è sempre una stringa, anche vuota. Il plugin non
- * conosce gli `item_type`: quali box usare e come disegnarli lo decide il tema. Legge solo la copia del cron: senza
+ * conosce gli `item_type`: quali box usare e come disegnarli lo decide il tema. Legge la copia (wmwp_app_config()): senza
  * copia o senza `HOME` restituisce un elenco vuoto.
  *
  * @return list<array{item_type: string, title: mixed, items: list<array{res: string, title: mixed, image_url: string}>}>

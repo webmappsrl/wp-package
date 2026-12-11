@@ -14,6 +14,21 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
+
+// Non è un test: lanciato da solo con `wp eval-file` scriverebbe i dati di prova senza rimetterli (oc:9128)
+$wmwp_included_by = debug_backtrace( DEBUG_BACKTRACE_IGNORE_ARGS, 1 )[0]['function'] ?? '';
+if ( ! in_array( $wmwp_included_by, [ 'require', 'require_once', 'include', 'include_once' ], true ) ) {
+	echo "FAIL: file di supporto, si include da un test\n";
+	exit( 1 );
+}
+unset( $wmwp_included_by );
+
 return ( function (): array {
 	$names = [ WMWP_AREA_PAGES_OPTION, WMWP_OPTION_SHARD, WMWP_OPTION_APP_ID, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_TRACKS_COUNTS_OPTION ];
 	$saved = [];

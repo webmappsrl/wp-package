@@ -10,6 +10,13 @@
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
+}
 require __DIR__ . '/history-sandbox.php';
 // Le tracce di prova hanno il tipo in `route-type`: dalla 0.5.0 la famiglia la indica il tema
 // (wmwp_track_kind_taxonomy, oc:9000), qui la indica il test, così non dipende dal tema attivo
@@ -21,6 +28,8 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 		$failures[] = $what;
 	}
 };
+// Review interna (C6): la copia di pois.geojson del sito si rimette com'era alla fine
+$saved_pois_copy = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
 
 if ( ! function_exists( 'wmwp_detail_resolve' ) ) {
 	echo "FAIL: wmwp_detail_resolve non esiste\n";
@@ -189,15 +198,18 @@ $con_fonte['config'] = wmwp_detail_base_signature();
 set_transient( 'wmwp_detail_index', $con_fonte, 600 );
 update_option( 'wmwp_detail_index_rebuilt_at', time(), false );
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $check( '/sentiero/salita/' === substr( wmwp_detail_url_by_id( 'track', 5, 'it' ), -17 ), 'per id: stesso elemento → indirizzo del dettaglio' );
 // Dopo un reset l'id 5 è passato a un'altra traccia, e la ricostruzione non è permessa: niente indirizzo sbagliato
 $fonti = [ 5 => 'T-77' ];
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $check( '' === wmwp_detail_url_by_id( 'track', 5, 'it' ), 'per id: id passato a un altro elemento, senza ricostruzione → niente' );
 // Con la ricostruzione permessa, l'indice nuovo dice dove sta l'elemento che ora ha l'id 5
 $es = [ [ 'id' => 5, 'name' => [ 'it' => 'Discesa' ], 'out_source_feature_id' => 'T-77', 'terms' => [ 'route-type' => [ [ 'name' => [ 'it' => 'Sentiero' ] ] ] ] ] ];
 delete_option( 'wmwp_detail_index_rebuilt_at' );
 delete_transient( 'wmwp_detail_json_track_5' );
+wmwp_live_reset();
 $check( '/sentiero/discesa/' === substr( wmwp_detail_url_by_id( 'track', 5, 'it' ), -18 ), 'per id: id passato a un altro elemento → indice ricostruito, indirizzo giusto' );
 // Traccia nuova, che la ricerca già mostra ma l'indice in cache no
 $fonti[8] = 'T-8';
@@ -217,6 +229,8 @@ false === $saved_extra[1] ? delete_option( 'wmwp_detail_bases' ) : update_option
 // Stato di prima
 false === $saved[0] ? delete_transient( 'wmwp_detail_index' ) : set_transient( 'wmwp_detail_index', $saved[0], HOUR_IN_SECONDS );
 false === $saved[1] ? delete_option( 'wmwp_detail_index_rebuilt_at' ) : update_option( 'wmwp_detail_index_rebuilt_at', $saved[1], false );
+
+null === $saved_pois_copy ? delete_option( WMWP_DETAIL_POIS_COPY_OPTION ) : update_option( WMWP_DETAIL_POIS_COPY_OPTION, $saved_pois_copy, false );
 
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

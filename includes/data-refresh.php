@@ -5,9 +5,9 @@
  *
  * Ogni dato ha un intervallo scelto fra quelli ammessi (option `wmwp_data_intervals`, predefinito = i tempi di prima),
  * una funzione di aggiornamento con l'esito (`ok`, `busy`, `error`) e la data dell'ultima copia buona. I dati con un
- * evento WP-Cron (`hook`) li pianifica questo file su `init`, con la ricorrenza dell'intervallo; per quelli letti a ogni
- * visita (dettagli, icone) l'intervallo è la durata della cache. Un tema aggiunge i suoi dati con il filtro
- * `wmwp_data_sources` e legge l'intervallo scelto con wmwp_data_interval().
+ * evento WP-Cron (`hook`) li pianifica questo file su `init`, con la ricorrenza dell'intervallo. Config.json, overlay,
+ * icone e dettagli non hanno una voce: li legge la pagina con la richiesta condizionale (oc:9128, includes/live.php).
+ * Un tema aggiunge i suoi dati con il filtro `wmwp_data_sources` e legge l'intervallo scelto con wmwp_data_interval().
  *
  * WP-Cron gira solo quando qualcuno visita il sito: con poco traffico l'intervallo è un minimo, e «Aggiorna ora» resta
  * la strada diretta. Il pulsante copia sul sito quello che lo shard ha già pubblicato: i file e l'indice dello shard
@@ -41,7 +41,7 @@ const WMWP_DATA_NOTICE_PREFIX = 'wmwp_data_notice_';
  */
 function wmwp_data_sources(): array {
 	$sources = [
-		'tracks'  => [
+		'tracks' => [
 			'label'       => __( 'Tracks and points of interest', 'wp-package' ),
 			'description' => __( 'Lists, search, detail page addresses and home page counts.', 'wp-package' ),
 			'hook'        => WMWP_DETAIL_CRON_HOOK,
@@ -51,37 +51,6 @@ function wmwp_data_sources(): array {
 			'intervals'   => [ 900, 1800, 3600, 7200, 21600, 43200, 86400 ],
 			'refresh'     => 'wmwp_data_refresh_tracks',
 			'last'        => fn(): ?int => (int) get_option( WMWP_DATA_TRACKS_AT_OPTION, 0 ) ?: null,
-		],
-		'config'  => [
-			'label'       => __( 'App configuration', 'wp-package' ),
-			'description' => __( 'Filters, layers, map and map areas.', 'wp-package' ),
-			'hook'        => WMWP_APP_CONFIG_CRON_HOOK,
-			'default'     => HOUR_IN_SECONDS,
-			'intervals'   => [ 300, 900, 1800, 3600, 7200, 21600, 43200, 86400 ],
-			'refresh'     => 'wmwp_data_refresh_config',
-			'last'        => function (): ?int {
-				$stored = get_option( WMWP_APP_CONFIG_OPTION, null );
-				return is_array( $stored ) && (int) ( $stored['fetched_at'] ?? 0 ) > 0 ? (int) $stored['fetched_at'] : null;
-			},
-		],
-		'details' => [
-			'label'       => __( 'Detail pages', 'wp-package' ),
-			'description' => __( 'How often the detail of a track or a point of interest is checked again on the shard.', 'wp-package' ),
-			'hook'        => null,
-			'default'     => MINUTE_IN_SECONDS,
-			// Al massimo 15 minuti: lo stato del sentiero (percorribilità, avviso) sta nel dettaglio
-			'intervals'   => [ 60, 300, 900 ],
-			'refresh'     => 'wmwp_data_refresh_details',
-			'last'        => fn(): ?int => null,
-		],
-		'icons'   => [
-			'label'       => __( 'Icons', 'wp-package' ),
-			'description' => __( 'Icon set of the shard.', 'wp-package' ),
-			'hook'        => null,
-			'default'     => DAY_IN_SECONDS,
-			'intervals'   => [ 3600, 7200, 21600, 43200, 86400 ],
-			'refresh'     => 'wmwp_data_refresh_icons',
-			'last'        => fn(): ?int => null,
 		],
 	];
 	/**
@@ -260,69 +229,20 @@ function wmwp_data_refresh_tracks(): array {
 }
 
 /**
- * «Aggiorna ora» della configurazione: config.json, poi overlay e aree, come il giro di WP-Cron.
- *
- * @return array{status: string, message: string}
+ * Toglie ciò che restava del giro di WP-Cron del config.json delle versioni fino alla 0.11.0 (oc:9128): l'evento, che
+ * altrimenti resterebbe pianificato senza nessuno ad ascoltarlo, l'ora dell'ultimo scarico fallito e la generazione
+ * dei controlli dei dettagli («Aggiorna ora» delle pagine di dettaglio, tolto con la cache breve). Il controllo legge
+ * solo l'elenco degli eventi, già in memoria: il resto gira una volta, quando l'evento c'è ancora.
  */
-function wmwp_data_refresh_config(): array {
-	if ( ! wmwp_app_config_refresh() ) {
-		return [
-			'status'  => 'error',
-			'message' => __( 'The app configuration could not be downloaded from the shard: the previous copy is kept.', 'wp-package' ),
-		];
+function wmwp_data_legacy_cleanup(): void {
+	if ( false === wp_next_scheduled( WMWP_APP_CONFIG_CRON_HOOK ) ) {
+		return;
 	}
-	$overlays = wmwp_app_overlays_refresh();
-	do_action( 'wmwp_data_config_refreshed' );
-	if ( ! $overlays ) {
-		return [
-			'status'  => 'error',
-			'message' => __( 'The app configuration is updated, but some map areas could not be downloaded: the previous ones are kept.', 'wp-package' ),
-		];
-	}
-	return [
-		'status'  => 'ok',
-		'message' => __( 'App configuration and map areas updated.', 'wp-package' ),
-	];
+	wp_clear_scheduled_hook( WMWP_APP_CONFIG_CRON_HOOK );
+	delete_option( 'wmwp_app_config_failed_at' );
+	delete_option( 'wmwp_detail_check_generation' );
 }
-
-/**
- * Fine del giro di WP-Cron della configurazione (dopo config e overlay): la stessa azione di «Aggiorna ora», così un tema
- * rinnova i suoi dati legati alla configurazione agganciandosi solo a `wmwp_data_config_refreshed`. Qui parte anche se lo
- * scarico del config non è riuscito (come prima il rinnovo del tema agganciato al giro): chi la ascolta sostituisce i suoi
- * dati solo se lo shard risponde. «Aggiorna ora» invece la lancia solo con il config aggiornato.
- */
-function wmwp_data_config_cron_done(): void {
-	/** Configurazione rinnovata, dal giro di WP-Cron o da «Aggiorna ora» (oc:9076). */
-	do_action( 'wmwp_data_config_refreshed' );
-}
-add_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_data_config_cron_done', 25 );
-
-/**
- * «Aggiorna ora» delle pagine di dettaglio: una generazione nuova dei controlli, così la visita dopo rilegge lo shard.
- * Vale anche con una object cache, dove i transient non si elencano.
- *
- * @return array{status: string, message: string}
- */
-function wmwp_data_refresh_details(): array {
-	update_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 ) + 1, false );
-	return [
-		'status'  => 'ok',
-		'message' => __( 'Detail pages will be read again from the shard at the next visit.', 'wp-package' ),
-	];
-}
-
-/**
- * «Aggiorna ora» delle icone: la cache si svuota, e la visita dopo riscarica il set.
- *
- * @return array{status: string, message: string}
- */
-function wmwp_data_refresh_icons(): array {
-	delete_transient( WMWP_ICONS_CACHE_KEY );
-	return [
-		'status'  => 'ok',
-		'message' => __( 'Icons will be downloaded again from the shard at the next visit.', 'wp-package' ),
-	];
-}
+add_action( 'init', 'wmwp_data_legacy_cleanup', 20 );
 
 /**
  * «Aggiorna ora» chiesto dalla pagina delle impostazioni: l'esito, o null se l'utente non può gestire le impostazioni o

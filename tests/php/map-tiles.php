@@ -1,7 +1,7 @@
 <?php
 /**
  * Test (oc:8952): carta di base e colori dei layer della mappa vengono dal config.json dell'app configurata (prima voce
- * di MAP.tiles, `style.color` di MAP.layers), dalla copia scaricata da WP-Cron (oc:9018); senza copia resta
+ * di MAP.tiles, `style.color` di MAP.layers), dalla copia del config.json (oc:9018, oc:9128); senza copia resta
  * OpenStreetMap e nessun colore. Le risposte dello shard sono finte (pre_http_request). Si lancia con:
  * wp eval-file tests/php/map-tiles.php
  * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1. Rimette opzioni e transient com'erano.
@@ -9,6 +9,13 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
 }
 
 $failures = [];
@@ -69,7 +76,8 @@ update_option( WMWP_OPTION_APP_ID, 1 );
 // Il browser e il server WordPress raggiungono lo shard da due indirizzi (es. WordPress in Docker): il config.json lo
 // legge il server, quindi va chiesto all'indirizzo di wmwp_server_origin
 $browser_urls  = function ( $urls ) {
-	$urls['origin'] = 'http://browser.test';
+	$urls['origin']  = 'http://browser.test';
+	$urls['aws_api'] = 'http://browser.test/wmfe/forestasdev';
 	return $urls;
 };
 $server_origin = fn() => 'http://server.test';
@@ -81,7 +89,7 @@ $last_url = '';
 add_filter(
 	'pre_http_request',
 	function ( $pre, $args, $url ) use ( &$calls, &$answer, &$last_url ) {
-		if ( false === strpos( $url, '/api/app/webmapp/1/config.json' ) ) {
+		if ( false === strpos( $url, '/1/config.json' ) ) {
 			return $pre;
 		}
 		++$calls;
@@ -107,22 +115,21 @@ add_filter(
 	10,
 	3
 );
-// La copia la scarica il cron (oc:9018): la pagina non chiama mai lo shard
-$saved_copy   = get_option( WMWP_APP_CONFIG_OPTION, null );
-$saved_failed = get_option( WMWP_APP_CONFIG_FAILED_OPTION, null );
+// La copia la scarica la prima pagina che la usa (oc:9128): qui, in WP-CLI, nessuna richiesta
+$saved_copy = get_option( WMWP_APP_CONFIG_OPTION, null );
 delete_option( WMWP_APP_CONFIG_OPTION );
 $check( [] === wmwp_map_tiles() && 0 === $calls, 'senza copia: nessuna carta e nessuna richiesta nella pagina' );
-wmwp_app_config_refresh();
+wmwp_app_config_fetch();
 $first  = wmwp_map_tiles();
 $second = wmwp_map_tiles();
 $layers = wmwp_map_layer_colors();
-$check( 1 === $calls, "una richiesta sola al config.json, dal cron, invece di {$calls}" );
-$check( 'http://server.test/api/app/webmapp/1/config.json' === $last_url, "config.json chiesto all'indirizzo del server, non a {$last_url}" );
+$check( 1 === $calls, "una richiesta sola al config.json, invece di {$calls}" );
+$check( 'http://server.test/wmfe/forestasdev/1/config.json' === $last_url, "config.json chiesto all'indirizzo del server, non a {$last_url}" );
 $check( [ [ 'id' => 11, 'color' => '#de1b0d' ] ] === $layers, 'colori dei layer letti dallo shard' );
 $check( 'https://api.webmapp.it/tiles/{z}/{x}/{y}.png' === ( $first['url'] ?? '' ) && $first === $second, 'carta letta dalla copia' );
 
 $answer = 'down';
-$check( false === wmwp_app_config_refresh(), 'shard che non risponde: il cron lo dice' );
+$check( 'error' === wmwp_app_config_fetch(), 'shard che non risponde: lo scarico lo dice' );
 $check( 'https://api.webmapp.it/tiles/{z}/{x}/{y}.png' === ( wmwp_map_tiles()['url'] ?? '' ), "shard che non risponde: resta l'ultima carta buona" );
 delete_option( WMWP_APP_CONFIG_OPTION );
 $check( [] === wmwp_map_tiles(), 'senza nessuna copia: nessuna carta, resta OpenStreetMap' );
@@ -138,8 +145,6 @@ if ( null === $saved_copy ) {
 } else {
 	update_option( WMWP_APP_CONFIG_OPTION, $saved_copy, false );
 }
-// Il download fallito del test segna l'ora del fallimento (oc:9018): rimessa com'era
-null === $saved_failed ? delete_option( WMWP_APP_CONFIG_FAILED_OPTION ) : update_option( WMWP_APP_CONFIG_FAILED_OPTION, $saved_failed, false );
 remove_filter( 'wmwp_api_urls', $browser_urls, 99 );
 remove_filter( 'wmwp_server_origin', $server_origin, 99 );
 update_option( WMWP_OPTION_SHARD, $saved_shard );
