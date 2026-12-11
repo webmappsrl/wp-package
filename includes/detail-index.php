@@ -295,8 +295,8 @@ const WMWP_DETAIL_LOCK_TTL  = 60;
 // WMWP_DETAIL_MAX_REJECTS volte di fila; alla volta dopo il calo si accetta
 const WMWP_DETAIL_REJECT_RATIO = 0.5;
 const WMWP_DETAIL_MAX_REJECTS  = 2;
-// Durata del JSON di un dettaglio in cache (oltre la cache breve serve solo alla richiesta condizionale): ogni JSON con
-// la geometria pesa decine di KB in wp_options
+// Durata del JSON di un dettaglio in cache (serve alla richiesta condizionale e al ripiego con la fonte giù, oc:8990):
+// ogni JSON con la geometria pesa decine di KB in wp_options
 const WMWP_DETAIL_JSON_TTL = 6 * HOUR_IN_SECONDS;
 // Pagina «non disponibile» (503): fra quanti secondi riprovare
 const WMWP_DETAIL_RETRY_AFTER = 120;
@@ -338,24 +338,104 @@ function wmwp_detail_get_json( string $url, int $timeout ) {
 	return wmwp_http_json( wmwp_server_url( $url ), $timeout )['data'];
 }
 
+// Copia di `pois.geojson` (oc:9128): indirizzo, validatori e il file compresso (sul dev 5,3 MB), per la richiesta
+// condizionale del giro dopo. Non in autoload: la legge solo il giro delle tracce
+const WMWP_DETAIL_POIS_COPY_OPTION = 'wmwp_detail_pois_copy_v1';
+
 /**
- * Elementi dei dettagli dallo shard: le tracce dalla lista Elasticsearch della ricerca, i POI da `pois.geojson`.
- * Null se una delle due chiamate fallisce: un elenco a metà non deve diventare l'indice.
+ * Indirizzo di `pois.geojson`: sul bucket dello shard; uno shard senza `aws_api` lo dà dalla sua API, come prima della
+ * 0.12.0, così il giro delle tracce non si ferma. '' senza shard o senza app.
+ */
+function wmwp_detail_pois_url(): string {
+	$urls = wmwp_configured_api_urls();
+	$app  = (int) get_option( WMWP_OPTION_APP_ID, 0 );
+	if ( $app <= 0 ) {
+		return '';
+	}
+	if ( '' !== $urls['aws_api'] ) {
+		return $urls['aws_api'] . '/' . $app . '/pois.geojson';
+	}
+	return '' !== $urls['origin'] ? $urls['origin'] . '/api/v2/app/' . $app . '/pois.geojson' : '';
+}
+
+/**
+ * `pois.geojson` (wmwp_detail_pois_url()), con la richiesta condizionale (oc:9128): con il 304 la copia, con il 200 il
+ * file nuovo, che diventa la copia. Null se il file non risponde, non è una FeatureCollection, o il 304 arriva senza
+ * una copia da usare: l'indice allora non si ricostruisce. Regge la doppia codifica, come wmwp_http_json(). Ha il suo
+ * timeout, come la lista delle tracce, anche quando la ricostruzione la fa una pagina: non dipende dal tempo dell'host
+ * nella pagina e non lo segna giù (wmwp_conditional_get(), review interna di oc:9128).
+ *
+ * @return array<string, mixed>|null
+ */
+function wmwp_detail_pois(): ?array {
+	$url = wmwp_detail_pois_url();
+	if ( '' === $url ) {
+		return null;
+	}
+	$copy   = get_option( WMWP_DETAIL_POIS_COPY_OPTION, null );
+	$copy   = is_array( $copy ) && $url === ( $copy['url'] ?? '' ) ? $copy : null;
+	$result = wmwp_conditional_get( $url, $copy, WMWP_DETAIL_LIST_TIMEOUT );
+	if ( 304 === $result['code'] ) {
+		// Una copia rovinata (non base64) vale come assente
+		$packed = null !== $copy ? base64_decode( (string) ( $copy['body'] ?? '' ), true ) : false;
+		$body   = false !== $packed && '' !== $packed ? gzuncompress( $packed ) : false;
+		$pois = false !== $body ? wmwp_detail_pois_decode( $body ) : null;
+		if ( null === $pois ) {
+			error_log( 'WP Package: pois.geojson non modificato (304) ma senza una copia leggibile, ' . $url );
+		}
+		return $pois;
+	}
+	$pois = 200 === $result['code'] ? wmwp_detail_pois_decode( $result['body'] ) : null;
+	if ( null === $pois ) {
+		error_log( 'WP Package: pois.geojson non disponibile da ' . $url . ' (' . wmwp_live_error_text( $result ) . ')' );
+		return null;
+	}
+	$packed = gzcompress( $result['body'] );
+	if ( false !== $packed ) {
+		update_option(
+			WMWP_DETAIL_POIS_COPY_OPTION,
+			[
+				'url'           => $url,
+				'etag'          => $result['etag'],
+				'last_modified' => $result['last_modified'],
+				'body'          => base64_encode( $packed ),
+			],
+			false
+		);
+	}
+	return $pois;
+}
+
+/**
+ * FeatureCollection da un `pois.geojson`, anche se arriva come stringa JSON dentro un JSON; null altrimenti.
+ *
+ * @return array<string, mixed>|null
+ */
+function wmwp_detail_pois_decode( string $body ): ?array {
+	$data = json_decode( $body, true );
+	if ( is_string( $data ) ) {
+		$data = json_decode( $data, true );
+	}
+	return is_array( $data ) && is_array( $data['features'] ?? null ) ? $data : null;
+}
+
+/**
+ * Elementi dei dettagli dallo shard: le tracce dalla lista Elasticsearch della ricerca, i POI da `pois.geojson`
+ * (wmwp_detail_pois()). Null se una delle due letture fallisce: un elenco a metà non deve diventare
+ * l'indice.
  *
  * @return list<array{type: string, id: int, names: mixed, kind: ?array}>|null
  */
 function wmwp_detail_fetch_items(): ?array {
 	$elastic = wmwp_elastic_url();
-	$origin  = wmwp_configured_api_urls()['origin'];
-	$app     = (int) get_option( WMWP_OPTION_APP_ID, 0 );
-	if ( '' === $elastic || '' === $origin || $app <= 0 ) {
+	if ( '' === $elastic || '' === wmwp_detail_pois_url() ) {
 		return null;
 	}
 
 	wmwp_poi_search_pending( null, true );
 	wmwp_tracks_copy_pending( null, true );
 	$tracks = wmwp_detail_get_json( add_query_arg( 'app', wmwp_app_param(), $elastic ), WMWP_DETAIL_LIST_TIMEOUT );
-	$pois   = wmwp_detail_get_json( $origin . '/api/v2/app/' . $app . '/pois.geojson', WMWP_DETAIL_LIST_TIMEOUT );
+	$pois   = wmwp_detail_pois();
 	// Una risposta di Elasticsearch scaduta o con shard falliti è parziale anche se lo stato è 200
 	if ( null === $tracks || null === $pois || ! empty( $tracks['timed_out'] ) || (int) ( $tracks['_shards']['failed'] ?? 0 ) > 0 ) {
 		return null;

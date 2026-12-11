@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Package 0.11.0\n"
+"Project-Id-Version: WP Package 0.12.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-10T14:01:01+00:00\n"
+"POT-Creation-Date: 2026-12-11T12:10:07+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
@@ -113,88 +113,43 @@ msgstr ""
 msgid "Lists, search, detail page addresses and home page counts."
 msgstr ""
 
-#: includes/data-refresh.php:56
-msgid "App configuration"
-msgstr ""
-
-#: includes/data-refresh.php:57
-msgid "Filters, layers, map and map areas."
-msgstr ""
-
-#: includes/data-refresh.php:68
-#: includes/settings.php:312
-msgid "Detail pages"
-msgstr ""
-
-#: includes/data-refresh.php:69
-msgid "How often the detail of a track or a point of interest is checked again on the shard."
-msgstr ""
-
-#: includes/data-refresh.php:78
-msgid "Icons"
-msgstr ""
-
-#: includes/data-refresh.php:79
-msgid "Icon set of the shard."
-msgstr ""
-
-#: includes/data-refresh.php:212
+#: includes/data-refresh.php:181
 msgid "Unknown data."
 msgstr ""
 
-#: includes/data-refresh.php:219
+#: includes/data-refresh.php:188
 msgid "An update of this data is already running."
 msgstr ""
 
-#: includes/data-refresh.php:253
+#: includes/data-refresh.php:222
 msgid "Another rebuild of the tracks and points of interest is running: try again in a minute."
 msgstr ""
 
-#: includes/data-refresh.php:271
-msgid "The app configuration could not be downloaded from the shard: the previous copy is kept."
-msgstr ""
-
-#: includes/data-refresh.php:279
-msgid "The app configuration is updated, but some map areas could not be downloaded: the previous ones are kept."
-msgstr ""
-
-#: includes/data-refresh.php:284
-msgid "App configuration and map areas updated."
-msgstr ""
-
-#: includes/data-refresh.php:310
-msgid "Detail pages will be read again from the shard at the next visit."
-msgstr ""
-
-#: includes/data-refresh.php:323
-msgid "Icons will be downloaded again from the shard at the next visit."
-msgstr ""
-
-#: includes/data-refresh.php:347
+#: includes/data-refresh.php:267
 msgid "You are not allowed to update this data."
 msgstr ""
 
-#: includes/data-refresh.php:392
+#: includes/data-refresh.php:312
 #, php-format
 msgid "%1$s: updated at %2$s."
 msgstr ""
 
-#: includes/data-refresh.php:393
+#: includes/data-refresh.php:313
 #, php-format
 msgid "%1$s: already updating (%2$s)."
 msgstr ""
 
-#: includes/data-refresh.php:394
+#: includes/data-refresh.php:314
 #, php-format
 msgid "%1$s: not updated (%2$s)."
 msgstr ""
 
-#: includes/data-refresh.php:418
+#: includes/data-refresh.php:338
 msgid "Never"
 msgstr ""
 
 #. translators: %d: minutes
-#: includes/data-refresh.php:428
+#: includes/data-refresh.php:348
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -202,93 +157,93 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: hours
-#: includes/data-refresh.php:432
+#: includes/data-refresh.php:352
 #, php-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/data-refresh.php:445
+#: includes/data-refresh.php:365
 msgid "Shard data updates"
 msgstr ""
 
-#: includes/data-refresh.php:446
+#: includes/data-refresh.php:366
 msgid "The site keeps a copy of these data from the shard. «Update now» copies what the shard has already published: a change just saved in Nova may not be there yet, until the shard has processed it."
 msgstr ""
 
-#: includes/data-refresh.php:447
+#: includes/data-refresh.php:367
 msgid "Scheduled updates run when someone visits the site (WP-Cron): with little traffic they can run later than the interval."
 msgstr ""
 
-#: includes/data-refresh.php:457
+#: includes/data-refresh.php:377
 #, php-format
 msgid "Every %s"
 msgstr ""
 
-#: includes/data-refresh.php:460
+#: includes/data-refresh.php:380
 msgid "Update now"
 msgstr ""
 
-#: includes/data-refresh.php:463
+#: includes/data-refresh.php:383
 #, php-format
 msgid "Last good copy: %1$s. Next update: %2$s."
 msgstr ""
 
-#: includes/data-refresh.php:463
+#: includes/data-refresh.php:383
 msgid "not scheduled"
 msgstr ""
 
-#: includes/data-refresh.php:465
+#: includes/data-refresh.php:385
 msgid "Read at each visit: the interval is how long the copy is kept."
 msgstr ""
 
-#: includes/data-refresh.php:467
+#: includes/data-refresh.php:387
 #, php-format
 msgid "Last good copy: %s."
 msgstr ""
 
-#: includes/data-refresh.php:472
+#: includes/data-refresh.php:392
 msgid "The saved value is not allowed: the nearest allowed one is used."
 msgstr ""
 
-#: includes/detail-index.php:706
+#: includes/detail-index.php:782
 msgid "The shard did not answer: the previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:713
+#: includes/detail-index.php:789
 msgid "The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:719
+#: includes/detail-index.php:795
 msgid "The history of the addresses could not be read: the previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:749
+#: includes/detail-index.php:825
 msgid "The shard returned no items: the previous copy is kept."
 msgstr ""
 
 #. translators: 1: type of item, 2: items in the new list, 3: items before
-#: includes/detail-index.php:761
+#: includes/detail-index.php:837
 #, php-format
 msgid "The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept."
 msgstr ""
 
 #. translators: %d: number of items
-#: includes/detail-index.php:771
+#: includes/detail-index.php:847
 #, php-format
 msgid "%d items."
 msgstr ""
 
-#: includes/detail-render.php:50
+#: includes/detail-render.php:49
 msgid "Shard not configured"
 msgstr ""
 
-#: includes/detail-render.php:107
+#: includes/detail-render.php:68
 msgid "Detail not found"
 msgstr ""
 
-#: includes/detail-render.php:132
+#: includes/detail-render.php:88
 msgid "Detail not available"
 msgstr ""
 
@@ -424,6 +379,10 @@ msgstr ""
 
 #: includes/settings.php:308
 msgid "Leave empty to use the webapp of the shard and app above (a custom domain from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
+msgstr ""
+
+#: includes/settings.php:312
+msgid "Detail pages"
 msgstr ""
 
 #: includes/settings.php:313

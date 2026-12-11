@@ -1,6 +1,6 @@
 <?php
 /**
- * Test (oc:9005): path SVG delle aree di un overlay, preparati dal cron. La proiezione corregge la longitudine con il
+ * Test (oc:9005): path SVG delle aree di un overlay, preparati al rinnovo. La proiezione corregge la longitudine con il
  * coseno della latitudine media e rovescia l'asse y; le coordinate sono intere, i path usano spostamenti relativi e non
  * si semplifica un'area per conto suo, così lo stesso vertice dà lo stesso punto nelle due aree che lo condividono. Le aree escono in
  * ordine geografico (nord in alto, poi da ovest a est). wmwp_area_map_paths_update() scrive l'option per ogni overlay
@@ -13,6 +13,13 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
 }
 
 $failures = [];
@@ -109,7 +116,7 @@ foreach ( $map['areas'] ?? [] as $area ) {
 	$check( isset( $area['lx'], $area['ly'] ) && array_filter( $rings, fn( array $ring ): bool => $inside( (float) $area['lx'], (float) $area['ly'], $ring ) ), 'punto del numero dentro l\'area ' . $area['layer_id'] );
 }
 
-// Aggiornamento dal cron: un'option per url, solo per gli overlay con aree
+// Aggiornamento dal rinnovo degli overlay: un'option per url, solo per gli overlay con aree
 wmwp_area_map_paths_update(
 	[
 		'http://shard.test/fc/2.geojson' => [ 'areas' => $areas ],

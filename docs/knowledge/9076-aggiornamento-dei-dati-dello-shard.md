@@ -1,19 +1,27 @@
 # Aggiornamento dei dati dello shard
 
-> Lavoro d'origine: oc:9076. Artefatti in
-> `docs/features/9076-il-sito-wordpress-legge-gli-stati-di-accatastamento-e-percorribilita-con-gli-identifier-nuovi/`.
-> L'uso (tabella dei dati, intervalli, filtro `wmwp_data_sources`, azione `wmwp_data_config_refreshed`) è nel
-> `README.md`, «Aggiornamento dei dati dello shard». Qui ci sono i fatti che dal codice non si vedono subito.
+> Lavoro d'origine: oc:9076; letture dalla pagina senza timer: oc:9128. Artefatti in
+> `docs/features/9076-il-sito-wordpress-legge-gli-stati-di-accatastamento-e-percorribilita-con-gli-identifier-nuovi/` e
+> `docs/features/9128-il-sito-wordpress-di-forestas-legge-i-dati-dello-shard-con-if-modified-since-come-le-app-senza-timer/`.
+> L'uso (tabella dei dati, intervalli, filtri `wmwp_data_sources` e `wmwp_live_requests`, azione
+> `wmwp_data_config_refreshed`) è nel `README.md`, «Aggiornamento dei dati dello shard». Qui ci sono i fatti che dal
+> codice non si vedono subito.
 
 ## Come funziona oggi
 
-- **Un pannello per tutti i dati copiati dallo shard** (`includes/data-refresh.php`), in Impostazioni → WP Package:
-  per ogni dato l'ultima copia buona, il prossimo giro, «ogni quanto» e «Aggiorna ora». I dati del plugin sono
-  percorsi e punti di interesse (`tracks`), configurazione (`config`), pagine di dettaglio (`details`) e icone
-  (`icons`); un tema aggiunge i suoi con il filtro `wmwp_data_sources` (Forestas: gli enti).
-- **Due tipi di dato.** Quelli con un evento WP-Cron (`hook`: percorsi, configurazione, i dati dei temi) li pianifica il
-  plugin su `init` con la ricorrenza `wmwp_every_<secondi>`; per quelli letti a ogni visita (dettagli, icone)
-  l'intervallo è la durata della cache.
+- **Un pannello per i dati copiati dallo shard con un timer** (`includes/data-refresh.php`), in Impostazioni → WP
+  Package: per ogni dato l'ultima copia buona, il prossimo giro, «ogni quanto» e «Aggiorna ora». Del plugin resta la
+  lista di percorsi e punti di interesse (`tracks`); un tema aggiunge i suoi dati con il filtro `wmwp_data_sources`
+  (Forestas: gli enti). Gli eventi WP-Cron (`hook`) li pianifica il plugin su `init` con la ricorrenza
+  `wmwp_every_<secondi>`.
+- **Il resto lo legge la pagina, senza timer** (oc:9128, `includes/live.php`). `config.json`, geojson degli overlay e
+  set delle icone si controllano sul bucket dello shard nella prima pagina del front-end che li usa, una volta per
+  richiesta, con la richiesta condizionale: con il 304 nessuna scrittura nel database. Il dettaglio di una traccia o di
+  un POI si legge a ogni visita. Ogni richiesta aspetta al più 3 secondi, ogni host ha 3 secondi in tutto nella pagina
+  (anche per i dettagli), i geojson degli overlay si chiedono tutti insieme in parallelo e un host che non ha risposto non si richiama nella stessa pagina; una pagina alla volta rinnova la copia (lucchetto `wmwp_live_lock`). I POI del giro delle
+  tracce arrivano da `pois.geojson` sul bucket, con la richiesta condizionale e una copia compressa; quella lettura ha
+  il timeout del giro delle tracce (10 secondi) anche quando la fa una pagina, fuori dai 3 secondi per host, perché un
+  file di 5 MB non sta nel tempo che resta all'host dopo il dettaglio (review interna).
 - **WP-Cron gira solo con le visite.** Con poco traffico (dev, UAT) «ogni quanto» è un minimo, non un ritmo: il
   pannello mostra il prossimo giro, e «Aggiorna ora» resta la strada diretta. Il pulsante copia quello che lo shard ha
   già pubblicato: file e indice li scrivono le code dello shard dopo il salvataggio in Nova.
@@ -24,21 +32,14 @@
 - **«Aggiorna ora» non accetta mai una lista a metà.** Per un clic lo scarto vale sempre e non conta fra gli scarti di
   fila (`wmwp_detail_index_rebuild( …, $manual = true )`), e l'attesa di 5 minuti fra due ricostruzioni non vale. Un
   dato si aggiorna una volta alla volta: un secondo clic, o un giro di WP-Cron in corso, risponde «già in corso».
-- **Il pulsante dei dettagli cambia generazione.** Il controllo «il dettaglio è cambiato?» sta in un transient il cui
-  nome porta la generazione (`wmwp_detail_check_key()`, option `wmwp_detail_check_generation`): «Aggiorna ora» la fa
-  crescere e la visita dopo rilegge lo shard. Cancellare i transient per prefisso non basterebbe con una object cache,
-  dove i transient non stanno nella tabella delle option e non si elencano. Alla generazione 0 il nome è quello delle
-  versioni di prima, così un aggiornamento del plugin non svuota la cache.
 - **Cache lunghe almeno due giri.** L'indice dei dettagli dura `max(2 ore, 2 × intervallo dei percorsi)`
-  (`wmwp_detail_index_ttl()`), la cache delle icone quanto l'intervallo delle icone, il controllo del dettaglio quanto
-  l'intervallo dei dettagli. Un tema che tiene dati legati a un intervallo fa lo stesso (Forestas: la mappa route-type →
-  layer per due giri della configurazione, la soglia del rinnovo degli enti per due giri dei suoi). Il JSON del
-  dettaglio (`WMWP_DETAIL_JSON_TTL`, 6 ore) non dipende dall'intervallo: con i dettagli al massimo a 15 minuti resta
-  sempre più lungo.
-- **I temi si agganciano a `wmwp_data_config_refreshed`.** Il plugin la lancia alla fine di ogni rinnovo della
-  configurazione (config, poi overlay e aree), dal giro di WP-Cron o da «Aggiorna ora». Dal giro parte anche se lo
-  scarico non è riuscito, come prima l'aggancio al giro: chi la ascolta sostituisce i suoi dati solo se lo shard
-  risponde. Un tema agganciato a `wmwp_app_config_refresh` non si rinnoverebbe con «Aggiorna ora».
+  (`wmwp_detail_index_ttl()`). Un tema che tiene dati legati a un intervallo fa lo stesso (Forestas: la soglia del
+  rinnovo degli enti per due giri dei suoi). Il JSON del dettaglio (`WMWP_DETAIL_JSON_TTL`, 6 ore) serve alla richiesta
+  condizionale e alla copia quando lo shard non risponde.
+- **I temi si agganciano a `wmwp_data_config_refreshed`.** Il plugin la lancia quando la pagina trova un `config.json`
+  nuovo, dopo il controllo degli overlay. Con il 304 non parte: chi la ascolta rinnova i suoi dati solo quando la
+  configurazione cambia davvero. Un tema agganciato a `wmwp_app_config_refresh` non si rinnova più: quell'evento non
+  esiste dalla 0.12.0.
 - **Alla disattivazione il plugin toglie gli eventi di tutti i dati**, anche quelli dei temi: il tema li ripianifica da
   sé solo se il plugin non ha il pannello (`function_exists( 'wmwp_data_sources' )`).
 
@@ -50,11 +51,20 @@
 - **Predefiniti = i tempi di prima**: il plugin è condiviso fra shard, e un sito che non tocca il pannello si comporta
   come prima.
 - **Esito vero del pulsante**: un «fatto» detto dopo una lista scartata farebbe credere che il sito abbia i dati nuovi.
+- **Niente timer dove lo shard pubblica un file con i validatori** (oc:9128): allo scrum dell'11/12 si è deciso che il
+  sito faccia come la web app, chiedendo il file quando serve con If-Modified-Since. La lista delle tracce resta con il
+  suo evento perché la lista di Elasticsearch non ha un ETag; il dettaglio del POI e la lista ne avranno uno solo con
+  una modifica allo shard, fuori da questo lavoro.
 
 ## Come ci siamo arrivati
 
 - **Tempi fissi nel codice, eventi pianificati da ogni file** (fino a oc:9076, superati): indice e configurazione ogni
   ora (`hourly`), dettagli ogni minuto, icone una volta al giorno, enti di Forestas ogni 15 minuti dal tema. Oggi la
   pianificazione è una sola, in `data-refresh.php`, e un evento con la ricorrenza di prima si ripianifica da sé.
-- **Tornare a una versione del plugin di prima** lascia gli eventi con l'intervallo scelto: `wp cron event delete
-  wmwp_detail_refresh_index wmwp_app_config_refresh`, e la versione di prima li ripianifica ogni ora (README).
+- **Righe `config`, `details` e `icons` del pannello** (da oc:9076 a oc:9128, tolte): il `config.json` con gli
+  overlay ogni ora da WP-Cron, il dettaglio con una cache breve di 60 secondi (e una generazione dei controlli,
+  `wmwp_detail_check_generation`, che «Aggiorna ora» faceva crescere), le icone con una cache di un giorno per nome.
+  La 0.12.0 toglie da sé l'evento `wmwp_app_config_refresh` e quell'option al primo caricamento.
+- **Tornare a una versione del plugin di prima** lascia l'evento delle tracce con l'intervallo scelto: `wp cron event
+  delete wmwp_detail_refresh_index`, e la versione di prima lo ripianifica ogni ora insieme a quello del `config.json`
+  (README).

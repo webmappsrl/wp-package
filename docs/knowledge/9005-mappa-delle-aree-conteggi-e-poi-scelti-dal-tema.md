@@ -8,12 +8,12 @@
 ## Come funziona oggi
 
 - **Mappa delle aree** (`includes/area-map.php`): un SVG delle aree di un overlay del `config.json`, per scegliere
-  un'area, non una mappa da navigare. Le geometrie le legge solo il cron degli overlay: dopo il salvataggio degli
-  overlay (azione `wmwp_app_overlays_saved`) `wmwp_area_map_paths_update()` proietta le aree con la correzione per la
+  un'area, non una mappa da navigare. Le geometrie si leggono solo quando un geojson degli overlay cambia (lo vede la
+  pagina con la richiesta condizionale, oc:9128): dopo il salvataggio degli overlay (azione `wmwp_app_overlays_saved`) `wmwp_area_map_paths_update()` proietta le aree con la correzione per la
   latitudine, coordinate intere e spostamenti relativi, senza semplificare un'area per conto suo (i confini condivisi
   restano identici), e calcola il punto del numero di ogni area (polo di inaccessibilità del poligono più grande).
-  Option `wmwp_area_map_paths_v1`; sulle 39 aree di Forestas 70 kB, 16 kB compressi. Prima del primo giro del cron la
-  mappa non c'è.
+  Option `wmwp_area_map_paths_v1`; sulle 39 aree di Forestas 70 kB, 16 kB compressi. Prima che una pagina abbia letto
+  gli overlay la mappa non c'è.
 - **Aree come pulsanti**: link con `role="button"` e `aria-pressed`, all'inizio l'area con più percorsi; il JS aggiorna
   la card con `textContent` e annuncia la scelta con un messaggio di stato («Area selezionata: Mejlogu, 15 percorsi»,
   provato con VoiceOver in Safari). Senza copia delle tracce niente numeri né legenda, e la card e l'elenco dicono
@@ -42,8 +42,9 @@
 
 ## Perché così
 
-- **Path preparati dal cron, non a ogni pagina** (oc:9005): le geometrie dell'overlay pesano circa 720 kB; proiettarle a
-  ogni visita costerebbe troppo, e il cron le legge già.
+- **Path preparati al rinnovo degli overlay, non a ogni pagina** (oc:9005): le geometrie dell'overlay pesano circa
+  720 kB; proiettarle a ogni visita costerebbe troppo, e il rinnovo le legge già (fino a oc:9128 era il cron, oggi la
+  pagina che trova un geojson cambiato).
 - **Testi del JS tradotti dal server** (oc:9005): numero di percorsi e messaggio di stato arrivano tradotti nei dati
   JSON della mappa, senza i file JSON delle traduzioni del JS legati all'hash dello script.
 - **Conteggi e selezioni in option piccole** (oc:9005): `wmwp_tracks_counts()` e `wmwp_poi_selection()` leggono la copia

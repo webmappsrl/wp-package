@@ -2,11 +2,10 @@
 /**
  * Pagine di dettaglio (oc:8969): lettura del JSON, controllo dell'elemento e template.
  *
- * Il JSON si legge dal file della traccia su AWS (o MinIO) e dall'API dello shard (`api/ec/poi/<id>`, e
- * `api/ec/track/<id>` se il file non c'è), con una cache breve (l'intervallo «Pagine di dettaglio» del pannello di
- * aggiornamento, predefinito 60 s, o il filtro `wmwp_detail_cache_ttl`) e la richiesta condizionale al file: i dati
- * sono quelli del backend entro quell'intervallo. Se la fonte non risponde si serve la copia in
- * cache, se c'è (oc:8990, header `X-WMWP-Stale: 1`). Prima di stampare si controlla che l'id porti ancora all'elemento chiesto (dopo un reset
+ * Il JSON si legge a ogni visita (oc:9128) dal file della traccia su AWS (o MinIO), con la richiesta condizionale, e
+ * dall'API dello shard (`api/ec/poi/<id>`, e `api/ec/track/<id>` se il file non c'è): i dati sono quelli del backend.
+ * Nella stessa richiesta la lettura si fa una volta sola. Se la fonte non risponde si serve la copia in cache, se c'è
+ * (oc:8990, header `X-WMWP-Stale: 1`). Prima di stampare si controlla che l'id porti ancora all'elemento chiesto (dopo un reset
  * dello shard gli id cambiano): la chiave stabile della fonte (`wmwp_detail_source()`) se c'è nel dettaglio e
  * nell'indice, altrimenti lo slug del nome. Il template si cerca prima nel tema (`wp-package/<tipo>.php`).
  */
@@ -15,9 +14,9 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-// Valore del segno del controllo quando la fonte non ha risposto e si è servita la copia: per la cache breve le visite
-// leggono la copia senza richiamare la fonte, e la pagina resta segnalata
-const WMWP_DETAIL_STALE_MARK = 'stale';
+// Dettagli tenuti in memoria nella richiesta (oc:9128): una pagina ne legge uno o due; il giro delle letture
+// dell'indice ne legge fino a WMWP_DETAIL_LEGACY_BATCH, e le loro geometrie non devono restare tutte in memoria
+const WMWP_DETAIL_MEMO_MAX = 8;
 
 /**
  * Versione del file della traccia su AWS da leggere (oc:8997 di wm-package: `tracks/<versione>/<id>.json`, accanto al
@@ -36,45 +35,70 @@ function wmwp_track_json_version(): string {
  * 200, 304 e 404, risposta che non è una feature) e non c'è una copia da servire. Sul file della traccia decide l'API
  * dello shard: un file che manca su AWS non basta a dire che la traccia non c'è.
  *
- * Con la fonte che non risponde si restituisce la copia in cache, se c'è (oc:8990): il controllo conta come fatto per
- * la cache breve, nel log va un avviso e wmwp_detail_served_stale() lo dice alla pagina. Il ripiego non vale con
- * `$fresh = true`, che chiede il verdetto della fonte, né con il filtro `wmwp_detail_stale_if_error` a false. Il 404
- * della fonte resta un 404 anche con la copia.
+ * La fonte si legge a ogni visita (oc:9128), una volta per richiesta: una seconda chiamata nella stessa richiesta riusa
+ * la risposta, anche con `$fresh = true`, perché la fonte ha appena risposto. Con la fonte che non risponde si
+ * restituisce la copia in cache, se c'è (oc:8990): nel log va un avviso e wmwp_detail_served_stale() lo dice alla
+ * pagina. Il ripiego non vale con `$fresh = true`, che chiede il verdetto della fonte (e nella stessa richiesta non la
+ * richiama), né con il filtro `wmwp_detail_stale_if_error` a false. Il 404 della fonte resta un 404 anche con la copia.
  *
  * @return array<string, mixed>|WP_Error
  */
 function wmwp_detail_fetch( string $type, int $id, bool $fresh = false ) {
-	$urls   = wmwp_configured_api_urls();
-	$origin = $urls['origin'];
-	if ( '' === $origin || ! in_array( $type, WMWP_DETAIL_TYPES, true ) ) {
+	$urls = wmwp_configured_api_urls();
+	if ( '' === $urls['origin'] || ! in_array( $type, WMWP_DETAIL_TYPES, true ) ) {
 		return new WP_Error( 'wmwp_detail_config', __( 'Shard not configured', 'wp-package' ) );
 	}
-	/**
-	 * Durata in secondi della cache breve del JSON (predefinita 60): per questo tempo il dettaglio non si richiede, e
-	 * le visite e i crawler sulla stessa pagina non chiamano niente. 0 spegne la cache.
-	 *
-	 * @param int $ttl
-	 */
-	// Predefinito: l'intervallo «Pagine di dettaglio» del pannello di aggiornamento (oc:9076); un tema lo cambia ancora
-	// con il filtro, e allora vince il tema
-	$ttl    = (int) apply_filters( 'wmwp_detail_cache_ttl', function_exists( 'wmwp_data_interval' ) ? wmwp_data_interval( 'details' ) : MINUTE_IN_SECONDS );
-	// Due transient: il JSON (grande, si riscrive solo quando cambia) e il segno del controllo (piccolo, scade da solo
-	// dopo la cache breve): con il 304 si rinnova solo il segno
-	$key     = 'wmwp_detail_json_' . $type . '_' . $id;
-	$checked = wmwp_detail_check_key( $type, $id );
-	$cached  = $ttl > 0 ? get_transient( $key ) : false;
-	$cached  = is_array( $cached ) && is_array( $cached['feature'] ?? null ) ? $cached : null;
 	// Il segnale della copia dice com'è andata l'ultima lettura di questo dettaglio: si accende solo se esce dalla copia
 	$flag = $type . '/' . $id;
-	unset( $GLOBALS['wmwp_detail_stale'][ $flag ] );
-	$mark = null !== $cached && ! $fresh ? get_transient( $checked ) : false;
-	if ( false !== $mark ) {
-		if ( WMWP_DETAIL_STALE_MARK === $mark ) {
-			// Nella cache breve dopo un controllo fallito: è ancora la copia che la fonte non ha confermato
-			$GLOBALS['wmwp_detail_stale'][ $flag ] = true;
+	unset( $GLOBALS['wmwp_live']['stale'][ $flag ] );
+	$first = ! isset( $GLOBALS['wmwp_live']['detail'][ $flag ] );
+	if ( $first ) {
+		$memo = (array) ( $GLOBALS['wmwp_live']['detail'] ?? [] );
+		while ( count( $memo ) >= WMWP_DETAIL_MEMO_MAX ) {
+			array_shift( $memo );
 		}
-		return $cached['feature'];
+		$memo[ $flag ]                    = wmwp_detail_read_source( $type, $id, $urls );
+		$GLOBALS['wmwp_live']['detail'] = $memo;
 	}
+	$source = $GLOBALS['wmwp_live']['detail'][ $flag ];
+	if ( 'ok' === $source['status'] ) {
+		return $source['feature'];
+	}
+	if ( 'not_found' === $source['status'] ) {
+		return new WP_Error( 'wmwp_detail_not_found', __( 'Detail not found', 'wp-package' ) );
+	}
+	/**
+	 * Con la fonte che non risponde il dettaglio esce dalla copia in cache, se c'è, invece del 503 (oc:8990). false
+	 * torna al 503 senza un rilascio del plugin.
+	 *
+	 * @param bool   $stale Servire la copia (predefinito true).
+	 * @param string $type  Tipo del dettaglio (`track`, `poi`).
+	 * @param int    $id    Id dello shard.
+	 */
+	if ( null !== $source['copy'] && ! $fresh && (bool) apply_filters( 'wmwp_detail_stale_if_error', true, $type, $id ) ) {
+		$GLOBALS['wmwp_live']['stale'][ $flag ] = true;
+		if ( $first ) {
+			error_log( sprintf( '[wp-package] dettaglio %s %d dalla copia, fonte non raggiungibile: %s', $type, $id, $source['reason'] ) );
+		}
+		return $source['copy'];
+	}
+	if ( $first ) {
+		error_log( sprintf( '[wp-package] dettaglio %s %d 503, %s: %s', $type, $id, null === $source['copy'] ? 'nessuna copia' : 'copia non usata', $source['reason'] ) );
+	}
+	return new WP_Error( 'wmwp_detail_unavailable', __( 'Detail not available', 'wp-package' ) );
+}
+
+/**
+ * Lettura del dettaglio dalla fonte, con la copia in cache: `status` `ok` (con `feature`, e la copia aggiornata),
+ * `not_found` (la copia esce dalla cache) o `down` (con la copia, se c'è, e il motivo per il log).
+ *
+ * @param array<string, string> $urls Indirizzi dello shard (wmwp_configured_api_urls()).
+ * @return array{status: string, feature: array<string, mixed>|null, copy: array<string, mixed>|null, reason: string}
+ */
+function wmwp_detail_read_source( string $type, int $id, array $urls ): array {
+	$key    = 'wmwp_detail_json_' . $type . '_' . $id;
+	$cached = get_transient( $key );
+	$cached = is_array( $cached ) && is_array( $cached['feature'] ?? null ) ? $cached : null;
 
 	// La traccia dal file che lo shard pubblica su AWS, lo stesso che restituisce l'API; il POI un file non lo ha. Con
 	// una versione (wmwp_track_json_version()) prima il suo file, e se non c'è (shard che non la scrive ancora) quello
@@ -97,67 +121,45 @@ function wmwp_detail_fetch( string $type, int $id, bool $fresh = false ) {
 		}
 	}
 	if ( null === $entry ) {
-		$api = wmwp_http_json( wmwp_server_url( $origin . '/api/ec/' . $type . '/' . $id ), WMWP_DETAIL_TIMEOUT );
+		$api = wmwp_live_get( $urls['origin'] . '/api/ec/' . $type . '/' . $id, null, wmwp_detail_timeout() );
 		if ( 404 === $api['code'] ) {
 			if ( null !== $cached ) {
 				// L'elemento non c'è più: la sua copia non deve uscire al prossimo errore della fonte
 				delete_transient( $key );
-				delete_transient( $checked );
 			}
-			return new WP_Error( 'wmwp_detail_not_found', __( 'Detail not found', 'wp-package' ) );
+			return [ 'status' => 'not_found', 'feature' => null, 'copy' => null, 'reason' => '' ];
 		}
-		$entry = wmwp_detail_is_feature( $api['data'] ) ? [ 'feature' => $api['data'] ] : null;
+		// Anche una stringa JSON dentro il JSON, come per wmwp_http_json()
+		$data = 200 === $api['code'] ? json_decode( $api['body'], true ) : null;
+		$data = is_string( $data ) ? json_decode( $data, true ) : $data;
+		$entry = wmwp_detail_is_feature( $data ) ? [ 'feature' => $data ] : null;
 		if ( null === $entry ) {
 			$reason .= 'API: ' . wmwp_detail_failure_reason( (int) $api['code'], (string) $api['error'] );
 		}
 	}
 	if ( null === $entry ) {
-		/**
-		 * Con la fonte che non risponde il dettaglio esce dalla copia in cache, se c'è, invece del 503 (oc:8990). false
-		 * torna al 503 senza un rilascio del plugin.
-		 *
-		 * @param bool   $stale Servire la copia (predefinito true).
-		 * @param string $type  Tipo del dettaglio (`track`, `poi`).
-		 * @param int    $id    Id dello shard.
-		 */
-		if ( null !== $cached && ! $fresh && (bool) apply_filters( 'wmwp_detail_stale_if_error', true, $type, $id ) ) {
-			// Il controllo conta come fatto per la cache breve: le visite del minuto dopo non richiamano la fonte, e
-			// nel log va un avviso per controllo
-			set_transient( $checked, WMWP_DETAIL_STALE_MARK, $ttl );
-			$GLOBALS['wmwp_detail_stale'][ $flag ] = true;
-			error_log( sprintf( '[wp-package] dettaglio %s %d dalla copia, fonte non raggiungibile: %s', $type, $id, $reason ) );
-			return $cached['feature'];
-		}
-		error_log( sprintf( '[wp-package] dettaglio %s %d 503, %s: %s', $type, $id, null === $cached ? 'nessuna copia' : 'copia non usata', $reason ) );
-		return new WP_Error( 'wmwp_detail_unavailable', __( 'Detail not available', 'wp-package' ) );
+		return [ 'status' => 'down', 'feature' => null, 'copy' => null !== $cached ? $cached['feature'] : null, 'reason' => $reason ];
 	}
-	if ( $ttl > 0 ) {
-		// Il JSON si scrive per WMWP_DETAIL_JSON_TTL: dopo la cache breve si richiede con ETag/Last-Modified, e con il 304
-		// si riusa. Con il 304 la copia si riscrive solo quando le resta meno di un'ora, per non scrivere nel database a
-		// ogni controllo: dopo l'ultimo controllo riuscito resta quindi almeno un'ora e al massimo WMWP_DETAIL_JSON_TTL
-		// (con una object cache esterna la scadenza non si legge e la copia si riscrive a ogni 304, in memoria)
-		if ( empty( $entry['not_modified'] ) ) {
-			unset( $entry['not_modified'] );
-			set_transient( $key, $entry, WMWP_DETAIL_JSON_TTL );
-		} elseif ( (int) get_option( '_transient_timeout_' . $key ) - time() < HOUR_IN_SECONDS ) {
-			set_transient( $key, $cached, WMWP_DETAIL_JSON_TTL );
-		}
-		set_transient( $checked, 1, $ttl );
+	// Il JSON si scrive per WMWP_DETAIL_JSON_TTL, e con il 304 si riusa. Con il 304 la copia si riscrive solo quando le
+	// resta meno di un'ora, per non scrivere nel database a ogni visita: dopo l'ultima lettura riuscita resta quindi
+	// almeno un'ora e al massimo WMWP_DETAIL_JSON_TTL (con una object cache esterna la scadenza non si legge e la copia si
+	// riscrive a ogni 304, in memoria)
+	if ( empty( $entry['not_modified'] ) ) {
+		unset( $entry['not_modified'] );
+		set_transient( $key, $entry, WMWP_DETAIL_JSON_TTL );
+	} elseif ( (int) get_option( '_transient_timeout_' . $key ) - time() < HOUR_IN_SECONDS ) {
+		set_transient( $key, $cached, WMWP_DETAIL_JSON_TTL );
 	}
-	return $entry['feature'];
+	return [ 'status' => 'ok', 'feature' => $entry['feature'], 'copy' => null, 'reason' => '' ];
 }
 
-// Generazione dei controlli dei dettagli in cache: «Aggiorna ora» delle pagine di dettaglio la incrementa (oc:9076)
-const WMWP_DETAIL_CHECK_GENERATION_OPTION = 'wmwp_detail_check_generation';
-
 /**
- * Nome del segno del controllo di un dettaglio in cache (il transient che scade dopo la cache breve). Con la generazione
- * dei controlli (oc:9076), che «Aggiorna ora» delle pagine di dettaglio incrementa, i segni di prima non valgono più,
- * anche con una object cache, dove i transient non si elencano; alla generazione 0 il nome è quello di sempre.
+ * Timeout delle letture di un dettaglio: nelle pagine del front-end quello delle letture dal vivo (3 secondi, con il
+ * tempo in tutto per host di wmwp_live_get(), oc:9128); altrove, nelle letture dell'indice del cron e da WP-CLI,
+ * WMWP_DETAIL_TIMEOUT.
  */
-function wmwp_detail_check_key( string $type, int $id ): string {
-	$generation = (int) get_option( WMWP_DETAIL_CHECK_GENERATION_OPTION, 0 );
-	return 'wmwp_detail_chk_' . ( $generation > 0 ? $generation . '_' : '' ) . $type . '_' . $id;
+function wmwp_detail_timeout(): int {
+	return wmwp_live_allowed() ? WMWP_LIVE_TIMEOUT : WMWP_DETAIL_TIMEOUT;
 }
 
 /**
@@ -166,7 +168,7 @@ function wmwp_detail_check_key( string $type, int $id ): string {
  * riesce spegne il segnale. Con tipo e id vale solo per quel dettaglio.
  */
 function wmwp_detail_served_stale( string $type = '', int $id = 0 ): bool {
-	$stale = (array) ( $GLOBALS['wmwp_detail_stale'] ?? [] );
+	$stale = (array) ( $GLOBALS['wmwp_live']['stale'] ?? [] );
 	return '' === $type ? [] !== $stale : ! empty( $stale[ $type . '/' . $id ] );
 }
 
@@ -197,7 +199,8 @@ function wmwp_detail_failure_reason( int $code, string $error ): string {
  * File del dettaglio pubblicato dallo shard all'indirizzo `awsApi` di `environment.ts` (S3 o MinIO, per il plugin è lo
  * stesso), con la richiesta condizionale quando
  * c'è già una copia: `If-None-Match` con l'ETag, `If-Modified-Since` con la data. Con il 304 torna la copia; null se il
- * file non c'è o non risponde, e allora si legge l'API dello shard.
+ * file non c'è o non risponde, e allora si legge l'API dello shard. La richiesta passa da wmwp_live_get(): un host che
+ * non ha risposto non si richiama nella stessa richiesta, e nelle pagine il timeout è di 3 secondi (oc:9128).
  *
  * @param array<string, mixed>|null $cached Copia in cache: `feature`, `etag`, `modified`.
  * @param string                    $reason Motivo per il log quando torna null: messaggio dell'errore di rete, codice
@@ -205,26 +208,21 @@ function wmwp_detail_failure_reason( int $code, string $error ): string {
  * @return array{feature: array<string, mixed>, etag: string, modified: string, not_modified?: bool}|null
  */
 function wmwp_detail_fetch_file( string $url, ?array $cached, string &$reason = '' ): ?array {
-	$reason  = '';
-	$headers = [];
+	$reason = '';
+	// Un validatore solo: l'ETag se c'è, altrimenti la data
+	$copy = null;
 	if ( null !== $cached && '' !== (string) ( $cached['etag'] ?? '' ) ) {
-		$headers['If-None-Match'] = (string) $cached['etag'];
+		$copy = [ 'etag' => (string) $cached['etag'] ];
 	} elseif ( null !== $cached && '' !== (string) ( $cached['modified'] ?? '' ) ) {
-		$headers['If-Modified-Since'] = (string) $cached['modified'];
+		$copy = [ 'last_modified' => (string) $cached['modified'] ];
 	}
-	$response = wp_remote_get(
-		$url,
-		[
-			'timeout' => 5,
-			'headers' => $headers,
-		]
-	);
-	if ( is_wp_error( $response ) ) {
-		$reason = $response->get_error_message();
+	$response = wmwp_live_get( $url, $copy, wmwp_detail_timeout() );
+	$code     = $response['code'];
+	if ( 0 === $code ) {
+		$reason = $response['error'];
 		return null;
 	}
-	$code = (int) wp_remote_retrieve_response_code( $response );
-	if ( 304 === $code && null !== $cached && $headers ) {
+	if ( 304 === $code && null !== $copy ) {
 		return [
 			'feature'      => $cached['feature'],
 			'etag'         => (string) ( $cached['etag'] ?? '' ),
@@ -232,15 +230,15 @@ function wmwp_detail_fetch_file( string $url, ?array $cached, string &$reason = 
 			'not_modified' => true,
 		];
 	}
-	$feature = 200 === $code ? json_decode( (string) wp_remote_retrieve_body( $response ), true ) : null;
+	$feature = 200 === $code ? json_decode( $response['body'], true ) : null;
 	if ( ! wmwp_detail_is_feature( $feature ) ) {
 		$reason = wmwp_detail_failure_reason( $code, '' );
 		return null;
 	}
 	return [
 		'feature'  => $feature,
-		'etag'     => (string) wp_remote_retrieve_header( $response, 'etag' ),
-		'modified' => (string) wp_remote_retrieve_header( $response, 'last-modified' ),
+		'etag'     => $response['etag'],
+		'modified' => $response['last_modified'],
 	];
 }
 

@@ -3,7 +3,7 @@
  * Mappa delle aree di un overlay (oc:9005).
  *
  * Un SVG con le aree di un overlay del config.json, per scegliere un'area: non una mappa da navigare (quella è
- * wmwp_map()). Le geometrie (MB) le legge solo il cron degli overlay, come per i filtri (app-overlays.php): quando un
+ * wmwp_map()). Le geometrie (MB) le legge solo il rinnovo degli overlay, come per i filtri (app-overlays.php): quando un
  * geojson cambia, wmwp_area_map_paths_update() proietta le aree e scrive i path in un'option piccola; la pagina legge
  * solo quella e calcola al volo colori, numeri ed etichette, che cambiano con la copia delle tracce e con la lingua.
  *
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-/** Path delle aree per url dell'overlay, scritti dal cron: [ url => [ 'view_box', 'areas' ] ]. */
+/** Path delle aree per url dell'overlay, scritti dal rinnovo degli overlay: [ url => [ 'view_box', 'areas' ] ]. */
 const WMWP_AREA_MAP_PATHS_OPTION = 'wmwp_area_map_paths_v1';
 
 /** Larghezza dell'SVG in unità del view box; l'altezza segue le proporzioni delle aree. */
@@ -232,7 +232,7 @@ function wmwp_area_map_pole( array $rings, float $precision = 1.0 ): array {
 }
 
 /**
- * Scrive i path di ogni overlay con aree (dal cron, quando un geojson è cambiato o i path non ci sono ancora).
+ * Scrive i path di ogni overlay con aree (al rinnovo, quando un geojson è cambiato o i path non ci sono ancora).
  *
  * @param array<string, array> $overlays Copia degli overlay (WMWP_APP_OVERLAYS_OPTION), per url.
  */
@@ -304,8 +304,8 @@ add_action(
 );
 
 /**
- * Mappa delle aree di un overlay (oc:9005): SVG dai path preparati dal cron, card dell'area scelta, legenda ed elenco.
- * Stringa vuota se l'app non ha overlay con aree o il cron non ha ancora preparato i path.
+ * Mappa delle aree di un overlay (oc:9005): SVG dai path preparati al rinnovo, card dell'area scelta, legenda ed elenco.
+ * Stringa vuota se l'app non ha overlay con aree o il rinnovo non ha ancora preparato i path.
  *
  * @param array{overlay?: string, id?: string, lang?: string, heading?: int} $args Url dell'overlay (senza, quello della
  *        riga se la pagina è una pagina base delle aree, se no il primo con aree), prefisso degli id, lingua (senza,
@@ -371,7 +371,7 @@ function wmwp_area_map( array $args = [] ): string {
 		$areas[]     = [
 			'layer_id'         => $id,
 			'd'                => (string) $path['d'],
-			// Punto del numero: il polo dell'area, calcolato dal cron
+			// Punto del numero: il polo dell'area, calcolato dal rinnovo degli overlay
 			'lx'               => (int) ( $path['lx'] ?? 0 ),
 			'ly'               => (int) ( $path['ly'] ?? 0 ),
 			'count'            => $count,

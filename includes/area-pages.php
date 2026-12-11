@@ -334,7 +334,8 @@ function wmwp_area_slugs( array $row, string $lang ): ?array {
 function wmwp_area_slugs_reset(): void {
 	unset( $GLOBALS['wmwp_area_slugs'] );
 }
-// Config.json, overlay o shard nuovi nella stessa richiesta (giro del cron, «Aggiorna ora», test): slug da ricalcolare
+// Config.json, overlay o shard nuovi nella stessa richiesta (rinnovo dalla pagina, impostazioni salvate, test): slug da
+// ricalcolare
 foreach ( [ WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_OPTION_SHARD, WMWP_OPTION_APP_ID ] as $wmwp_area_option ) {
 	foreach ( [ 'add_option_', 'update_option_', 'delete_option_' ] as $wmwp_area_action ) {
 		add_action( $wmwp_area_action . $wmwp_area_option, 'wmwp_area_slugs_reset', 10, 0 );

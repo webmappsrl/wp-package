@@ -7,12 +7,13 @@
  * `layers` contiene il `layer_id`; un POI se il suo punto cade nel poligono (Giuseppe, scrum del 23/11: «le geometrie
  * per fare il filtro le devi avere a priori»).
  *
- * I geojson si scaricano solo da WP-Cron, dopo il config.json (`WMWP_APP_CONFIG_CRON_HOOK`), con richiesta condizionale:
- * l'indirizzo non cambia quando il file si rigenera, e un file non cambiato non si riscarica (sul dev «Aree no caccia»
- * pesa 5,3 MB). Si tengono solo le aree con un `layer_id` di `MAP.layers` (su UAT le 39 aree di Geohub non lo sono),
- * con il loro riquadro; un overlay senza aree utili si ricorda come tale finché il suo file o `MAP.layers` non cambiano.
- * Le geometrie (MB) le legge solo il cron: i filtri delle pagine leggono un'option piccola con gli id delle aree
- * (`WMWP_APP_OVERLAY_LAYERS_OPTION`). L'appartenenza dei POI si ricalcola quando cambiano le aree o la copia dei
+ * I geojson si controllano con una richiesta condizionale dalla prima pagina del front-end che usa gli overlay, una
+ * volta per richiesta (oc:9128, includes/live.php), e dopo ogni config.json nuovo: l'indirizzo non cambia quando il
+ * file si rigenera, e un file non cambiato non si riscarica (sul dev «Aree no caccia» pesa 5,3 MB). Si tengono solo le
+ * aree con un `layer_id` di `MAP.layers` (su UAT le 39 aree di Geohub non lo sono), con il loro riquadro; un overlay
+ * senza aree utili si ricorda come tale finché il suo file o `MAP.layers` non cambiano. Le geometrie (MB) si leggono
+ * solo quando un file cambia: i validatori stanno in un'option piccola (`WMWP_APP_OVERLAY_STATE_OPTION`) e i filtri
+ * delle pagine leggono quella con gli id delle aree (`WMWP_APP_OVERLAY_LAYERS_OPTION`). L'appartenenza dei POI si ricalcola quando cambiano le aree o la copia dei
  * POI (gli id cambiano: su UAT il reset notturno li fa ripartire).
  *
  * @package wp-package
@@ -25,7 +26,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 const WMWP_APP_OVERLAYS_OPTION       = 'wmwp_app_overlays_v1';
 const WMWP_APP_OVERLAY_LAYERS_OPTION = 'wmwp_app_overlay_layers_v1';
 const WMWP_POI_LAYERS_OPTION         = 'wmwp_poi_layers_v1';
-const WMWP_APP_OVERLAYS_TIMEOUT = 30;
+// Validatori di ogni geojson (`etag`, `last_modified`, impronta di `MAP.layers`): con tutti 304 la pagina non legge le geometrie
+const WMWP_APP_OVERLAY_STATE_OPTION = 'wmwp_app_overlay_state_v1';
 
 /**
  * Indirizzi dei geojson degli overlay del config.json, per posizione nell'elenco (i titoli non hanno indirizzo).
@@ -132,49 +134,75 @@ function wmwp_app_overlay_areas_from( array $collection ): array {
 }
 
 /**
- * Scarica i geojson degli overlay (dal cron). Vero se tutti sono aggiornati; un errore lascia le aree di prima di
- * quell'overlay e lo scrive nel log.
+ * Controlla i geojson degli overlay con richieste condizionali, tutte insieme (wmwp_live_get_many()). Vero se tutti sono
+ * aggiornati; un errore lascia le aree di prima di quell'overlay e lo scrive nel log. Con tutti 304 (o errori) non legge
+ * né scrive le geometrie.
  */
 function wmwp_app_overlays_refresh(): bool {
 	$config = wmwp_app_config();
 	if ( null === $config ) {
 		return false;
 	}
-	$stored  = (array) get_option( WMWP_APP_OVERLAYS_OPTION, [] );
-	$out     = [];
-	$ok      = true;
-	$changed = false;
 	// Si tengono solo le aree dei layer dell'app: se `MAP.layers` cambia, i file si riscaricano per intero
 	$allowed = array_keys( wmwp_app_layer_names( $config ) );
 	$layers  = md5( implode( ',', $allowed ) );
-	foreach ( wmwp_app_overlay_urls( $config ) as $url ) {
-		$prev    = is_array( $stored[ $url ] ?? null ) && $layers === ( $stored[ $url ]['layers'] ?? '' ) ? $stored[ $url ] : null;
-		$headers = [];
-		if ( '' !== (string) ( $prev['etag'] ?? '' ) ) {
-			$headers['If-None-Match'] = (string) $prev['etag'];
+	// Due overlay con lo stesso file sono un file solo: la copia e i validatori stanno per indirizzo
+	$urls    = array_values( array_unique( wmwp_app_overlay_urls( $config ) ) );
+	$stored  = null;
+	$state   = get_option( WMWP_APP_OVERLAY_STATE_OPTION, null );
+	if ( ! is_array( $state ) ) {
+		// Prima volta dopo l'aggiornamento: i validatori dalla copia con le geometrie
+		$stored = (array) get_option( WMWP_APP_OVERLAYS_OPTION, [] );
+		$state  = wmwp_app_overlay_state( $stored );
+	}
+	$prevs = [];
+	foreach ( $urls as $url ) {
+		$prevs[ $url ] = is_array( $state[ $url ] ?? null ) && $layers === ( $state[ $url ]['layers'] ?? '' ) ? $state[ $url ] : null;
+	}
+	// Tutti i geojson insieme (review finale): la pagina aspetta il più lento, non la somma
+	$responses = wmwp_live_get_many( $prevs );
+	$failed    = [];
+	$quiet     = array_keys( $state ) === $urls;
+	foreach ( $urls as $url ) {
+		$prev = $prevs[ $url ];
+		$code = $responses[ $url ]['code'];
+		if ( 200 !== $code && 304 !== $code ) {
+			$failed[] = $url . ' (' . wmwp_live_error_text( $responses[ $url ] ) . ')';
 		}
-		if ( '' !== (string) ( $prev['last_modified'] ?? '' ) ) {
-			$headers['If-Modified-Since'] = (string) $prev['last_modified'];
+		// Con la copia, tutto quello che non è un 200 (304, errore di rete, file tolto dal bucket) lascia le aree di
+		// prima: le geometrie non servono
+		$quiet = $quiet && null !== $prev && 200 !== $code;
+	}
+	if ( $quiet ) {
+		if ( null !== $stored ) {
+			// Validatori presi dalla copia con le geometrie: da qui in poi bastano quelli dell'option piccola
+			update_option( WMWP_APP_OVERLAY_STATE_OPTION, $state, false );
 		}
-		$response = wp_remote_get(
-			wmwp_server_url( $url ),
-			[
-				'timeout' => WMWP_APP_OVERLAYS_TIMEOUT,
-				'headers' => $headers,
-			]
-		);
-		$code     = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
+		if ( $failed ) {
+			error_log( 'WP Package: geojson degli overlay non disponibili: ' . implode( ', ', $failed ) . '; restano le aree di prima' );
+			return false;
+		}
+		return true;
+	}
+	$stored  = $stored ?? (array) get_option( WMWP_APP_OVERLAYS_OPTION, [] );
+	$out     = [];
+	$ok      = true;
+	$changed = false;
+	foreach ( $urls as $url ) {
+		$prev     = is_array( $stored[ $url ] ?? null ) && $layers === ( $stored[ $url ]['layers'] ?? '' ) ? $stored[ $url ] : null;
+		$response = $responses[ $url ];
+		$code     = $response['code'];
 		if ( 304 === $code && null !== $prev ) {
 			$out[ $url ] = $prev;
 			continue;
 		}
-		$body = 200 === $code ? wp_remote_retrieve_body( $response ) : '';
+		$body = 200 === $code ? $response['body'] : '';
 		// Un file senza `layer_id` (sul dev «Aree no caccia», 5,3 MB) non si decodifica: non ha aree utili, e decodificarlo
 		// costa decine di MB di memoria
 		$collection = 200 === $code ? ( false === strpos( $body, '"layer_id"' ) ? [ 'features' => [] ] : json_decode( $body, true ) ) : null;
 		$body       = '';
 		if ( ! is_array( $collection ) ) {
-			error_log( 'WP Package: geojson dell\'overlay non disponibile da ' . $url . ' (' . ( is_wp_error( $response ) ? $response->get_error_message() : 'HTTP ' . $code ) . '), restano le aree di prima' );
+			error_log( 'WP Package: geojson dell\'overlay non disponibile da ' . $url . ' (' . wmwp_live_error_text( $response ) . '), restano le aree di prima' );
 			$ok = false;
 			// Restano le aree di prima, anche se MAP.layers è cambiato: i filtri mostrano solo quelle dei layer dell'app
 			if ( is_array( $stored[ $url ] ?? null ) ) {
@@ -187,8 +215,8 @@ function wmwp_app_overlays_refresh(): bool {
 		$collection  = null;
 		$changed     = $changed || ( $stored[ $url ]['areas'] ?? null ) !== $areas;
 		$out[ $url ] = [
-			'etag'          => (string) wp_remote_retrieve_header( $response, 'etag' ),
-			'last_modified' => (string) wp_remote_retrieve_header( $response, 'last-modified' ),
+			'etag'          => $response['etag'],
+			'last_modified' => $response['last_modified'],
 			'layers'        => $layers,
 			'areas'         => $areas,
 		];
@@ -196,12 +224,54 @@ function wmwp_app_overlays_refresh(): bool {
 	$changed = $changed || array_keys( $stored ) !== array_keys( $out );
 	update_option( WMWP_APP_OVERLAYS_OPTION, $out, false );
 	update_option( WMWP_APP_OVERLAY_LAYERS_OPTION, wmwp_app_overlay_layer_ids( $out ), false );
+	// Un overlay mai letto che non risponde entra nello stato senza validatori: se alla pagina dopo non risponde ancora,
+	// la pagina non legge le geometrie (review interna di oc:9128). Lo stato segue l'ordine del config.json
+	$state = [];
+	$known = wmwp_app_overlay_state( $out );
+	foreach ( $urls as $url ) {
+		$state[ $url ] = $known[ $url ] ?? [
+			'etag'          => '',
+			'last_modified' => '',
+			'layers'        => $layers,
+		];
+	}
+	update_option( WMWP_APP_OVERLAY_STATE_OPTION, $state, false );
 	if ( $changed ) {
 		wmwp_poi_layers_compute();
 	}
 	// Overlay salvati: chi usa le geometrie (la mappa delle aree, oc:9005) le prepara qui, dove si sono appena lette
 	do_action( 'wmwp_app_overlays_saved', $out, $changed );
 	return $ok;
+}
+
+/**
+ * Validatori di ogni overlay della copia con le geometrie, per indirizzo.
+ *
+ * @param array<string, mixed> $overlays Copia degli overlay (WMWP_APP_OVERLAYS_OPTION).
+ * @return array<string, array{etag: string, last_modified: string, layers: string}>
+ */
+function wmwp_app_overlay_state( array $overlays ): array {
+	$state = [];
+	foreach ( $overlays as $url => $overlay ) {
+		$state[ (string) $url ] = [
+			'etag'          => (string) ( $overlay['etag'] ?? '' ),
+			'last_modified' => (string) ( $overlay['last_modified'] ?? '' ),
+			'layers'        => (string) ( $overlay['layers'] ?? '' ),
+		];
+	}
+	return $state;
+}
+
+/**
+ * Nella prima lettura degli overlay di una pagina del front-end, il controllo dei geojson (oc:9128): prima il
+ * config.json, che con un file nuovo li ha già controllati; poi, se nella richiesta non è ancora successo, una
+ * richiesta alla volta (lucchetto), wmwp_app_overlays_refresh(). Altrove non fa niente.
+ */
+function wmwp_app_overlays_sync(): void {
+	if ( null === wmwp_app_config() || ! wmwp_live_allowed() || ! wmwp_live_once( 'overlays' ) ) {
+		return;
+	}
+	wmwp_live_lock( 'wmwp_app_overlays_refresh' );
 }
 
 /**
@@ -249,11 +319,13 @@ function wmwp_app_overlay_layer_ids( array $overlays ): array {
  * @return list<array{id: string, url: string, label: string, label_lang: ?string, areas: list<array{layer_id: int, label: string, label_lang: ?string}>}>
  */
 function wmwp_app_overlays( string $lang ): array {
+	wmwp_app_overlays_sync();
 	$config = wmwp_app_config();
 	if ( null === $config ) {
 		return [];
 	}
-	// L'option piccola degli id; prima del primo giro del cron della 0.6.0 c'è solo la copia con le geometrie
+	// L'option piccola degli id; un sito aggiornato da prima della 0.6.0 ha solo la copia con le geometrie, finché una
+	// pagina non rinnova gli overlay
 	$ids = get_option( WMWP_APP_OVERLAY_LAYERS_OPTION, null );
 	if ( ! is_array( $ids ) ) {
 		$ids = wmwp_app_overlay_layer_ids( (array) get_option( WMWP_APP_OVERLAYS_OPTION, [] ) );
@@ -332,8 +404,7 @@ function wmwp_poi_layers_compute(): void {
  * @return array<int, list<int>>
  */
 function wmwp_poi_layers(): array {
+	wmwp_app_overlays_sync();
 	return (array) get_option( WMWP_POI_LAYERS_OPTION, [] );
 }
 
-// Dopo il config.json (priorità 10), nello stesso giro del cron
-add_action( WMWP_APP_CONFIG_CRON_HOOK, 'wmwp_app_overlays_refresh', 20 );

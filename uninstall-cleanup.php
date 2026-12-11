@@ -39,16 +39,23 @@ if ( ! function_exists( 'wmwp_uninstall_options' ) ) {
 			// copia; gli intervalli scelti sono impostazioni e restano, come le altre
 			'wmwp_data_tracks_at',
 			'wmwp_data_tracks_result',
+			// oc:9128: copia di pois.geojson, validatori degli overlay, lucchetto delle letture dal front-end e la
+			// generazione dei controlli dei dettagli rimasta da una 0.11.0
+			'wmwp_detail_pois_copy_v1',
+			'wmwp_app_overlay_state_v1',
+			'wmwp_live_lock',
+			'wmwp_detail_check_generation',
 		];
 	}
 
 	/**
-	 * Prefissi dei transient del plugin cancellati in ogni sito (oc:9005: overlay delle aree scelto e non trovato).
+	 * Prefissi dei transient del plugin cancellati in ogni sito (oc:9005: overlay delle aree scelto e non trovato;
+	 * oc:9128: copie delle icone, `wmwp_icons` della 0.11.0 e `wmwp_icons_v2`).
 	 *
 	 * @return list<string>
 	 */
 	function wmwp_uninstall_transient_prefixes(): array {
-		return [ 'wmwp_area_map_missing_' ];
+		return [ 'wmwp_area_map_missing_', 'wmwp_icons' ];
 	}
 
 	/** Cancella i transient con un prefisso, valore e scadenza, dalla tabella delle option del sito corrente. */

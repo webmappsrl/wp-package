@@ -4,8 +4,11 @@
  * `/icons-upload` e che usano anche Nova (campo icona dei termini) e l'app. Il tema chiede un'icona con il nome che il
  * JSON dello shard porta in `icon_name` e la mostra con il colore del testo (`fill: currentColor`).
  *
- * Il set pesa circa 1 MB: si scarica solo quando si chiede un nome mai chiesto, e in cache restano solo gli SVG dei
- * nomi già chiesti (un giorno, così un'icona cambiata nel set arriva entro un giorno).
+ * Il set pesa circa 1 MB: si scarica intero solo per un nome mai chiesto, una volta per richiesta, e nella copia restano
+ * solo gli SVG dei nomi già chiesti, con i validatori del file e la versione del plugin (oc:9128). Nella prima icona di
+ * una pagina del front-end la copia si controlla con una richiesta condizionale (includes/live.php): con 304 resta,
+ * con 200 gli SVG di tutti i nomi si ricalcolano. La copia di un'altra versione del plugin vale come mancante: un
+ * rilascio che cambia il calcolo degli SVG vale dalla prima pagina. La scadenza di un giorno serve solo a liberare spazio.
  *
  * @package wp-package
  */
@@ -14,25 +17,25 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-const WMWP_ICONS_CACHE_KEY = 'wmwp_icons';
+// Copia: version, url, etag, last_modified e gli SVG per nome. Chiave nuova: quella di prima (`wmwp_icons`) aveva una
+// scadenza per nome e scade da sola
+const WMWP_ICONS_CACHE_KEY = 'wmwp_icons_v2';
+
+/** Indirizzo del set delle icone dello shard ('' senza AWS). */
+function wmwp_icons_url(): string {
+	$aws = wmwp_configured_api_urls()['aws_api'];
+	return '' !== $aws ? $aws . '/json/icons.json' : '';
+}
 
 /**
  * Icone del set per nome: name => [ 'paths' => list<string>, 'size' => int ]. Legge il formato IcoMoon «set»
  * (`icons[].paths` + `selection[].name`, o `icons[].tags[0]`) e quello vecchio (`icons[].properties.name` +
- * `icons[].icon.paths`). Null se il set non risponde o non si legge.
+ * `icons[].icon.paths`). Null se il JSON non è un set.
  *
  * @return array<string, array{paths: list<string>, size: int}>|null
  */
-function wmwp_icons_set(): ?array {
-	$aws = wmwp_configured_api_urls()['aws_api'];
-	if ( '' === $aws ) {
-		return null;
-	}
-	$response = wp_remote_get( $aws . '/json/icons.json', [ 'timeout' => 10 ] );
-	if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
-		return null;
-	}
-	$data = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+function wmwp_icons_parse( string $body ): ?array {
+	$data = json_decode( $body, true );
 	if ( ! is_array( $data ) || ! is_array( $data['icons'] ?? null ) ) {
 		return null;
 	}
@@ -62,49 +65,110 @@ function wmwp_icons_set(): ?array {
 }
 
 /**
+ * SVG di un'icona del set, decorativo (`aria-hidden`), con il colore del testo.
+ *
+ * @param array{paths: list<string>, size: int} $icon
+ */
+function wmwp_icon_svg_build( array $icon ): string {
+	$size = (int) $icon['size'];
+	$svg  = '<svg class="wmwp-icon" viewBox="0 0 ' . $size . ' ' . $size . '" fill="currentColor" aria-hidden="true" focusable="false">';
+	foreach ( $icon['paths'] as $path ) {
+		$svg .= '<path d="' . esc_attr( $path ) . '"/>';
+	}
+	return $svg . '</svg>';
+}
+
+/**
+ * Copia degli SVG, se è di questa versione del plugin e di questo set; null altrimenti.
+ *
+ * @return array{version: string, url: string, etag: string, last_modified: string, svgs: array<string, string>}|null
+ */
+function wmwp_icons_copy(): ?array {
+	$copy = get_transient( WMWP_ICONS_CACHE_KEY );
+	if ( ! is_array( $copy ) || WMWP_VERSION !== ( $copy['version'] ?? '' ) || wmwp_icons_url() !== ( $copy['url'] ?? '' ) || ! is_array( $copy['svgs'] ?? null ) ) {
+		return null;
+	}
+	return $copy;
+}
+
+/**
+ * Set intero, scaricato al più una volta per richiesta (anche quando non risponde: gli altri nomi della richiesta non
+ * riprovano). Null se non si legge.
+ *
+ * @return array{icons: array<string, array{paths: list<string>, size: int}>, etag: string, last_modified: string}|null
+ */
+function wmwp_icons_full_set(): ?array {
+	if ( ! array_key_exists( 'icons_set', (array) ( $GLOBALS['wmwp_live'] ?? [] ) ) ) {
+		// Il set intero vale anche come controllo della richiesta: le icone dopo non fanno la richiesta condizionale (R9)
+		wmwp_live_once( 'icons' );
+		$GLOBALS['wmwp_live']['icons_set'] = wmwp_icons_set_from( wmwp_live_get( wmwp_icons_url(), null ) );
+	}
+	return $GLOBALS['wmwp_live']['icons_set'];
+}
+
+/**
+ * Set dalla risposta di una lettura: icone e validatori con il 200, null altrimenti.
+ *
+ * @param array{code: int, body: string, etag: string, last_modified: string} $result Risultato di wmwp_live_get().
+ * @return array{icons: array<string, array{paths: list<string>, size: int}>, etag: string, last_modified: string}|null
+ */
+function wmwp_icons_set_from( array $result ): ?array {
+	$icons = 200 === $result['code'] ? wmwp_icons_parse( $result['body'] ) : null;
+	return null === $icons ? null : [
+		'icons'         => $icons,
+		'etag'          => $result['etag'],
+		'last_modified' => $result['last_modified'],
+	];
+}
+
+/**
+ * Scrive la copia con gli SVG dei nomi dati, dal set (stringa vuota per un nome che il set non ha).
+ *
+ * @param list<string>                                                                                    $names
+ * @param array{icons: array<string, array{paths: list<string>, size: int}>, etag: string, last_modified: string} $set
+ * @return array{version: string, url: string, etag: string, last_modified: string, svgs: array<string, string>}
+ */
+function wmwp_icons_store( array $names, array $set ): array {
+	$svgs = [];
+	foreach ( array_unique( $names ) as $name ) {
+		$svgs[ $name ] = isset( $set['icons'][ $name ] ) ? wmwp_icon_svg_build( $set['icons'][ $name ] ) : '';
+	}
+	$copy = [
+		'version'       => WMWP_VERSION,
+		'url'           => wmwp_icons_url(),
+		'etag'          => $set['etag'],
+		'last_modified' => $set['last_modified'],
+		'svgs'          => $svgs,
+	];
+	set_transient( WMWP_ICONS_CACHE_KEY, $copy, DAY_IN_SECONDS );
+	return $copy;
+}
+
+/**
  * SVG di un'icona del set dello shard, decorativo (`aria-hidden`), con il colore del testo; '' se il nome non c'è o il
  * set non risponde. Il nome viene di solito da `icon_name` di un termine nel JSON dello shard.
- *
- * In cache (un transient con tutti i nomi già chiesti) ogni nome ha la sua scadenza: un giorno, un'ora se il set non
- * rispondeva. Il set si scarica al massimo una volta per richiesta: se non risponde, gli altri nomi della stessa
- * richiesta non riprovano.
  */
 function wmwp_icon_svg( string $name ): string {
-	static $set = false;
 	$name = trim( $name );
-	if ( '' === $name ) {
+	if ( '' === $name || '' === wmwp_icons_url() ) {
 		return '';
 	}
-	$cache = get_transient( WMWP_ICONS_CACHE_KEY );
-	$cache = is_array( $cache ) ? $cache : [];
-	$entry = $cache[ $name ] ?? null;
-	if ( is_array( $entry ) && (int) ( $entry['until'] ?? 0 ) > time() ) {
-		return (string) ( $entry['svg'] ?? '' );
-	}
-	// Il set scaricato resta in memoria per la richiesta; si riscarica solo se la cache non ha nessuna voce valida
-	// (scaduta o svuotata). Se non ha risposto, la voce '' appena scritta basta agli altri nomi della richiesta per
-	// non riprovare
-	$now   = time();
-	$valid = array_filter( $cache, fn( $e ) => is_array( $e ) && (int) ( $e['until'] ?? 0 ) > $now );
-	if ( false === $set || ! $valid ) {
-		$set = wmwp_icons_set();
-	}
-	$svg = '';
-	if ( is_array( $set ) && isset( $set[ $name ] ) ) {
-		$size = (int) $set[ $name ]['size'];
-		$svg  = '<svg class="wmwp-icon" viewBox="0 0 ' . $size . ' ' . $size . '" fill="currentColor" aria-hidden="true" focusable="false">';
-		foreach ( $set[ $name ]['paths'] as $path ) {
-			$svg .= '<path d="' . esc_attr( $path ) . '"/>';
+	$copy = wmwp_icons_copy();
+	if ( null !== $copy && wmwp_live_allowed() && wmwp_live_once( 'icons' ) ) {
+		$set = wmwp_icons_set_from( wmwp_live_get( wmwp_icons_url(), $copy ) );
+		if ( null !== $set ) {
+			// Set cambiato: tutti i nomi della copia dal set nuovo, che resta in memoria per i nomi nuovi della pagina
+			$GLOBALS['wmwp_live']['icons_set'] = $set;
+			$copy                              = wmwp_icons_store( array_keys( $copy['svgs'] ), $set );
 		}
-		$svg .= '</svg>';
 	}
-	// Voci scadute fuori, così il transient non cresce con nomi che nessuno chiede più
-	$cache          = $valid;
-	$cache[ $name ] = [
-		'svg'   => $svg,
-		// Un set che risponde vale l'intervallo «Icone» del pannello di aggiornamento (oc:9076, predefinito un giorno)
-		'until' => $now + ( null === $set ? HOUR_IN_SECONDS : ( function_exists( 'wmwp_data_interval' ) ? wmwp_data_interval( 'icons' ) : DAY_IN_SECONDS ) ),
-	];
-	set_transient( WMWP_ICONS_CACHE_KEY, $cache, DAY_IN_SECONDS );
-	return $svg;
+	if ( null !== $copy && array_key_exists( $name, $copy['svgs'] ) ) {
+		return (string) $copy['svgs'][ $name ];
+	}
+	$set = wmwp_icons_full_set();
+	if ( null === $set ) {
+		return '';
+	}
+	$copy = wmwp_icons_store( array_merge( array_keys( $copy['svgs'] ?? [] ), [ $name ] ), $set );
+	return (string) $copy['svgs'][ $name ];
 }

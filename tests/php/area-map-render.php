@@ -1,6 +1,6 @@
 <?php
 /**
- * Test (oc:9005): mappa delle aree di un overlay. wmwp_area_map() disegna le aree dai path preparati dal cron, in
+ * Test (oc:9005): mappa delle aree di un overlay. wmwp_area_map() disegna le aree dai path preparati al rinnovo, in
  * ordine geografico, come pulsanti con lo stato «premuto» (la prima premuta), con la card dell'area scelta, la legenda
  * delle fasce del tema (filter `wmwp_area_map_config`) e l'elenco in un <details>; un'area con 0 percorsi non ha link;
  * i testi del layer escono come testo, con `lang` quando sono nella lingua di ripiego; senza copia delle tracce niente
@@ -12,6 +12,13 @@
 
 if ( ! defined( 'ABSPATH' ) ) {
 	exit;
+}
+
+// Solo nel container locale (oc:9128): i test scrivono nelle option vere del sito, quindi su dev e UAT non partono.
+// WMWP_LOCAL_TESTS=1 lo imposta solo l'ambiente locale (per Forestas `compose.local.yml` di wp-forestas)
+if ( '1' !== getenv( 'WMWP_LOCAL_TESTS' ) ) {
+	echo "FAIL: test non lanciato, manca WMWP_LOCAL_TESTS=1: i test girano solo nel container locale\n";
+	exit( 1 );
 }
 
 $failures = [];
