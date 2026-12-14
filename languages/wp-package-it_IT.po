@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
-"POT-Creation-Date: 2026-12-23T08:03:13+00:00\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpp\n"
+"POT-Creation-Date: 2026-12-29T08:04:23+00:00\n"
 "PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
@@ -82,7 +82,7 @@ msgid "Page"
 msgstr "Pagina"
 
 #: includes/area-pages.php:214 includes/area-pages.php:227
-#: includes/settings.php:286 includes/settings.php:342
+#: includes/reports.php:228 includes/settings.php:286 includes/settings.php:342
 msgid "— Select —"
 msgstr "— Scegli —"
 
@@ -287,11 +287,11 @@ msgstr "I punti di interesse non sono disponibili in questo momento."
 msgid "Trails are not available at the moment."
 msgstr "I percorsi non sono disponibili in questo momento."
 
-#: includes/grid.php:851 assets/js/search.js:1429
+#: includes/grid.php:855 assets/js/search.js:1433
 msgid "Previous page"
 msgstr "Pagina precedente"
 
-#: includes/grid.php:861 assets/js/search.js:1438
+#: includes/grid.php:865 assets/js/search.js:1442
 msgid "Next page"
 msgstr "Pagina successiva"
 
@@ -318,6 +318,164 @@ msgstr "Credits immagine"
 #: includes/photo-credits.php:59
 msgid "Photo credits"
 msgstr "Credits foto"
+
+#: includes/reports-settings.php:87
+msgid "reCAPTCHA did not answer"
+msgstr "reCAPTCHA non ha risposto"
+
+#: includes/reports-settings.php:88
+msgid "reCAPTCHA secret key rejected by Google"
+msgstr "chiave segreta di reCAPTCHA rifiutata da Google"
+
+#: includes/reports-settings.php:89
+msgid "token rejected by the shard"
+msgstr "token rifiutato dallo shard"
+
+#: includes/reports-settings.php:90
+msgid "app or reports API not found on the shard"
+msgstr "app o API delle segnalazioni non trovata sullo shard"
+
+#: includes/reports-settings.php:91
+msgid "files too large for the shard"
+msgstr "file troppo grandi per lo shard"
+
+#: includes/reports-settings.php:92
+msgid "too many requests to the shard"
+msgstr "troppe richieste allo shard"
+
+#: includes/reports-settings.php:93
+msgid "unexpected answer from the shard"
+msgstr "risposta inattesa dello shard"
+
+#. translators: %s: error of the HTTP request to the shard
+#: includes/reports-settings.php:100
+#, php-format
+msgid "the shard did not answer: %s"
+msgstr "lo shard non ha risposto: %s"
+
+#. translators: %s: fields rejected by the shard, for example "data.message, files.photo.0"
+#: includes/reports-settings.php:102
+#, php-format
+msgid "data rejected by the shard: %s"
+msgstr "dati rifiutati dallo shard: %s"
+
+#: includes/reports-settings.php:130
+msgid "A value is saved: leave empty to keep it."
+msgstr "C'è un valore salvato: lascia vuoto per conservarlo."
+
+#: includes/reports-settings.php:131
+msgid "No value saved."
+msgstr "Nessun valore salvato."
+
+#: includes/reports-settings.php:133
+msgid "Reports"
+msgstr "Segnalazioni"
+
+#: includes/reports-settings.php:134
+msgid ""
+"The report form sends to the shard from this server, after the reCAPTCHA v3 "
+"check. Without the token and the keys the form shows that reports are not "
+"available."
+msgstr ""
+"Il form delle segnalazioni invia allo shard da questo server, dopo la "
+"verifica di reCAPTCHA v3. Senza token e chiavi il form dice che le "
+"segnalazioni non sono disponibili."
+
+#: includes/reports-settings.php:137
+msgid "reCAPTCHA site key"
+msgstr "Chiave del sito di reCAPTCHA"
+
+#: includes/reports-settings.php:141
+msgid "reCAPTCHA secret key"
+msgstr "Chiave segreta di reCAPTCHA"
+
+#: includes/reports-settings.php:146
+msgid "Shard token for reports"
+msgstr "Token dello shard per le segnalazioni"
+
+#: includes/reports-settings.php:148
+msgid "It is the WM_REPORTS_CLIENT_TOKEN of the shard."
+msgstr "È il WM_REPORTS_CLIENT_TOKEN dello shard."
+
+#: includes/reports-settings.php:151
+msgid "reCAPTCHA score threshold"
+msgstr "Soglia del punteggio di reCAPTCHA"
+
+#: includes/reports-settings.php:153
+msgid ""
+"Reports with a lower score are rejected. 0.5 is the value Google suggests:"
+msgstr ""
+"Le segnalazioni con un punteggio più basso vengono rifiutate. 0,5 è il "
+"valore suggerito da Google:"
+
+#: includes/reports-settings.php:158
+msgid "Status"
+msgstr "Stato"
+
+#. translators: %s: date and time of the last report sent to the shard
+#: includes/reports-settings.php:161
+#, php-format
+msgid "Last report sent: %s."
+msgstr "Ultima segnalazione inviata: %s."
+
+#: includes/reports-settings.php:163
+msgid "Last report sent: none yet."
+msgstr "Ultima segnalazione inviata: nessuna finora."
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
+#: includes/reports-settings.php:168
+#, php-format
+msgid "Last error: %1$s at %2$s — %3$s."
+msgstr "Ultimo errore: %1$s il %2$s — %3$s."
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
+#: includes/reports-settings.php:168
+msgid "no answer"
+msgstr "nessuna risposta"
+
+#: includes/reports-settings.php:170
+msgid "Last error: none."
+msgstr "Ultimo errore: nessuno."
+
+#: includes/reports-settings.php:172
+msgid "Every error is also written in the PHP log."
+msgstr "Ogni errore è scritto anche nel log di PHP."
+
+#: includes/reports.php:188
+msgid "(optional)"
+msgstr "(facoltativo)"
+
+#. translators: 1: maximum size of the file, for example "10 MB"; 2: allowed formats, for example "JPG, PNG"
+#: includes/reports.php:241
+#, php-format
+msgid "One file, up to %1$s. Formats: %2$s."
+msgstr "Un file, al massimo %1$s. Formati: %2$s."
+
+#. translators: 1: maximum number of files; 2: maximum size of each file, for example "10 MB"; 3: allowed formats
+#: includes/reports.php:243
+#, php-format
+msgid "Up to %1$d files, %2$s each. Formats: %3$s."
+msgstr "Fino a %1$d file, al massimo %2$s ciascuno. Formati: %3$s."
+
+#: includes/reports.php:253
+msgid "Read the policy"
+msgstr "Leggi l'informativa"
+
+#: includes/reports.php:253
+msgid "(opens in a new tab)"
+msgstr "(si apre in una nuova scheda)"
+
+#: includes/reports.php:268
+msgid "Reports are not available at the moment."
+msgstr "Le segnalazioni non sono disponibili in questo momento."
+
+#: includes/reports.php:292
+msgid "JavaScript is required to send a report."
+msgstr "Per inviare una segnalazione serve JavaScript."
+
+#: includes/reports.php:294
+msgid "Send report"
+msgstr "Invia la segnalazione"
 
 #: includes/search-pois.php:656 includes/search.php:155
 msgid "Type"
@@ -579,29 +737,108 @@ msgstr "Percorribilità: %s"
 msgid "(updated on %s)"
 msgstr "(aggiornato il %s)"
 
-#: assets/js/map-embed.js:16 assets/js/search.js:980
+#: assets/js/map-embed.js:16 assets/js/search.js:984
 msgid "The map is not available right now. Please try again later."
 msgstr "La mappa non è disponibile in questo momento. Riprova più tardi."
 
-#: assets/js/map-embed.js:34 assets/js/search.js:930
+#: assets/js/map-embed.js:34 assets/js/search.js:934
 msgid "Zoom in on the map"
 msgstr "Ingrandisci la mappa"
 
-#: assets/js/map-embed.js:35 assets/js/search.js:931
+#: assets/js/map-embed.js:35 assets/js/search.js:935
 msgid "Zoom out of the map"
 msgstr "Riduci la mappa"
 
-#: assets/js/map-embed.js:36 assets/js/search.js:932
+#: assets/js/map-embed.js:36 assets/js/search.js:936
 msgid "Show the map full screen"
 msgstr "Mappa a schermo intero"
 
-#: assets/js/map-embed.js:37 assets/js/search.js:933
+#: assets/js/map-embed.js:37 assets/js/search.js:937
 msgid "Exit full screen"
 msgstr "Esci dallo schermo intero"
 
-#: assets/js/map-embed.js:38 assets/js/search.js:935
+#: assets/js/map-embed.js:38 assets/js/search.js:939
 msgid "Map: arrow keys to move it, + and − to zoom in and out"
 msgstr "Mappa: frecce per spostarla, + e − per ingrandire e ridurre"
+
+#: assets/js/reports.js:101
+msgid "This field is required."
+msgstr "Questo campo è obbligatorio."
+
+#: assets/js/reports.js:103
+msgid "Enter a valid email address, for example name@example.com."
+msgstr "Scrivi un indirizzo email valido, per esempio nome@example.com."
+
+#. translators: %d: maximum number of characters
+#: assets/js/reports.js:106
+msgid "Use at most %d characters."
+msgstr "Usa al massimo %d caratteri."
+
+#. translators: %d: maximum number of files
+#: assets/js/reports.js:109
+msgid "You can attach at most %d files."
+msgstr "Puoi allegare al massimo %d file."
+
+#. translators: %s: maximum size of a file, for example "10 MB"
+#: assets/js/reports.js:112
+msgid "Each file can be at most %s."
+msgstr "Ogni file può pesare al massimo %s."
+
+#. translators: %s: allowed formats, for example "JPG, PNG"
+#: assets/js/reports.js:115
+msgid "Allowed formats: %s."
+msgstr "Formati ammessi: %s."
+
+#: assets/js/reports.js:117
+msgid ""
+"The files together are too large to send: remove some or attach smaller ones."
+msgstr ""
+"I file insieme sono troppo grandi da inviare: togline qualcuno o allega file "
+"più piccoli."
+
+#: assets/js/reports.js:121
+msgid ""
+"A file was not accepted: check that every file is in one of the allowed "
+"formats and is not damaged."
+msgstr ""
+"Un file non è stato accettato: controlla che ogni file sia in uno dei "
+"formati indicati e che non sia danneggiato."
+
+#: assets/js/reports.js:123
+msgid "Please check this field."
+msgstr "Controlla questo campo."
+
+#: assets/js/reports.js:133
+msgid "Sending your report… Do not close or reload the page."
+msgstr "Invio in corso… Non chiudere e non aggiornare la pagina."
+
+#: assets/js/reports.js:135
+msgid "Thank you, your report has been sent."
+msgstr "Grazie, la tua segnalazione è stata inviata."
+
+#. translators: %d: seconds to wait
+#: assets/js/reports.js:139
+msgid "Too many reports are being sent right now. Try again in %d seconds."
+msgstr ""
+"In questo momento arrivano troppe segnalazioni. Riprova fra %d secondi."
+
+#: assets/js/reports.js:141
+msgid "We could not verify your report. Please try again shortly."
+msgstr "Non siamo riusciti a verificare l'invio. Riprova fra poco."
+
+#: assets/js/reports.js:143
+msgid "The files are too large to send: remove some or attach smaller ones."
+msgstr ""
+"I file sono troppo grandi da inviare: togline qualcuno o allega file più "
+"piccoli."
+
+#: assets/js/reports.js:146
+msgid "Some fields need to be corrected."
+msgstr "Alcuni campi sono da correggere."
+
+#: assets/js/reports.js:148
+msgid "The report could not be sent. Please try again later."
+msgstr "Non è stato possibile inviare la segnalazione. Riprova più tardi."
 
 #: assets/js/search.js:391
 msgid "All"
@@ -613,194 +850,194 @@ msgid "Select %s"
 msgstr "Seleziona %s"
 
 #. translators: %s: number and type of results (e.g. 1 trail)
-#: assets/js/search.js:557
+#: assets/js/search.js:561
 msgid "Select %s in this search"
 msgstr "Seleziona %s della ricerca"
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:560
+#: assets/js/search.js:564
 msgid "Select all %s in this search"
 msgstr "Seleziona tutti i %s della ricerca"
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:608
+#: assets/js/search.js:612
 msgid "Download %1$s as %2$s"
 msgstr "Scarica %1$s in %2$s"
 
 #. translators: 1: results ready, 2: number and type of results (e.g. 769 trails)
-#: assets/js/search.js:639
+#: assets/js/search.js:643
 msgid "Preparing the file: %1$s of %2$s"
 msgstr "Preparo il file: %1$s di %2$s"
 
-#: assets/js/search.js:648
+#: assets/js/search.js:652
 msgid "None of the selected results has a route."
 msgstr "Nessuno dei risultati scelti ha un tracciato."
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:653
+#: assets/js/search.js:657
 msgid "File ready: %1$s as %2$s."
 msgstr "File pronto: %1$s in %2$s."
 
 #. translators: %s: number and type of results (e.g. 2 trails)
-#: assets/js/search.js:656
+#: assets/js/search.js:660
 msgid "Not included because they have no route: %s."
 msgstr "Non inclusi perché senza tracciato: %s."
 
-#: assets/js/search.js:662
+#: assets/js/search.js:666
 msgid "The download did not work. Please try again."
 msgstr "Lo scarico non è riuscito. Riprova."
 
-#: assets/js/search.js:697 assets/js/search.js:1494
+#: assets/js/search.js:701 assets/js/search.js:1498
 msgid "Remove all filters"
 msgstr "Togli tutti i filtri"
 
-#: assets/js/search.js:706
+#: assets/js/search.js:710
 msgid "No results."
 msgstr "Nessun risultato."
 
 #. translators: %s: the searched text
-#: assets/js/search.js:709
+#: assets/js/search.js:713
 msgid "No results for “%s”. Check the spelling or try a shorter text."
 msgstr ""
 "Nessun risultato per «%s». Controlla come è scritto o prova con un testo più "
 "breve."
 
 #. translators: 1: result type (e.g. Trails), 2: number of results
-#: assets/js/search.js:719
+#: assets/js/search.js:723
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
-#: assets/js/search.js:722 assets/js/search.js:778 assets/js/search.js:1033
-#: assets/js/search.js:1037
+#: assets/js/search.js:726 assets/js/search.js:782 assets/js/search.js:1037
+#: assets/js/search.js:1041
 msgid "These results are not available right now. Please try again later."
 msgstr ""
 "Questi risultati non sono disponibili in questo momento. Riprova più tardi."
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:731
+#: assets/js/search.js:735
 msgid "See all: %s"
 msgstr "Vedi tutti: %s"
 
-#: assets/js/search.js:860
+#: assets/js/search.js:864
 msgid "Remove from selection"
 msgstr "Togli dalla selezione"
 
-#: assets/js/search.js:860
+#: assets/js/search.js:864
 msgid "Add to selection"
 msgstr "Aggiungi alla selezione"
 
-#: assets/js/search.js:908
+#: assets/js/search.js:912
 msgid "Loading the map"
 msgstr "Carico la mappa"
 
 #. translators: 1: routes loaded so far, 2: routes to load
-#: assets/js/search.js:911
+#: assets/js/search.js:915
 msgid "Loading the routes: %1$s of %2$s"
 msgstr "Carico i tracciati: %1$s di %2$s"
 
-#: assets/js/search.js:934
+#: assets/js/search.js:938
 msgid "Close"
 msgstr "Chiudi"
 
-#: assets/js/search.js:952
+#: assets/js/search.js:956
 msgid "Framed on the area that contains all the results"
 msgstr "Inquadratura sul riquadro che contiene tutti i risultati"
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:956
+#: assets/js/search.js:960
 msgid "%s. The other results are dashed."
 msgstr "%s. Gli altri risultati sono tratteggiati."
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:959
+#: assets/js/search.js:963
 msgid "Framed on the selection: %s. The other results are dashed."
 msgstr ""
 "Inquadratura sulla selezione: %s. Gli altri risultati sono tratteggiati."
 
 #. translators: %s: number of results, e.g. 1 point of interest
-#: assets/js/search.js:963
+#: assets/js/search.js:967
 msgid "Framed on the results. Out of view: %s."
 msgstr "Inquadratura sui risultati. Fuori dalla vista: %s."
 
 #. translators: %s: number of results, e.g. 3 trails
-#: assets/js/search.js:967
+#: assets/js/search.js:971
 msgid "Not on the map because they have no route: %s."
 msgstr "Non sono sulla mappa perché senza tracciato: %s."
 
 #. translators: %s: number of results, e.g. 3 points of interest
-#: assets/js/search.js:970
+#: assets/js/search.js:974
 msgid "Not on the map because they have no position: %s."
 msgstr "Non sono sulla mappa perché senza posizione: %s."
 
 #. translators: %s: number of hours
-#: assets/js/search.js:1087
+#: assets/js/search.js:1091
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] "%s ora"
 msgstr[1] "%s ore"
 
 #. translators: %s: number of minutes
-#: assets/js/search.js:1089
+#: assets/js/search.js:1093
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] "%s minuto"
 msgstr[1] "%s minuti"
 
 #. translators: 1: hours, 2: minutes (e.g. 1 hour and 30 minutes)
-#: assets/js/search.js:1091
+#: assets/js/search.js:1095
 msgid "%1$s and %2$s"
 msgstr "%1$s e %2$s"
 
 #. translators: 1: lower value, 2: upper value (e.g. 4 km, 10 km)
-#: assets/js/search.js:1101
+#: assets/js/search.js:1105
 msgid "from %1$s to %2$s"
 msgstr "da %1$s a %2$s"
 
 #. translators: %s: upper value (e.g. 10 km)
-#: assets/js/search.js:1105
+#: assets/js/search.js:1109
 msgid "up to %s"
 msgstr "fino a %s"
 
 #. translators: %s: lower value (e.g. 4 km)
-#: assets/js/search.js:1109
+#: assets/js/search.js:1113
 msgid "from %s"
 msgstr "da %s"
 
-#: assets/js/search.js:1173
+#: assets/js/search.js:1177
 msgid "Minimum"
 msgstr "Minimo"
 
-#: assets/js/search.js:1173
+#: assets/js/search.js:1177
 msgid "Maximum"
 msgstr "Massimo"
 
-#: assets/js/search.js:1198
+#: assets/js/search.js:1202
 msgid "No minimum"
 msgstr "Nessun minimo"
 
-#: assets/js/search.js:1200
+#: assets/js/search.js:1204
 msgid "No maximum"
 msgstr "Nessun massimo"
 
-#: assets/js/search.js:1376
+#: assets/js/search.js:1380
 msgid "Show less"
 msgstr "Mostra meno"
 
-#: assets/js/search.js:1376
+#: assets/js/search.js:1380
 msgid "Show more"
 msgstr "Mostra di più"
 
 #. translators: %s: page number
-#: assets/js/search.js:1435
+#: assets/js/search.js:1439
 msgid "Page %s"
 msgstr "Pagina %s"
 
-#: assets/js/search.js:1466
+#: assets/js/search.js:1470
 msgid "Active filters:"
 msgstr "Filtri attivi:"
 
 #. translators: 1: filter name (e.g. Activity), 2: filter value (e.g. Mountain bike)
-#: assets/js/search.js:1476
+#: assets/js/search.js:1480
 msgid "Remove filter %1$s: %2$s"
 msgstr "Togli il filtro %1$s: %2$s"
 

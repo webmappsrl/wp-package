@@ -40,6 +40,14 @@ foreach ( [ WMWP_DETAIL_POIS_COPY_OPTION, WMWP_APP_OVERLAY_STATE_OPTION, WMWP_LI
 	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
 }
 $check( in_array( 'wmwp_icons', wmwp_uninstall_transient_prefixes(), true ), 'transient delle icone fra quelli cancellati' );
+// oc:9135: riga di stato delle segnalazioni e i due segreti, chiave segreta di reCAPTCHA e token dello shard; la chiave
+// del sito e la soglia sono impostazioni e restano, come le altre
+foreach ( [ WMWP_REPORTS_STATUS_OPTION, WMWP_OPTION_RECAPTCHA_SECRET, WMWP_OPTION_REPORTS_TOKEN ] as $option ) {
+	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
+}
+$check( ! in_array( WMWP_OPTION_RECAPTCHA_SITE_KEY, $options, true ), 'chiave del sito di reCAPTCHA conservata' );
+$check( in_array( 'wmwp_report_ticket_', wmwp_uninstall_transient_prefixes(), true ), 'lasciapassare delle segnalazioni fra i transient cancellati' );
+$check( in_array( 'wmwp_report_logged_', wmwp_uninstall_transient_prefixes(), true ), 'avvisi dello schema già scritti nel log fra i transient cancellati' );
 
 // Cancellazione per prefisso: via i transient del prefisso (valore e scadenza), restano gli altri
 set_transient( 'wmwp_area_map_missing_testuninstall', 1, 60 );
