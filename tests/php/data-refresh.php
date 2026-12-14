@@ -72,7 +72,8 @@ foreach ( [ 'tracks' => 3600 ] as $id => $default ) {
 	$check( isset( $sources[ $id ] ) && is_callable( $sources[ $id ]['refresh'] ) && is_callable( $sources[ $id ]['last'] ) && in_array( $default, $sources[ $id ]['intervals'], true ), "{$id}: refresh, last e predefinito fra gli ammessi" );
 }
 $check( WMWP_DETAIL_CRON_HOOK === $sources['tracks']['hook'], 'evento dei percorsi' );
-$check( [ 900, 1800, 3600, 7200, 21600, 43200, 86400 ] === $sources['tracks']['intervals'], 'intervalli ammessi dei percorsi' );
+// oc:9135: anche 1 e 5 minuti
+$check( [ 60, 300, 900, 1800, 3600, 7200, 21600, 43200, 86400 ] === $sources['tracks']['intervals'], 'intervalli ammessi dei percorsi' );
 $theme_runs   = 0;
 $theme_source = function ( array $list ) use ( &$theme_runs ): array {
 	$list['test-theme'] = [
@@ -195,7 +196,7 @@ if ( $admins ) {
 	$check( false === strpos( $forms, 'options.php' ) && count( wmwp_data_sources() ) <= substr_count( $forms, 'name="_wpnonce"' ), 'pulsanti fuori dal form delle impostazioni, con nonce' );
 	$check( null === wmwp_data_refresh_request( 'test-theme', 'nonce-sbagliato' ) && 0 === $theme_runs, 'nonce sbagliato: nessun aggiornamento' );
 	$check( 'ok' === ( wmwp_data_refresh_request( 'test-theme', wp_create_nonce( 'wmwp_data_refresh_test-theme' ) )['status'] ?? '' ) && 1 === $theme_runs, 'nonce giusto: aggiornato' );
-	$check( [ 'tracks' => 900, 'test-theme' => 900 ] === wmwp_data_sanitize_intervals( [ 'tracks' => 1, 'test-theme' => 1000, 'details' => 60, 'altro' => 5 ] ), 'salvataggio: solo dati conosciuti, al più vicino ammesso' );
+	$check( [ 'tracks' => 60, 'test-theme' => 900 ] === wmwp_data_sanitize_intervals( [ 'tracks' => 1, 'test-theme' => 1000, 'details' => 60, 'altro' => 5 ] ), 'salvataggio: solo dati conosciuti, al più vicino ammesso' );
 	$notice = wmwp_data_notice_html( [ 'id' => 'tracks', 'status' => 'error', 'message' => 'Motivo.', 'at' => time() ] );
 	$check( false !== strpos( $notice, 'notice-error' ) && false !== strpos( $notice, 'role="alert"' ) && false !== strpos( $notice, 'Motivo.' ), 'avviso di errore annunciato' );
 } else {

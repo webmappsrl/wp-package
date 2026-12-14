@@ -46,9 +46,8 @@ function wmwp_data_sources(): array {
 			'description' => __( 'Lists, search, detail page addresses and home page counts.', 'wp-package' ),
 			'hook'        => WMWP_DETAIL_CRON_HOOK,
 			'default'     => HOUR_IN_SECONDS,
-			// Non meno di 15 minuti: lo scarto delle liste a metà conta i giri, e giri fitti durante il reset notturno
-			// dello shard accetterebbero una lista a metà in pochi minuti
-			'intervals'   => [ 900, 1800, 3600, 7200, 21600, 43200, 86400 ],
+			// Da 1 minuto (oc:9135): un percorso nuovo compare presto nelle liste e nella select delle segnalazioni
+			'intervals'   => [ 60, 300, 900, 1800, 3600, 7200, 21600, 43200, 86400 ],
 			'refresh'     => 'wmwp_data_refresh_tracks',
 			'last'        => fn(): ?int => (int) get_option( WMWP_DATA_TRACKS_AT_OPTION, 0 ) ?: null,
 		],

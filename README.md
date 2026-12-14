@@ -31,7 +31,7 @@ e «Aggiorna ora»:
 
 | Dato | Cosa riguarda | Predefinito | Intervalli |
 |---|---|---|---|
-| `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 15 minuti a 24 ore |
+| `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 1 minuto a 24 ore |
 
 - Gli intervalli scelti stanno nell'option `wmwp_data_intervals`; i dati con un evento li pianifica il plugin su
   `init` con le ricorrenze `wmwp_every_<secondi>`, lasciando gli eventi singoli dello stesso hook. Un tema aggiunge le
@@ -75,7 +75,8 @@ suo).
 - Al primo caricamento della 0.12.0 l'evento `wmwp_app_config_refresh` della 0.11.0 si toglie da solo, con le option
   `wmwp_app_config_failed_at` e `wmwp_detail_check_generation`.
 
-Perché i percorsi partono da 15 minuti e perché config, overlay, icone e dettagli non hanno più una riga:
+Come lo scarto delle liste a metà si comporta con i giri brevi e perché config, overlay, icone e dettagli non hanno più
+una riga:
 [docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md](docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md).
 
 ## Ricerca
@@ -281,6 +282,49 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
   elementi senza `res` si scartano. Leggono il `config.json` di `wmwp_app_config()`: senza copia o senza `HOME` nessun box. Quali box
   usare e come disegnarli lo decide il tema.
 
+## Segnalazioni
+
+Lo shortcode `[wmwp_report_form id="<form_id>"]` (oc:9135, `includes/reports.php`) costruisce il form delle
+segnalazioni dallo schema del `config.json` dell'app (`APP.report_form`, che lo shard pubblica solo con
+`OPTIONS.reports_enabled` e uno schema non vuoto) e lo invia allo shard dal server di WordPress
+(`api/app/<app>/reports`), con il token del sito. Senza il form nello schema, o senza token e chiavi, al suo posto c'è
+«Reports are not available at the moment.».
+
+- **Campi.** Un controllo per tipo (`text`, `textarea`, `email`, `select`, `reportable`, `file`, `checkbox`), con
+  etichetta, voci e link nella lingua della pagina (poi italiano, poi la prima disponibile), «(optional)» sui campi non
+  obbligatori, `maxlength` 255 e 10000 come l'API. Chiavi facoltative di ogni campo che lo schema dello shard non
+  definisce ma accetta: `placeholder` (testo o oggetto per lingua) e `autocomplete` (un token HTML, per esempio
+  `address-level2`); `email` ha sempre `autocomplete="email"`. Un tipo sconosciuto, o un `reportable` che non sia
+  `ec_track`, si salta e si scrive nel log.
+- **Percorso.** Il campo `reportable` con `model: ec_track` è una select dei percorsi della copia delle tracce, in ordine
+  del nome mostrato, solo quelli con uno dei termini di `filter` (`taxonomy` è una famiglia di `terms`, o `activities`).
+  Si precompila con `?<name del campo>=<id>`: `wmwp_report_prefill_url( $page_url, $form_id, $id )` costruisce
+  l'indirizzo, per esempio dal dettaglio di un percorso.
+- **File.** Limiti dello schema (`accept`, `max_files`, `max_size_kb`), mai oltre quelli dello shard (9 estensioni,
+  20480 KB, 5 file in tutto) né oltre `upload_max_filesize` del PHP di WordPress; il totale si controlla con
+  `post_max_size`. Formati, numero e peso sono scritti sotto il campo.
+- **Invio in due passi.** `POST wmwp/v1/reports/verify` (`form_id`, `token`) verifica il biglietto di reCAPTCHA v3 con
+  Google (successo, soglia, azione `report`, dominio del sito) e risponde con un lasciapassare monouso di 15 minuti;
+  `POST wmwp/v1/reports` (multipart: `form_id`, `ticket`, `data[…]`, `files[…][]`) lo consuma e inoltra allo shard solo
+  i campi dello schema. Esiti (`status`): `sent`, `invalid` (con `errors` per nome del campo), `too_large`, `captcha`,
+  `busy` (con `retry_after`, da `Retry-After` dello shard) ed `error`. Un 422 su un campo che il form non ha fa rileggere
+  il `config.json`.
+- **Nel browser** (`assets/js/reports.js`): errori accanto ai campi, biglietto chiesto solo al clic, «Sending your
+  report… Do not close or reload the page.» annunciato, conferma in `role="status"` senza spostare il focus, dati conservati negli errori. Ogni campo
+  nasce con `aria-invalid="false"` (senza, Safari annuncia «dati non validi» sui campi obbligatori vuoti); con
+  `invalid` gli errori vanno sui campi e il focus sul primo, senza avviso in `role="alert"`, che ne coprirebbe la
+  lettura; gli altri esiti vanno nell'avviso. Senza
+  JavaScript il pulsante resta disattivato e un `<noscript>` lo spiega. Lo stile di base (`assets/css/reports.css`) dà
+  solo la disposizione: colori e caratteri li dà il tema con le classi `wmwp-report-*`.
+- **Impostazioni** (Impostazioni → WP Package, sezione «Reports», `includes/reports-settings.php`): chiave del sito e
+  chiave segreta di reCAPTCHA, token dello shard (il suo `WM_REPORTS_CLIENT_TOKEN`), soglia del punteggio (predefinita
+  0.5, il valore suggerito da Google). I campi segreti non mostrano il valore salvato e, lasciati vuoti, lo conservano.
+  La riga di stato mostra l'ultimo invio riuscito e l'ultimo errore (codice, ora, motivo breve; 0 = nessuna risposta),
+  che va anche nel log.
+- **In locale** la variabile d'ambiente `WMWP_LOCAL_SKIP_RECAPTCHA=1`, impostata solo dal compose locale del sito, fa
+  saltare la verifica di reCAPTCHA: serve solo il token.
+- **Per il tema:** `wmwp_reports_available( $form_id )` dice se il form c'è, per nascondere i punti di ingresso.
+
 ## Interfaccia pubblica
 
 Fino alla 1.0 può cambiare (vedi sopra). Tutto ciò che non è in questo elenco è interno.
@@ -441,6 +485,9 @@ risponde».
 
 Pagine delle aree (oc:9120): **`wmwp_area_page_rows`** (righe pagina ↔ overlay imposte dal tema),
 **`wmwp_area_meta`** (meta della pagina di un'area, come `wmwp_detail_meta`).
+
+Segnalazioni (oc:9135): **`wmwp_report_form_html`** (`$html`, `$form_id`) — markup finale dello shortcode
+`[wmwp_report_form]`, anche il testo «non disponibili».
 
 Mappa delle aree, conteggi e POI scelti dal tema (oc:9005; vedi le due sezioni sopra): **`wmwp_area_map_config`**
 (fasce, link, `card_tag`, `count_detail`, `list_help`), **`wmwp_tracks_count_rules`** (regole che mettono una traccia in
@@ -781,7 +828,8 @@ Testi di base in inglese, traduzione italiana in `languages/`. Per rigenerarle c
 `node --test tests/js/*.test.js` prova la logica pura della ricerca (slider compresi), la source `tracks`, la source delle griglie
 (`source-grid-tracks.test.js`) e la source `pois` (`source-pois.test.js`; in una finestra finta, con
 l'API finta), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa e la conversione in
-GPX, KML e GeoJSON (Node 18 o successivo; con Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
+GPX, KML e GeoJSON, e i controlli e i testi del form delle segnalazioni (`reports.test.js`) (Node 18 o successivo; con
+Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
 Con WP-CLI, dalla cartella di WordPress: `wp eval-file <plugin>/tests/php/shards-fallback.php` prova la
 configurazione degli shard con wm-types che non risponde, `map-tiles.php` la carta di base e i colori dei layer letti
 dal `config.json` dell'app (risposte finte), `search-params.php` i nomi dei parametri e delle chiavi dei filtri che
@@ -799,7 +847,9 @@ host, richieste in parallelo vere sui file di prova serviti dal sito; oc:9128),
 `HOME`, `app-filters.php` i
 filtri dal `config.json`, `app-overlays.php`
 aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
-`tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
+`tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `reports-settings.php`,
+`reports-form.php`, `reports-submit.php` e `http-post.php` le segnalazioni (impostazioni e riga di stato, schema e
+markup, verifica e invio con Google e shard finti, POST multipart; dati di prova in `reports-fixture.php`; oc:9135), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018), `area-pages-rows.php`, `area-pages-route.php` e `area-pages-seo.php` le pagine
 delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9120), con i dati di prova di
 `area-pages-fixture.php`, che usa anche `grid-render.php` per la griglia fissata su un'area: girano sul sito vero,

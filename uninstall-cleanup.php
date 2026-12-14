@@ -45,17 +45,23 @@ if ( ! function_exists( 'wmwp_uninstall_options' ) ) {
 			'wmwp_app_overlay_state_v1',
 			'wmwp_live_lock',
 			'wmwp_detail_check_generation',
+			// oc:9135: ultimo invio e ultimo errore delle segnalazioni, e i due segreti, che non devono restare nei dump
+			// del database dopo l'eliminazione; chiave del sito di reCAPTCHA e soglia sono impostazioni e restano
+			'wmwp_reports_status',
+			'wmwp_recaptcha_secret_key',
+			'wmwp_reports_token',
 		];
 	}
 
 	/**
 	 * Prefissi dei transient del plugin cancellati in ogni sito (oc:9005: overlay delle aree scelto e non trovato;
-	 * oc:9128: copie delle icone, `wmwp_icons` della 0.11.0 e `wmwp_icons_v2`).
+	 * oc:9128: copie delle icone, `wmwp_icons` della 0.11.0 e `wmwp_icons_v2`; oc:9135: lasciapassare delle
+	 * segnalazioni e avvisi dello schema già scritti nel log).
 	 *
 	 * @return list<string>
 	 */
 	function wmwp_uninstall_transient_prefixes(): array {
-		return [ 'wmwp_area_map_missing_', 'wmwp_icons' ];
+		return [ 'wmwp_area_map_missing_', 'wmwp_icons', 'wmwp_report_ticket_', 'wmwp_report_logged_' ];
 	}
 
 	/** Cancella i transient con un prefisso, valore e scadenza, dalla tabella delle option del sito corrente. */

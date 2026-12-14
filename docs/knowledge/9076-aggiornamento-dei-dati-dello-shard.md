@@ -25,10 +25,9 @@
 - **WP-Cron gira solo con le visite.** Con poco traffico (dev, UAT) «ogni quanto» è un minimo, non un ritmo: il
   pannello mostra il prossimo giro, e «Aggiorna ora» resta la strada diretta. Il pulsante copia quello che lo shard ha
   già pubblicato: file e indice li scrivono le code dello shard dopo il salvataggio in Nova.
-- **Percorsi al minimo ogni 15 minuti.** Lo scarto delle liste a metà conta i giri: una lista con un tipo sotto la metà
-  di prima si scarta, e dopo `WMWP_DETAIL_MAX_REJECTS` (2) scarti di fila la volta dopo si accetta, perché il calo può
-  essere vero. Con giri da 5 minuti, durante il reset notturno dello shard una lista a metà passerebbe in un quarto
-  d'ora.
+- **Percorsi da 1 minuto a 24 ore** (oc:9135). Lo scarto delle liste a metà conta i giri: una lista con un tipo sotto
+  la metà di prima si scarta, e dopo `WMWP_DETAIL_MAX_REJECTS` (2) scarti di fila la volta dopo si accetta, perché il
+  calo può essere vero. Con giri da 1 minuto un calo vero arriva sul sito al terzo giro, dopo circa 3 minuti.
 - **«Aggiorna ora» non accetta mai una lista a metà.** Per un clic lo scarto vale sempre e non conta fra gli scarti di
   fila (`wmwp_detail_index_rebuild( …, $manual = true )`), e l'attesa di 5 minuti fra due ricostruzioni non vale. Un
   dato si aggiorna una volta alla volta: un secondo clic, o un giro di WP-Cron in corso, risponde «già in corso».
@@ -65,6 +64,9 @@
   overlay ogni ora da WP-Cron, il dettaglio con una cache breve di 60 secondi (e una generazione dei controlli,
   `wmwp_detail_check_generation`, che «Aggiorna ora» faceva crescere), le icone con una cache di un giorno per nome.
   La 0.12.0 toglie da sé l'evento `wmwp_app_config_refresh` e quell'option al primo caricamento.
+- **Percorsi al minimo ogni 15 minuti** (da oc:9076 a oc:9135, superato): il minimo allungava il tempo dopo cui una
+  lista a metà passa gli scarti di fila. Da oc:9135 i percorsi ammettono anche 1 e 5 minuti, perché un percorso nuovo
+  compaia presto nelle liste e nella select delle segnalazioni.
 - **Tornare a una versione del plugin di prima** lascia l'evento delle tracce con l'intervallo scelto: `wp cron event
   delete wmwp_detail_refresh_index`, e la versione di prima lo ripianifica ogni ora insieme a quello del `config.json`
   (README).

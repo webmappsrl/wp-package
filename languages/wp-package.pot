@@ -2,14 +2,14 @@
 # This file is distributed under the GPL2.
 msgid ""
 msgstr ""
-"Project-Id-Version: WP Package 0.12.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
+"Project-Id-Version: WP Package 0.13.0\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package-dev\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-11T12:10:07+00:00\n"
+"POT-Creation-Date: 2026-12-14T18:54:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
@@ -79,6 +79,7 @@ msgstr ""
 
 #: includes/area-pages.php:214
 #: includes/area-pages.php:227
+#: includes/reports.php:228
 #: includes/settings.php:286
 #: includes/settings.php:342
 msgid "— Select —"
@@ -113,43 +114,43 @@ msgstr ""
 msgid "Lists, search, detail page addresses and home page counts."
 msgstr ""
 
-#: includes/data-refresh.php:181
+#: includes/data-refresh.php:180
 msgid "Unknown data."
 msgstr ""
 
-#: includes/data-refresh.php:188
+#: includes/data-refresh.php:187
 msgid "An update of this data is already running."
 msgstr ""
 
-#: includes/data-refresh.php:222
+#: includes/data-refresh.php:221
 msgid "Another rebuild of the tracks and points of interest is running: try again in a minute."
 msgstr ""
 
-#: includes/data-refresh.php:267
+#: includes/data-refresh.php:266
 msgid "You are not allowed to update this data."
 msgstr ""
 
-#: includes/data-refresh.php:312
+#: includes/data-refresh.php:311
 #, php-format
 msgid "%1$s: updated at %2$s."
 msgstr ""
 
-#: includes/data-refresh.php:313
+#: includes/data-refresh.php:312
 #, php-format
 msgid "%1$s: already updating (%2$s)."
 msgstr ""
 
-#: includes/data-refresh.php:314
+#: includes/data-refresh.php:313
 #, php-format
 msgid "%1$s: not updated (%2$s)."
 msgstr ""
 
-#: includes/data-refresh.php:338
+#: includes/data-refresh.php:337
 msgid "Never"
 msgstr ""
 
 #. translators: %d: minutes
-#: includes/data-refresh.php:348
+#: includes/data-refresh.php:347
 #, php-format
 msgid "%d minute"
 msgid_plural "%d minutes"
@@ -157,80 +158,80 @@ msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: hours
-#: includes/data-refresh.php:352
+#: includes/data-refresh.php:351
 #, php-format
 msgid "%d hour"
 msgid_plural "%d hours"
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/data-refresh.php:365
+#: includes/data-refresh.php:364
 msgid "Shard data updates"
 msgstr ""
 
-#: includes/data-refresh.php:366
+#: includes/data-refresh.php:365
 msgid "The site keeps a copy of these data from the shard. «Update now» copies what the shard has already published: a change just saved in Nova may not be there yet, until the shard has processed it."
 msgstr ""
 
-#: includes/data-refresh.php:367
+#: includes/data-refresh.php:366
 msgid "Scheduled updates run when someone visits the site (WP-Cron): with little traffic they can run later than the interval."
 msgstr ""
 
-#: includes/data-refresh.php:377
+#: includes/data-refresh.php:376
 #, php-format
 msgid "Every %s"
 msgstr ""
 
-#: includes/data-refresh.php:380
+#: includes/data-refresh.php:379
 msgid "Update now"
 msgstr ""
 
-#: includes/data-refresh.php:383
+#: includes/data-refresh.php:382
 #, php-format
 msgid "Last good copy: %1$s. Next update: %2$s."
 msgstr ""
 
-#: includes/data-refresh.php:383
+#: includes/data-refresh.php:382
 msgid "not scheduled"
 msgstr ""
 
-#: includes/data-refresh.php:385
+#: includes/data-refresh.php:384
 msgid "Read at each visit: the interval is how long the copy is kept."
 msgstr ""
 
-#: includes/data-refresh.php:387
+#: includes/data-refresh.php:386
 #, php-format
 msgid "Last good copy: %s."
 msgstr ""
 
-#: includes/data-refresh.php:392
+#: includes/data-refresh.php:391
 msgid "The saved value is not allowed: the nearest allowed one is used."
 msgstr ""
 
-#: includes/detail-index.php:782
+#: includes/detail-index.php:786
 msgid "The shard did not answer: the previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:789
+#: includes/detail-index.php:793
 msgid "The new list was discarded: the keys of the items changed (shard API changed). The previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:795
+#: includes/detail-index.php:799
 msgid "The history of the addresses could not be read: the previous copy is kept."
 msgstr ""
 
-#: includes/detail-index.php:825
+#: includes/detail-index.php:829
 msgid "The shard returned no items: the previous copy is kept."
 msgstr ""
 
 #. translators: 1: type of item, 2: items in the new list, 3: items before
-#: includes/detail-index.php:837
+#: includes/detail-index.php:841
 #, php-format
 msgid "The new list was discarded: %1$s %2$d against %3$d before (half a list, for example while the shard is reloading). The previous copy is kept."
 msgstr ""
 
 #. translators: %d: number of items
-#: includes/detail-index.php:847
+#: includes/detail-index.php:851
 #, php-format
 msgid "%d items."
 msgstr ""
@@ -266,17 +267,166 @@ msgstr ""
 msgid "Next page"
 msgstr ""
 
-#: includes/map.php:186
+#: includes/map.php:187
 #: templates/search.php:51
 msgid "Map"
 msgstr ""
 
-#: includes/map.php:239
+#: includes/map.php:240
 msgid "Start"
 msgstr ""
 
-#: includes/map.php:240
+#: includes/map.php:241
 msgid "Finish"
+msgstr ""
+
+#: includes/reports-settings.php:87
+msgid "reCAPTCHA did not answer"
+msgstr ""
+
+#: includes/reports-settings.php:88
+msgid "reCAPTCHA secret key rejected by Google"
+msgstr ""
+
+#: includes/reports-settings.php:89
+msgid "token rejected by the shard"
+msgstr ""
+
+#: includes/reports-settings.php:90
+msgid "app or reports API not found on the shard"
+msgstr ""
+
+#: includes/reports-settings.php:91
+msgid "files too large for the shard"
+msgstr ""
+
+#: includes/reports-settings.php:92
+msgid "too many requests to the shard"
+msgstr ""
+
+#: includes/reports-settings.php:93
+msgid "unexpected answer from the shard"
+msgstr ""
+
+#. translators: %s: error of the HTTP request to the shard
+#: includes/reports-settings.php:100
+#, php-format
+msgid "the shard did not answer: %s"
+msgstr ""
+
+#. translators: %s: fields rejected by the shard, for example "data.message, files.photo.0"
+#: includes/reports-settings.php:102
+#, php-format
+msgid "data rejected by the shard: %s"
+msgstr ""
+
+#: includes/reports-settings.php:130
+msgid "A value is saved: leave empty to keep it."
+msgstr ""
+
+#: includes/reports-settings.php:131
+msgid "No value saved."
+msgstr ""
+
+#: includes/reports-settings.php:133
+msgid "Reports"
+msgstr ""
+
+#: includes/reports-settings.php:134
+msgid "The report form sends to the shard from this server, after the reCAPTCHA v3 check. Without the token and the keys the form shows that reports are not available."
+msgstr ""
+
+#: includes/reports-settings.php:137
+msgid "reCAPTCHA site key"
+msgstr ""
+
+#: includes/reports-settings.php:141
+msgid "reCAPTCHA secret key"
+msgstr ""
+
+#: includes/reports-settings.php:146
+msgid "Shard token for reports"
+msgstr ""
+
+#: includes/reports-settings.php:148
+msgid "It is the WM_REPORTS_CLIENT_TOKEN of the shard."
+msgstr ""
+
+#: includes/reports-settings.php:151
+msgid "reCAPTCHA score threshold"
+msgstr ""
+
+#: includes/reports-settings.php:153
+msgid "Reports with a lower score are rejected. 0.5 is the value Google suggests:"
+msgstr ""
+
+#: includes/reports-settings.php:158
+msgid "Status"
+msgstr ""
+
+#. translators: %s: date and time of the last report sent to the shard
+#: includes/reports-settings.php:161
+#, php-format
+msgid "Last report sent: %s."
+msgstr ""
+
+#: includes/reports-settings.php:163
+msgid "Last report sent: none yet."
+msgstr ""
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
+#: includes/reports-settings.php:168
+#, php-format
+msgid "Last error: %1$s at %2$s — %3$s."
+msgstr ""
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
+#: includes/reports-settings.php:168
+msgid "no answer"
+msgstr ""
+
+#: includes/reports-settings.php:170
+msgid "Last error: none."
+msgstr ""
+
+#: includes/reports-settings.php:172
+msgid "Every error is also written in the PHP log."
+msgstr ""
+
+#: includes/reports.php:188
+msgid "(optional)"
+msgstr ""
+
+#. translators: 1: maximum size of the file, for example "10 MB"; 2: allowed formats, for example "JPG, PNG"
+#: includes/reports.php:241
+#, php-format
+msgid "One file, up to %1$s. Formats: %2$s."
+msgstr ""
+
+#. translators: 1: maximum number of files; 2: maximum size of each file, for example "10 MB"; 3: allowed formats
+#: includes/reports.php:243
+#, php-format
+msgid "Up to %1$d files, %2$s each. Formats: %3$s."
+msgstr ""
+
+#: includes/reports.php:253
+msgid "Read the policy"
+msgstr ""
+
+#: includes/reports.php:253
+msgid "(opens in a new tab)"
+msgstr ""
+
+#: includes/reports.php:268
+msgid "Reports are not available at the moment."
+msgstr ""
+
+#: includes/reports.php:292
+msgid "JavaScript is required to send a report."
+msgstr ""
+
+#: includes/reports.php:294
+msgid "Send report"
 msgstr ""
 
 #: includes/search-pois.php:648
@@ -547,6 +697,80 @@ msgstr ""
 #: assets/js/map-embed.js:38
 #: assets/js/search.js:924
 msgid "Map: arrow keys to move it, + and − to zoom in and out"
+msgstr ""
+
+#: assets/js/reports.js:101
+msgid "This field is required."
+msgstr ""
+
+#: assets/js/reports.js:103
+msgid "Enter a valid email address, for example name@example.com."
+msgstr ""
+
+#. translators: %d: maximum number of characters
+#: assets/js/reports.js:106
+#, js-format
+msgid "Use at most %d characters."
+msgstr ""
+
+#. translators: %d: maximum number of files
+#: assets/js/reports.js:109
+#, js-format
+msgid "You can attach at most %d files."
+msgstr ""
+
+#. translators: %s: maximum size of a file, for example "10 MB"
+#: assets/js/reports.js:112
+#, js-format
+msgid "Each file can be at most %s."
+msgstr ""
+
+#. translators: %s: allowed formats, for example "JPG, PNG"
+#: assets/js/reports.js:115
+#, js-format
+msgid "Allowed formats: %s."
+msgstr ""
+
+#: assets/js/reports.js:117
+msgid "The files together are too large to send: remove some or attach smaller ones."
+msgstr ""
+
+#: assets/js/reports.js:121
+msgid "A file was not accepted: check that every file is in one of the allowed formats and is not damaged."
+msgstr ""
+
+#: assets/js/reports.js:123
+msgid "Please check this field."
+msgstr ""
+
+#: assets/js/reports.js:133
+msgid "Sending your report… Do not close or reload the page."
+msgstr ""
+
+#: assets/js/reports.js:135
+msgid "Thank you, your report has been sent."
+msgstr ""
+
+#. translators: %d: seconds to wait
+#: assets/js/reports.js:139
+#, js-format
+msgid "Too many reports are being sent right now. Try again in %d seconds."
+msgstr ""
+
+#: assets/js/reports.js:141
+msgid "We could not verify your report. Please try again shortly."
+msgstr ""
+
+#: assets/js/reports.js:143
+msgid "The files are too large to send: remove some or attach smaller ones."
+msgstr ""
+
+#: assets/js/reports.js:146
+msgid "Some fields need to be corrected."
+msgstr ""
+
+#: assets/js/reports.js:148
+msgid "The report could not be sent. Please try again later."
 msgstr ""
 
 #: assets/js/search.js:389
