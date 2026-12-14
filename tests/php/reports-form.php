@@ -171,6 +171,9 @@ $check( false !== strpos( $html, '<form' ) && false !== strpos( $html, 'novalida
 $check( 1 === preg_match( '/<input[^>]*type="text"[^>]*name="data\[comune\]"[^>]*>/', $html, $m ) && false !== strpos( $m[0], 'maxlength="255"' ), 'text con maxlength 255' );
 $check( 1 === preg_match( '/<textarea[^>]*name="data\[messaggio\]"[^>]*>/', $html, $m ) && false !== strpos( $m[0], 'maxlength="10000"' ) && false !== strpos( $m[0], 'required' ) && false !== strpos( $m[0], 'aria-required="true"' ), 'textarea obbligatoria con maxlength 10000' );
 $check( 1 === preg_match( '/<input[^>]*type="email"[^>]*>/', $html, $m ) && false !== strpos( $m[0], 'autocomplete="email"' ), 'email con autocomplete' );
+// Sugli altri campi l'autocomplete viene dalla chiave del campo nello schema, per provenienza e nickname (R4, 1.3.5)
+$check( 1 === preg_match( '/<input[^>]*name="data\[comune\]"[^>]*>/', $html, $m ) && false !== strpos( $m[0], 'autocomplete="address-level2"' ), 'autocomplete dalla chiave dello schema' );
+$check( 1 === preg_match( '/<textarea[^>]*name="data\[messaggio\]"[^>]*>/', $html, $m ) && false === strpos( $m[0], 'autocomplete=' ), 'senza la chiave nello schema: nessun autocomplete' );
 // Ogni campo nasce con aria-invalid="false": senza, Safari annuncia «dati non validi» sui campi obbligatori vuoti già
 // all'apertura della pagina, anche con novalidate (VoiceOver, 14/12; 4.1.2, 3.3.1)
 preg_match_all( '/<(?:input|select|textarea)\b[^>]*>/', $html, $controls );
