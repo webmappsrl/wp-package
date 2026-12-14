@@ -1,5 +1,5 @@
 > Ticket: oc:9135
-> Stato: approvata il 2026-12-14
+> Stato: chiusa il 2026-12-14 · approvata il 2026-12-14
 
 # Pagina Segnalazioni su WordPress di Sardegna Sentieri: form di invio verso l'API del wm-package
 
@@ -61,29 +61,68 @@ In più, fra gli intervalli di aggiornamento di «Tracks and points of interest�
 ## Requisiti
 
 - <a id="r1"></a>**R1** — Il form compare solo se nella copia del `config.json` `OPTIONS.reports_enabled` è vero e `APP.report_form` contiene il form richiesto, e il sito ha chiavi di reCAPTCHA e token ([R9](#r9)). Altrimenti al suo posto c'è un testo che dice che le segnalazioni non sono disponibili, e il tema può sapere che il form non c'è per nascondere i suoi punti di ingresso.
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `segnalazioni spente: nessun form`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `token e chiavi: disponibile`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `non disponibile: testo e nessun form`
 - <a id="r2"></a>**R2** — Ogni campo dello schema diventa il controllo del suo tipo (`text`, `textarea`, `email`, `select`, `reportable`, `file`, `checkbox`), con etichetta, `placeholder`, voci e link della privacy nella lingua della pagina (italiano o inglese; senza quella lingua l'italiano, poi la prima disponibile), e obbligatorio quando lo schema dice `required`. Le lunghezze massime sono quelle che l'API controlla (`ReportFormRules`: 255 caratteri per i campi di testo, 10000 per `textarea`), così un testo troppo lungo si ferma prima dell'invio. Un tipo che il plugin non conosce non rompe il form: si salta e si scrive nel log.
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `etichetta: lingua chiesta`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `textarea obbligatoria con maxlength 10000`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `tipo sconosciuto saltato e scritto nel log una volta sola`
 - <a id="r3"></a>**R3** — Il campo `reportable` con `model: ec_track` è una select nativa dei percorsi della copia delle tracce, in ordine alfabetico del nome mostrato (quello inglese nella pagina inglese, l'italiano quando manca), con l'`id` dello shard come valore. Con la chiave `filter` (`taxonomy` e `terms`) elenca solo i percorsi con uno di quei termini. Si precompila dall'indirizzo della pagina, e il tema può costruire quell'indirizzo per un percorso (per esempio dal suo dettaglio).
-- <a id="r4"></a>**R4** — Il form segue la specifica dei moduli del wireframe oc:8783: etichette visibili con «(facoltativo)» sui campi non obbligatori (3.3.2), `autocomplete` su provenienza, nickname ed email (1.3.5), `novalidate` con errori scritti accanto al campo e collegati con `aria-describedby` e `aria-invalid` (3.3.1, 3.3.3, 1.3.1), formati, numero e dimensione dei file scritti accanto al campo (3.3.2).
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `select: solo i sentieri, in ordine di nome senza accenti né apostrofi iniziali`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `select inglese: nome inglese, italiano quando manca`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `filter sulle attività: taxonomyActivities`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `indirizzo di precompilazione`
+- <a id="r4"></a>**R4** — Il form segue la specifica dei moduli del wireframe oc:8783: etichette visibili con «(facoltativo)» sui campi non obbligatori (3.3.2), `autocomplete="email"` sui campi email e, sugli altri campi, il valore della chiave `autocomplete` del campo nello schema, per provenienza e nickname (1.3.5), `novalidate` con errori scritti accanto al campo e collegati con `aria-describedby` e `aria-invalid` (3.3.1, 3.3.3, 1.3.1), formati, numero e dimensione dei file scritti accanto al campo (3.3.2).
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `form con novalidate`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `email con autocomplete`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `autocomplete dalla chiave dello schema`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `«(optional)» solo sui campi non obbligatori`
+  - Verifica: [reports-form.php](../../../tests/php/reports-form.php) › `riga dei limiti dei file collegata`
+  - Verifica: [reports.test.js](../../../tests/js/reports.test.js) › `errore tolto: aria-invalid torna "false", non sparisce`
 - <a id="r5"></a>**R5** — L'invio passa dal server di WordPress in due passi. Prima una richiesta senza file porta il biglietto di reCAPTCHA v3, che WordPress verifica subito con Google e scambia con un lasciapassare monouso valido circa 15 minuti; poi la richiesta con i file porta il lasciapassare, che WordPress controlla e consuma prima di chiamare l'API con il token del sito. Così un upload lungo non fa scadere il biglietto, che vale 2 minuti. Una verifica è valida se Google risponde `success`, il punteggio è almeno la soglia ([R9](#r9)), l'azione è quella del form e `hostname` è il dominio del sito. Ogni rifiuto scrive nel log punteggio e azione, senza dati del visitatore. Senza una verifica valida l'API non si chiama. Il token e la chiave segreta di reCAPTCHA non arrivano mai al browser né ai log.
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `verifica valida: lasciapassare di 32 caratteri`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `punteggio sotto la soglia 0.5`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `lasciapassare già usato: rifiutato`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `il log non ha dati del visitatore né segreti`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `la risposta non contiene il token`
 - <a id="r6"></a>**R6** — Dopo l'invio il visitatore vede l'esito senza lasciare la pagina: con 201 la conferma «Grazie, la tua segnalazione è stata inviata.» in `role="status"`, senza spostare il focus (4.1.3), e il form vuoto; con 422 gli errori sui campi, scritti dal plugin nella lingua della pagina e non presi dal testo dell'API (un 422 su un campo che il form non ha dà il testo generico e fa rileggere lo schema); con 413, o con un invio oltre il limite del PHP di WordPress, un testo che dice che i file sono troppo grandi; con la verifica di reCAPTCHA rifiutata «Non siamo riusciti a verificare l'invio. Riprova fra poco.»; con 429 un testo con i secondi di attesa letti da `Retry-After` della risposta dello shard, e il pulsante che si riattiva dopo quel tempo; con ogni altro errore un testo generico. In tutti i casi di errore i dati compilati restano, e il focus va al primo campo sbagliato o al messaggio.
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `201 dello shard: inviata`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `422 su un campo che il form non ha: errore e config.json riletto`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `429: occupato con Retry-After`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `413: file troppo grandi`
+  - Verifica: [reports.test.js](../../../tests/js/reports.test.js) › `esiti delle rotte`
+  - Verifica: a mano — agente, 2026-12-14: Chrome sul sito locale con lo shard locale, un invio riuscito e uno rifiutato da reCAPTCHA (soglia portata a 1), con i dati rimasti nel form e il focus sul messaggio
 - <a id="r7"></a>**R7** — Durante l'invio il pulsante non si può premere una seconda volta, e lo stato «Invio in corso» è annunciato (4.1.3).
+  - Verifica: [reports.test.js](../../../tests/js/reports.test.js) › `invio in corso: non chiudere e non aggiornare la pagina, anche in italiano`
 - <a id="r8"></a>**R8** — Numero, dimensione ed estensioni dei file si controllano prima dell'invio con i limiti dello schema (`max_files`, `max_size_kb`, `accept`), e il totale con il limite di invio del PHP del sito WordPress, da cui i file passano; l'errore compare sul campo. Un invio che si sa già rifiutato per i file non parte.
+  - Verifica: [reports.test.js](../../../tests/js/reports.test.js) › `file: numero, peso, formato, totale`
+  - Verifica: [reports-submit.php](../../../tests/php/reports-submit.php) › `oltre post_max_size: too_large, shard non chiamato`
 - <a id="r9"></a>**R9** — Chiave del sito e chiave segreta di reCAPTCHA e token dello shard si impostano nella pagina «Impostazioni › WP Package», accanto a shard e App; i due campi segreti non mostrano mai il valore salvato, e lasciati vuoti conservano quello salvato. Nella stessa pagina c'è la soglia del punteggio di reCAPTCHA, predefinita a 0,5, con accanto la nota che 0,5 è il valore predefinito suggerito da Google («By default, you can use a threshold of 0.5», documentazione di reCAPTCHA v3). Sotto le chiavi una riga di stato delle segnalazioni mostra l'ultimo invio riuscito (data e ora) e l'ultimo errore (codice, data e ora, motivo breve, per esempio «401: token rifiutato dallo shard»), aggiornati a ogni invio e senza dati del visitatore. Senza chiavi o senza token il form non è disponibile ([R1](#r1)). Fa eccezione l'ambiente locale, riconosciuto da una variabile d'ambiente che imposta solo il compose locale (stesso schema di `WMWP_LOCAL_TESTS`): lì la verifica di reCAPTCHA si salta e serve solo il token. `wp_get_environment_type()` non serve allo scopo, perché in locale, su dev e su UAT vale `production`.
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `due campi segreti come password`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `i valori segreti non escono`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `soglia predefinita 0.5`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `soglia con la nota di Google`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `errore 401 registrato con ora e motivo`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `in locale basta il token`
 - <a id="r10"></a>**R10** — Nel pannello «Aggiornamento dei dati dello shard» la voce «Tracks and points of interest» ammette anche 1 e 5 minuti; il predefinito resta 1 ora.
+  - Verifica: [data-refresh.php](../../../tests/php/data-refresh.php) › `intervalli ammessi dei percorsi`
 - <a id="r11"></a>**R11** — I testi del plugin sono in inglese, con la traduzione italiana nei file di `languages/`, come gli altri testi del plugin.
+  - Verifica: [reports.test.js](../../../tests/js/reports.test.js) › `invio in corso: non chiudere e non aggiornare la pagina, anche in italiano`
+  - Verifica: [reports-settings.php](../../../tests/php/reports-settings.php) › `motivo tradotto:`
 
 ## Rischi
 
-- **La chiave `filter` arriva dopo.** La forma (`taxonomy`, `terms`) è concordata il 14/12 con lo
-  sviluppatore del backend, che la aggiunge nel branch di oc:9129 con il controllo che tassonomia e
-  termini esistano. Finché lo schema di Forestas non la ha, il form elenca tutti i percorsi (776 su
-  dev: 616 sentieri, 108 itinerari, 52 cammini). Mitigazione: [R3](#r3) legge la chiave appena
-  arriva, senza altro codice.
-- **Schema di Forestas oltre il limite dello shard.** Oggi lo schema dice 5 file da 20480 KB, cioè
-  fino a 100 MB, mentre lo shard accetta 64M a richiesta: un invio con più di 64 MB di file riceve
-  413. Il backend non tocca i limiti dei server e abbasserà lo schema sotto i 64M (per esempio 5 file
-  da 10 MB, 14/12). Finché lo schema non cambia, [R8](#r8) blocca comunque il totale oltre il limite
-  del PHP di WordPress (64M) e [R6](#r6) traduce il 413.
+Ancora aperto, in [notes.md](notes.md#follow-up):
+
+- **Lo schema di Forestas nasce in Nova dopo il merge di oc:9129.** La chiave `filter` ora c'è nel branch di
+  oc:9129 e [R3](#r3) la legge, ma finché lo schema di Forestas non la ha il form elenca tutti i percorsi (776 su
+  dev: 616 sentieri, 108 itinerari, 52 cammini). Nello stesso schema i file vanno tenuti sotto i 64M a richiesta
+  dello shard: con 5 file da 20480 KB un invio oltre 64 MB riceve 413, che [R8](#r8) blocca prima dell'invio e
+  [R6](#r6) traduce.
+
+Accettati, restano così:
+
 - **Senza JavaScript non si invia.** Il biglietto di reCAPTCHA lo produce uno script di Google nel
   browser: con JavaScript spento il biglietto manca e il server rifiuta l'invio. Al visitatore lo
   dice una frase («Per inviare la segnalazione serve JavaScript attivo nel browser»). Lo script di
@@ -92,7 +131,7 @@ In più, fra gli intervalli di aggiornamento di «Tracks and points of interest�
   `throttle:30,1` senza prefisso, e Laravel conta per `sha1(dominio|IP)`: lo stesso contatore di
   `api/v1/entes` e `api/v1/entes/search` di forestas, e tutte le chiamate del sito arrivano dallo
   stesso IP. Nei minuti in cui il sito fa circa 30 chiamate agli enti le segnalazioni ricevono 429;
-  oggi, nei log di dev e UAT, il picco è di 2 chiamate al minuto. Il blocco finisce al massimo 60
+  il 14/12, nei log di dev e UAT, il picco era di 2 chiamate al minuto. Il blocco finisce al massimo 60
   secondi dopo la prima chiamata del minuto, e i tentativi rifiutati non lo allungano. Rischio noto
   (dev, 14/12): il prefisso sulla rotta, per esempio `throttle:30,1,reports` come in
   `routes/print.php`, si chiede al backend quando capita. Mitigazione: [R6](#r6) mostra l'attesa
@@ -101,8 +140,6 @@ In più, fra gli intervalli di aggiornamento di «Tracks and points of interest�
   plugin: li vede chi è amministratore e chi ha un dump del database. Scelta del dev del 14/12, per
   configurare ogni sito dal pannello come shard e App. Mitigazione: i campi non stampano mai il
   valore, e il token non arriva mai al browser né ai log ([R5](#r5)).
-- **Lo schema arriva dalla copia del `config.json` su AWS:** una modifica nello shard si vede sul
-  sito quando AWS ha il file nuovo e una pagina lo rinnova.
 - [UX] **Select lunga.** I sentieri sono 616 e molti nomi cominciano allo stesso modo (54 con «Sa»
   su dev); il codice di catasto, in 432 nomi, sta in fondo. Su computer con la tastiera si salta
   digitando le prime lettere; su telefono si apre l'elenco di sistema e si scorre. È la stessa
@@ -112,6 +149,9 @@ In più, fra gli intervalli di aggiornamento di «Tracks and points of interest�
   scelto.
 - [UX] **File grandi da telefono.** Fino a 5 file sulla rete mobile possono richiedere minuti:
   [R7](#r7) tiene visibile lo stato, e un errore di rete non perde i dati compilati ([R6](#r6)).
+- **Lo schema arriva dalla copia del `config.json` su AWS:** il salvataggio dell'App in Nova riscrive subito il
+  file su AWS (`AppObserver::saved` del wm-package), e la pagina successiva del sito lo rinnova. Provato in locale il
+  14/12 cambiando un'etichetta, con lo schema letto dallo shard locale invece che da AWS.
 
 ## Out of scope
 
@@ -124,18 +164,19 @@ In più, fra gli intervalli di aggiornamento di «Tracks and points of interest�
 
 ## Moduli toccati
 
-Previsti:
-
-- `includes/reports.php` (nuovo): lettura dello schema, form, shortcode, rotta REST di invio,
-  verifica di reCAPTCHA, chiamata all'API.
-- `assets/js/reports.js` e `assets/css/reports.css` (nuovi): invio dal browser alla rotta, errori,
-  conferma, stato di invio, controllo dei file.
-- `includes/http.php`: richiesta `POST` multipart allo shard.
-- `includes/settings.php`: campi di chiavi e token nella pagina WP Package.
-- `includes/data-refresh.php`: intervalli della voce `tracks` e il commento sul minimo di 15 minuti.
-- `tests/php/data-refresh.php`: gli intervalli della voce `tracks` partono da 900 secondi.
-- `index.php` (caricamento del file nuovo e versione), `CHANGELOG.md`.
-- `README.md` e `docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md`: oggi dicono che i
-  percorsi partono da 15 minuti; più la parte sulle segnalazioni.
-- `languages/`: testi nuovi in `wp-package.pot` e traduzione in `wp-package-it_IT.po`/`.mo`.
-- `tests/`: test del form e dell'invio.
+- `includes/reports.php` (nuovo) — lettura dello schema, disponibilità, markup del form, shortcode `wmwp_report_form`,
+  precompilazione del percorso.
+- `includes/reports-submit.php` (nuovo) — rotte REST di verifica di reCAPTCHA e di invio, lasciapassare, chiamata
+  all'API, esiti.
+- `includes/reports-settings.php` (nuovo) — chiavi di reCAPTCHA, token, soglia, riga di stato, salto della verifica in
+  locale.
+- `includes/http.php` — richiesta `POST` multipart allo shard.
+- `includes/settings.php` — sezione delle segnalazioni nella pagina WP Package.
+- `includes/data-refresh.php` — intervalli da 1 e 5 minuti per «Tracks and points of interest».
+- `assets/js/reports.js`, `assets/css/reports.css` (nuovi) — invio dal browser, controllo dei file, errori e stati.
+- `index.php` — caricamento dei file nuovi e versione 0.13.0; `uninstall-cleanup.php` — option e transient delle
+  segnalazioni tolti alla disinstallazione.
+- `languages/` — testi nuovi e traduzione italiana (`.pot`, `.po`, `.mo` e JSON degli script).
+- `README.md`, `CHANGELOG.md`, `docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md`.
+- `tests/php/` (`reports-form.php`, `reports-settings.php`, `reports-submit.php`, `reports-fixture.php`,
+  `http-post.php`, `data-refresh.php`, `uninstall.php`) e `tests/js/reports.test.js`.

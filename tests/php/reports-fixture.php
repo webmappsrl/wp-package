@@ -18,7 +18,7 @@ function wmwp_test_report_form(): array {
 		'label'  => [ 'it' => 'Segnala un problema', 'en' => 'Report a problem' ],
 		'fields' => [
 			[ 'name' => 'sentiero', 'type' => 'reportable', 'model' => 'ec_track', 'label' => [ 'it' => 'Sentiero', 'en' => 'Trail' ], 'filter' => [ 'taxonomy' => 'route-type', 'terms' => [ 'route-type-trail' ] ] ],
-			[ 'name' => 'comune', 'type' => 'text', 'label' => [ 'it' => 'Comune' ] ],
+			[ 'name' => 'comune', 'type' => 'text', 'label' => [ 'it' => 'Comune' ], 'autocomplete' => 'address-level2' ],
 			[ 'name' => 'email', 'type' => 'email', 'required' => true, 'label' => [ 'it' => 'La tua email', 'en' => 'Your email' ] ],
 			[ 'name' => 'tipo', 'type' => 'select', 'label' => [ 'it' => 'Tipo' ], 'values' => [ [ 'value' => 'frana', 'label' => [ 'it' => 'Frana', 'en' => 'Landslide' ] ], [ 'value' => 'segnaletica', 'label' => [ 'it' => 'Segnaletica' ] ] ] ],
 			[ 'name' => 'messaggio', 'type' => 'textarea', 'required' => true, 'label' => [ 'it' => 'Descrizione' ] ],

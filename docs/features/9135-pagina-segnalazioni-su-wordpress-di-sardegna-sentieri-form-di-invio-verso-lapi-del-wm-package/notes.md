@@ -103,3 +103,8 @@
   manca un messaggio proprio per le caselle in `assets/js/reports.js`, con la sua traduzione.
 
 - Nello schema del form di Forestas in Nova, aggiungere `"autocomplete": "address-level2"` al campo del comune e `"autocomplete": "nickname"` al campo del nickname, per [R4](overview.md#r4): quando si crea il form sullo shard dev, dopo il merge di oc:9129 (il 14/12 lo shard dev non ha ancora la colonna `apps.report_form`).
+
+- Sempre nello schema del form di Forestas, quando si crea in Nova dopo il merge di oc:9129: la chiave `filter` sul
+  campo dei sentieri, perché finché manca il form elenca tutti i percorsi ([R3](overview.md#r3)), e limiti dei file
+  sotto i 64M a richiesta dello shard, perché 5 file da 20480 KB arrivano a 100 MB e oltre 64 MB lo shard risponde 413
+  ([R8](overview.md#r8)). I limiti li abbassa il backend (oc:9129).
