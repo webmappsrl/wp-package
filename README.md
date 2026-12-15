@@ -284,6 +284,9 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
 
 ## Segnalazioni
 
+Scelte e trappole in
+[docs/knowledge/9135-form-delle-segnalazioni.md](docs/knowledge/9135-form-delle-segnalazioni.md).
+
 Lo shortcode `[wmwp_report_form id="<form_id>"]` (oc:9135, `includes/reports.php`) costruisce il form delle
 segnalazioni dallo schema del `config.json` dell'app (`APP.report_form`, che lo shard pubblica solo con
 `OPTIONS.reports_enabled` e uno schema non vuoto) e lo invia allo shard dal server di WordPress
