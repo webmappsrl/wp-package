@@ -3,7 +3,8 @@
  * Eliminazione del plugin (oc:8983): cancella la tabella dello storico dei percorsi dei dettagli e le sue option, in
  * ogni sito della rete, la copia dei POI per la ricerca (oc:9000), la copia del config.json, gli overlay con le aree, le
  * aree dei POI e lo stato degli indirizzi vecchi (oc:9018), i path della mappa delle aree, i conteggi della copia delle
- * tracce, le selezioni di POI e i transient della mappa (oc:9005). L'elenco sta in `uninstall-cleanup.php`. La
+ * tracce, le selezioni di POI e i transient della mappa (oc:9005), chiavi segrete, stato e lasciapassare dei form
+ * (oc:9135) e le copie delle recensioni (oc:9179). L'elenco sta in `uninstall-cleanup.php`. La
  * disattivazione lascia lo storico, così riattivando il plugin c'è ancora; cancella solo la copia dei POI e le sue aree,
  * che si rifanno al primo rinnovo dell'indice.
  *
@@ -22,6 +23,9 @@ $wmwp_uninstall = function () {
 	$wpdb->query( "DROP TABLE IF EXISTS `{$wpdb->prefix}wmwp_detail_paths`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	foreach ( wmwp_uninstall_options() as $option ) {
 		delete_option( $option );
+	}
+	foreach ( wmwp_uninstall_option_prefixes() as $prefix ) {
+		wmwp_uninstall_delete_options( $prefix );
 	}
 	foreach ( wmwp_uninstall_transient_prefixes() as $prefix ) {
 		wmwp_uninstall_delete_transients( $prefix );

@@ -282,55 +282,92 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
   elementi senza `res` si scartano. Leggono il `config.json` di `wmwp_app_config()`: senza copia o senza `HOME` nessun box. Quali box
   usare e come disegnarli lo decide il tema.
 
-## Segnalazioni
+## Form dello shard
 
 Scelte e trappole in
 [docs/knowledge/9135-form-delle-segnalazioni.md](docs/knowledge/9135-form-delle-segnalazioni.md).
 
-Lo shortcode `[wmwp_report_form id="<form_id>"]` (oc:9135, `includes/reports.php`) costruisce il form delle
-segnalazioni dallo schema del `config.json` dell'app (`APP.report_form`, che lo shard pubblica solo con
-`OPTIONS.reports_enabled` e uno schema non vuoto) e lo invia allo shard dal server di WordPress
-(`api/app/<app>/reports`), con il token del sito. Senza il form nello schema, o senza token e chiavi, al suo posto c'è
-«Reports are not available at the moment.».
+Lo shortcode `[wmwp_form id="<form_id>"]` (oc:9135, oc:9179, `includes/forms.php`) costruisce un form qualsiasi dallo
+schema del `config.json` dell'app (`APP.report_form`, che lo shard pubblica solo con `OPTIONS.reports_enabled` e uno
+schema non vuoto) e lo invia allo shard dal server di WordPress (`api/app/<app>/reports`), con il token del sito. Un
+form nuovo nello schema, come segnalazioni o recensioni, non chiede codice. Senza il form nello schema, o senza token e
+chiavi, al suo posto c'è «This form is not available at the moment.». Indirizzi e nomi di chiavi dello shard stanno
+tutti in `includes/shard-forms.php`.
 
-- **Campi.** Un controllo per tipo (`text`, `textarea`, `email`, `select`, `reportable`, `file`, `checkbox`), con
-  etichetta, voci e link nella lingua della pagina (poi italiano, poi la prima disponibile), «(optional)» sui campi non
-  obbligatori, `maxlength` 255 e 10000 come l'API. Chiavi facoltative di ogni campo che lo schema dello shard non
+- **Testi del form.** `submit_label` e `success_message` dello schema (testo o oggetto per lingua) sono il pulsante e la
+  conferma; senza, valgono i testi generici del plugin.
+- **Campi.** Un controllo per tipo (`text`, `textarea`, `email`, `select`, `reportable`, `file`, `checkbox`, `rating`),
+  con etichetta, voci e link nella lingua della pagina (poi italiano, poi la prima disponibile), «(optional)» sui campi
+  non obbligatori, `maxlength` 255 e 10000 come l'API. Chiavi facoltative di ogni campo che lo schema dello shard non
   definisce ma accetta: `placeholder` (testo o oggetto per lingua) e `autocomplete` (un token HTML, per esempio
   `address-level2`); `email` ha sempre `autocomplete="email"`. Un tipo sconosciuto, o un `reportable` che non sia
-  `ec_track`, si salta e si scrive nel log.
+  `ec_track`, si salta e si scrive nel log. Un testo che nella lingua della pagina non c'è ha il suo `lang`.
+- **Obbligatori.** Il segno è uno `<span class="wmwp-form-required" aria-hidden="true">` vuoto dopo l'etichetta: che cosa
+  metterci lo decide il tema con il CSS. Allo screen reader lo dice `aria-required`.
 - **Percorso.** Il campo `reportable` con `model: ec_track` è una select dei percorsi della copia delle tracce, in ordine
   del nome mostrato, solo quelli con uno dei termini di `filter` (`taxonomy` è una famiglia di `terms`, o `activities`).
-  Si precompila con `?<name del campo>=<id>`: `wmwp_report_prefill_url( $page_url, $form_id, $id )` costruisce
-  l'indirizzo, per esempio dal dettaglio di un percorso.
+  Con `?<name del campo>=<id>` di un percorso dell'elenco il percorso è **fisso**: si legge come testo, va in un campo
+  nascosto e non si cambia. `wmwp_form_prefill_url( $page_url, $form_id, $id )` costruisce l'indirizzo, per esempio dal
+  dettaglio di un percorso; con un id che l'elenco non ha resta la select. Se lo shard rifiuta il percorso fisso, l'errore
+  ha un link allo stesso form con l'elenco, in una nuova scheda.
+- **Voto.** `rating` è un gruppo di pulsanti di opzione con una stella per etichetta, da 1 a `max` (da 2 a 10,
+  predefinito 5), usabile con le frecce; un voto facoltativo si toglie con «Remove rating».
 - **File.** Limiti dello schema (`accept`, `max_files`, `max_size_kb`), mai oltre quelli dello shard (9 estensioni,
   20480 KB, 5 file in tutto) né oltre `upload_max_filesize` del PHP di WordPress; il totale si controlla con
-  `post_max_size`. Formati, numero e peso sono scritti sotto il campo.
-- **Invio in due passi.** `POST wmwp/v1/reports/verify` (`form_id`, `token`) verifica il biglietto di reCAPTCHA v3 con
-  Google (successo, soglia, azione `report`, dominio del sito) e risponde con un lasciapassare monouso di 15 minuti;
-  `POST wmwp/v1/reports` (multipart: `form_id`, `ticket`, `data[…]`, `files[…][]`) lo consuma e inoltra allo shard solo
-  i campi dello schema. Esiti (`status`): `sent`, `invalid` (con `errors` per nome del campo), `too_large`, `captcha`,
-  `busy` (con `retry_after`, da `Retry-After` dello shard) ed `error`. Un 422 su un campo che il form non ha fa rileggere
-  il `config.json`.
-- **Nel browser** (`assets/js/reports.js`): errori accanto ai campi, biglietto chiesto solo al clic, «Sending your
-  report… Do not close or reload the page.» annunciato, conferma in `role="status"` senza spostare il focus, dati conservati negli errori. Ogni campo
-  nasce con `aria-invalid="false"` (senza, Safari annuncia «dati non validi» sui campi obbligatori vuoti); con
-  `invalid` gli errori vanno sui campi e il focus sul primo, senza avviso in `role="alert"`, che ne coprirebbe la
-  lettura; gli altri esiti vanno nell'avviso. Senza
-  JavaScript il pulsante resta disattivato e un `<noscript>` lo spiega. Lo stile di base (`assets/css/reports.css`) dà
-  solo la disposizione: colori e caratteri li dà il tema con le classi `wmwp-report-*`.
-- **Impostazioni** (Impostazioni → WP Package, sezione «Reports», `includes/reports-settings.php`): chiave del sito e
-  chiave segreta di reCAPTCHA, token dello shard (il suo `WM_REPORTS_CLIENT_TOKEN`), soglia del punteggio (predefinita
-  0.5, il valore suggerito da Google). I campi segreti non mostrano il valore salvato e, lasciati vuoti, lo conservano.
-  La riga di stato mostra l'ultimo invio riuscito e l'ultimo errore (codice, ora, motivo breve; 0 = nessuna risposta),
-  che va anche nel log.
+  `post_max_size`. Formati, numero e peso sono scritti sotto il campo. Un allegato che si perde sul server di WordPress
+  ferma l'invio con `error`.
+- **Invio in due passi.** `POST wmwp/v1/forms/verify` (`form_id`, `token`) verifica il biglietto di reCAPTCHA v3 con
+  Google (successo, soglia, dominio del sito, azione `form_<form_id>` con `_` al posto di `-`, una per form) e risponde
+  con un lasciapassare monouso di 15 minuti che vale per quel form; `POST wmwp/v1/forms` (multipart: `form_id`, `ticket`,
+  `data[…]`, `files[…][]`) lo consuma e inoltra allo shard solo i campi dello schema. Esiti (`status`): `sent`, `invalid`
+  (con `errors` per nome del campo), `too_large`, `captcha`, `busy` (con `retry_after`, da `Retry-After` dello shard) ed
+  `error`. Un 422 su un campo che il form non ha fa rileggere il `config.json`.
+- **Nel browser** (`assets/js/forms.js`): errori accanto ai campi, biglietto chiesto solo al clic e atteso al più 15 secondi, «Sending… Do not close
+  or reload the page.» annunciato, conferma in `role="status"` senza spostare il focus, dati conservati negli errori.
+  Ogni campo nasce con `aria-invalid="false"` (senza, Safari annuncia «dati non validi» sui campi obbligatori vuoti);
+  con `invalid` gli errori vanno sui campi e il focus sul primo, senza avviso in `role="alert"`, che ne coprirebbe la
+  lettura; gli altri esiti vanno nell'avviso. Senza JavaScript il pulsante resta disattivato e un `<noscript>` lo spiega.
+  Lo stile di base (`assets/css/forms.css`) dà solo la disposizione: colori e caratteri li dà il tema con le classi
+  `wmwp-form-*`.
+- **Impostazioni** (Impostazioni → WP Package, sezione «Forms», `includes/forms-settings.php`), le stesse per ogni form:
+  chiave del sito e chiave segreta di reCAPTCHA, token dello shard (il suo `WM_REPORTS_CLIENT_TOKEN`), soglia del
+  punteggio (predefinita 0.5, il valore suggerito da Google). I campi segreti non mostrano il valore salvato e, lasciati
+  vuoti, lo conservano. La riga di stato mostra l'ultimo invio riuscito e l'ultimo errore (form, codice, ora, motivo
+  breve; 0 = nessuna risposta), che va anche nel log.
 - **In locale** la variabile d'ambiente `WMWP_LOCAL_SKIP_RECAPTCHA=1`, impostata solo dal compose locale del sito, fa
   saltare la verifica di reCAPTCHA: serve solo il token.
-- **Per il tema:** `wmwp_reports_available( $form_id )` dice se il form c'è, per nascondere i punti di ingresso.
+- **Per il tema:** `wmwp_form_available( $form_id )` dice se il form c'è, per nascondere i punti di ingresso.
+
+## Recensioni dei percorsi
+
+Scelte e trappole in
+[docs/knowledge/9179-recensioni-dei-percorsi.md](docs/knowledge/9179-recensioni-dei-percorsi.md).
+
+`wmwp_reviews( $track_id, $form_id )` (oc:9179, `includes/reviews.php`) dà al tema le recensioni pubblicate di un
+percorso, lette dallo shard (`api/app/<app>/reviews?track=<id>&per_page=50`). `$form_id` è il form dello schema con cui
+si scrivono: ne vengono nomi, etichette e scala dei voti. Il markup è del tema.
+
+- `null` = non disponibili (lo shard non risponde e non c'è una copia), diverso da nessuna recensione (`count` 0).
+- `count` sono tutte le recensioni; `items` le 50 più recenti, ognuna con `date` (ISO 8601 o ''), `author`, `ratings`
+  (voto per nome), `text` e `lang` (o null); `ratings` ha per ogni voto dello schema `label` (da leggere con
+  `wmwp_form_label()`), `max`, `average` (null se nessuno l'ha dato) e `count`; `main` è il nome del voto principale.
+- `author` e `text` sono testo semplice, com'è stato scritto: il tema li stampa con `esc_html()`.
+- Di ogni altro campo mandato dallo shard, come email e comune, non resta niente né nel database né nella pagina.
+- La lettura parte solo dalle pagine del front-end (`wmwp_live_allowed()`), vale 5 minuti per percorso (option
+  `wmwp_reviews_<id>`, non caricata in automatico) e resta come ultima copia buona. Dopo una lettura fallita nessuna
+  pagina richiama lo shard per un minuto; un 404 riguarda solo quel percorso. Senza il form nello schema si rileggono
+  solo i percorsi che hanno già una copia.
 
 ## Interfaccia pubblica
 
 Fino alla 1.0 può cambiare (vedi sopra). Tutto ciò che non è in questo elenco è interno.
+
+### Form e recensioni
+
+Shortcode `[wmwp_form id="…"]`. Funzioni per il tema: `wmwp_form_available()`, `wmwp_form_prefill_url()`,
+`wmwp_form_label()` e `wmwp_form_label_html()` (la stessa etichetta con esc_html() e, se ripiega su un'altra lingua, con
+`lang`), `wmwp_reviews()`. Classi per il CSS: `wmwp-form` e `wmwp-form-*`. Vedi «Form dello shard» e «Recensioni dei
+percorsi».
 
 ### Filter hook
 
@@ -489,8 +526,9 @@ risponde».
 Pagine delle aree (oc:9120): **`wmwp_area_page_rows`** (righe pagina ↔ overlay imposte dal tema),
 **`wmwp_area_meta`** (meta della pagina di un'area, come `wmwp_detail_meta`).
 
-Segnalazioni (oc:9135): **`wmwp_report_form_html`** (`$html`, `$form_id`) — markup finale dello shortcode
-`[wmwp_report_form]`, anche il testo «non disponibili».
+Form dello shard (oc:9135, oc:9179): **`wmwp_form_html`** (`$html`, `$form_id`) — markup finale dello shortcode
+`[wmwp_form]`, anche il testo «non disponibile». **`wmwp_form_before_submit`** (`$html`, `$form_id`) — markup prima del
+pulsante di invio, vuoto di base: per esempio la legenda dei campi obbligatori.
 
 Mappa delle aree, conteggi e POI scelti dal tema (oc:9005; vedi le due sezioni sopra): **`wmwp_area_map_config`**
 (fasce, link, `card_tag`, `count_detail`, `list_help`), **`wmwp_tracks_count_rules`** (regole che mettono una traccia in
@@ -831,7 +869,7 @@ Testi di base in inglese, traduzione italiana in `languages/`. Per rigenerarle c
 `node --test tests/js/*.test.js` prova la logica pura della ricerca (slider compresi), la source `tracks`, la source delle griglie
 (`source-grid-tracks.test.js`) e la source `pois` (`source-pois.test.js`; in una finestra finta, con
 l'API finta), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa e la conversione in
-GPX, KML e GeoJSON, e i controlli e i testi del form delle segnalazioni (`reports.test.js`) (Node 18 o successivo; con
+GPX, KML e GeoJSON, e i controlli, i voti e i testi dei form (`forms.test.js`) (Node 18 o successivo; con
 Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
 Con WP-CLI, dalla cartella di WordPress: `wp eval-file <plugin>/tests/php/shards-fallback.php` prova la
 configurazione degli shard con wm-types che non risponde, `map-tiles.php` la carta di base e i colori dei layer letti
@@ -850,9 +888,11 @@ host, richieste in parallelo vere sui file di prova serviti dal sito; oc:9128),
 `HOME`, `app-filters.php` i
 filtri dal `config.json`, `app-overlays.php`
 aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
-`tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `reports-settings.php`,
-`reports-form.php`, `reports-submit.php` e `http-post.php` le segnalazioni (impostazioni e riga di stato, schema e
-markup, verifica e invio con Google e shard finti, POST multipart; dati di prova in `reports-fixture.php`; oc:9135), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
+`tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `forms-settings.php`,
+`forms-form.php`, `forms-submit.php` e `http-post.php` i form dello shard (impostazioni e riga di stato, schema e
+markup, verifica e invio con Google e shard finti, POST multipart; dati di prova in `forms-fixture.php`; oc:9135,
+oc:9179), `reviews.php` la lettura delle recensioni (shard finto, dati di prova in `reviews-fixture.php`; oc:9179),
+`detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018), `area-pages-rows.php`, `area-pages-route.php` e `area-pages-seo.php` le pagine
 delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9120), con i dati di prova di
 `area-pages-fixture.php`, che usa anche `grid-render.php` per la griglia fissata su un'area: girano sul sito vero,

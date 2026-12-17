@@ -3,29 +3,34 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
-## 0.13.0 — 2026-12-14
+## 0.13.0 — 2026-12-17
 
 ### Aggiunto
-- Form delle segnalazioni (oc:9135): shortcode `[wmwp_report_form id="…"]` costruito dallo schema `APP.report_form` del
-  `config.json` (solo con `OPTIONS.reports_enabled`), con un controllo per tipo di campo, la select dei percorsi della
-  copia delle tracce (chiave `filter` dello schema, ordine del nome mostrato, precompilazione con
-  `wmwp_report_prefill_url()`), i limiti dei file dello schema e del PHP di WordPress e il testo «non disponibili» al
-  posto del form. `wmwp_reports_available()` per il tema, filtro `wmwp_report_form_html`.
-- Invio dal server in due passi: `POST wmwp/v1/reports/verify` verifica il biglietto di reCAPTCHA v3 (successo, soglia,
-  azione, dominio) e dà un lasciapassare monouso di 15 minuti; `POST wmwp/v1/reports` lo consuma e inoltra allo shard
-  (`api/app/<app>/reports`) i campi dello schema con il token del sito (`wmwp_http_post_multipart()`). Esiti `sent`,
-  `invalid`, `too_large`, `captcha`, `busy` (con `Retry-After`) ed `error`; un 422 su un campo sconosciuto fa rileggere il
-  `config.json`.
-- Script `assets/js/reports.js` (controlli dei campi e dei file, stato annunciato, conferma in `role="status"`, errori
-  accanto ai campi) e stile di base `assets/css/reports.css`.
-- Sezione «Reports» in Impostazioni → WP Package: chiavi di reCAPTCHA, token dello shard, soglia (predefinita 0.5) e riga
+- Form dello shard (oc:9135, oc:9179): shortcode `[wmwp_form id="…"]` costruito dallo schema `APP.report_form` del
+  `config.json` (solo con `OPTIONS.reports_enabled`), uno per ogni form dello schema: un controllo per tipo di campo,
+  compreso il voto a stelle (`rating`), la select dei percorsi della copia delle tracce (chiave `filter` dello schema,
+  ordine del nome mostrato) o il percorso fisso quando l'indirizzo lo porta (`wmwp_form_prefill_url()`), i testi di
+  pulsante e conferma dello schema (`submit_label`, `success_message`), i limiti dei file dello schema e del PHP di
+  WordPress e il testo «non disponibile» al posto del form. `wmwp_form_available()` per il tema, filtri `wmwp_form_html`
+  e `wmwp_form_before_submit`.
+- Invio dal server in due passi: `POST wmwp/v1/forms/verify` verifica il biglietto di reCAPTCHA v3 (successo, soglia,
+  azione del form, dominio) e dà un lasciapassare monouso di 15 minuti; `POST wmwp/v1/forms` lo consuma e inoltra allo
+  shard (`api/app/<app>/reports`) i campi dello schema con il token del sito (`wmwp_http_post_multipart()`). Esiti
+  `sent`, `invalid`, `too_large`, `captcha`, `busy` (con `Retry-After`) ed `error`; un 422 su un campo sconosciuto fa
+  rileggere il `config.json`.
+- Script `assets/js/forms.js` (controlli dei campi, dei voti e dei file, stato annunciato, conferma in `role="status"`,
+  errori accanto ai campi) e stile di base `assets/css/forms.css`.
+- Recensioni pubblicate di un percorso (oc:9179): `wmwp_reviews()` per il tema, con media e numero di ogni voto e le 50
+  più recenti, lette dallo shard dalla pagina; copia di 5 minuti per percorso senza email né comune, ultima copia buona
+  se lo shard non risponde, pausa di un minuto dopo un errore.
+- Sezione «Forms» in Impostazioni → WP Package: chiavi di reCAPTCHA, token dello shard, soglia (predefinita 0.5) e riga
   di stato con l'ultimo invio e l'ultimo errore. In locale `WMWP_LOCAL_SKIP_RECAPTCHA=1` salta la verifica.
 
 ### Cambiato
 - «Tracks and points of interest» del pannello «Aggiornamento dei dati dello shard» ammette anche 1 e 5 minuti
   (oc:9135); il predefinito resta 1 ora.
-- L'eliminazione del plugin toglie anche la riga di stato delle segnalazioni, i lasciapassare, la chiave segreta di
-  reCAPTCHA e il token dello shard.
+- L'eliminazione del plugin toglie anche la riga di stato dei form, i lasciapassare, la chiave segreta di reCAPTCHA, il
+  token dello shard e le copie delle recensioni.
 
 ## 0.12.0 — 2026-12-11
 

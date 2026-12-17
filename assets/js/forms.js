@@ -1,20 +1,20 @@
 /*
- * Form delle segnalazioni (oc:9135), markup dello shortcode `[wmwp_report_form]` (includes/reports.php).
+ * Form dello shard (oc:9135, oc:9179), markup dello shortcode `[wmwp_form]` (includes/forms.php).
  *
  * All'invio: controlli dei campi e dei file nel browser, con l'errore accanto al campo; poi due passi verso il server
- * di WordPress: `wmwp/v1/reports/verify` con il biglietto di reCAPTCHA v3 (chiesto solo al clic, vale 2 minuti), che
- * risponde con un lasciapassare, e `wmwp/v1/reports` con dati, file e lasciapassare. Durante l'invio il pulsante non
+ * di WordPress: `wmwp/v1/forms/verify` con il biglietto di reCAPTCHA v3 (chiesto solo al clic, vale 2 minuti), che
+ * risponde con un lasciapassare, e `wmwp/v1/forms` con dati, file e lasciapassare. Durante l'invio il pulsante non
  * manda una seconda richiesta e lo stato è annunciato; la conferma va in `role="status"` senza spostare il focus, gli
  * errori lasciano i dati e portano il focus al primo campo sbagliato o al messaggio.
  *
- * Nel browser è `window.wmWpReports`, in Node `require()` (tests/js/reports.test.js): le funzioni senza DOM sono
+ * Nel browser è `window.wmWpForms`, in Node `require()` (tests/js/forms.test.js): le funzioni senza DOM sono
  * esportate per i test.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
     module.exports = factory(root);
   } else {
-    root.wmWpReports = factory(root);
+    root.wmWpForms = factory(root);
   }
 })(typeof self !== 'undefined' ? self : this, function (root) {
   'use strict';
@@ -23,6 +23,8 @@
   var MAX_LENGTH = { text: 255, textarea: 10000 };
   // Spazio lasciato ai campi di testo nel limite di invio del PHP di WordPress
   var POST_MARGIN = 64 * 1024;
+  // Tempo massimo per avere il biglietto di reCAPTCHA
+  var CAPTCHA_TIMEOUT = 15000;
   var EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   var i18n = (root && root.wp && root.wp.i18n) || {};
@@ -116,6 +118,10 @@
       case 'total':
         return __('The files together are too large to send: remove some or attach smaller ones.', 'wp-package');
       default:
+        // Contenuto scelto dall'indirizzo e non più accettato, per esempio tolto dallo shard: qui non si può cambiare
+        if (field && field.type === 'fixed') {
+          return __('This item is no longer available.', 'wp-package');
+        }
         // Un file rifiutato dallo shard ha passato i controlli del browser: resta il contenuto (3.3.3)
         if (field && field.type === 'file') {
           return __('A file was not accepted: check that every file is in one of the allowed formats and is not damaged.', 'wp-package');
@@ -124,44 +130,74 @@
     }
   }
 
-  /** Esito di una risposta delle rotte: `status` per la conferma, `alert` per gli errori, con i secondi di attesa. */
-  function resultMessage(response) {
+  /**
+   * Esito di una risposta delle rotte: `status` per la conferma, `alert` per gli errori, con i secondi di attesa.
+   * `sentText` è la conferma del form, scritta dal server nel markup (`data-sent-text`).
+   */
+  function resultMessage(response, sentText) {
     var status = response && response.status;
     switch (status) {
       case 'sending':
         // Con i file l'invio può durare: chi scrive non deve chiudere né ricaricare la pagina (oc:9135)
-        return { kind: 'status', text: __('Sending your report… Do not close or reload the page.', 'wp-package') };
+        return { kind: 'status', text: __('Sending… Do not close or reload the page.', 'wp-package') };
       case 'sent':
-        return { kind: 'status', text: __('Thank you, your report has been sent.', 'wp-package') };
+        return { kind: 'status', text: sentText || __('Thank you, the form has been sent.', 'wp-package') };
       case 'busy':
         var wait = response.retry_after > 0 ? response.retry_after : 60;
         /* translators: %d: seconds to wait */
-        return { kind: 'alert', text: sprintf(__('Too many reports are being sent right now. Try again in %d seconds.', 'wp-package'), wait), retryAfter: wait };
+        return { kind: 'alert', text: sprintf(__('Too many submissions right now. Try again in %d seconds.', 'wp-package'), wait), retryAfter: wait };
       case 'captcha':
-        return { kind: 'alert', text: __('We could not verify your report. Please try again shortly.', 'wp-package') };
+        return { kind: 'alert', text: __('We could not verify the submission. Please try again shortly.', 'wp-package') };
       case 'too_large':
         return { kind: 'alert', text: __('The files are too large to send: remove some or attach smaller ones.', 'wp-package') };
       case 'invalid':
         // Errori sui campi: il testo serve solo se nessun campo del form corrisponde (vedi finish)
         return { kind: 'fields', text: __('Some fields need to be corrected.', 'wp-package') };
       default:
-        return { kind: 'alert', text: __('The report could not be sent. Please try again later.', 'wp-package') };
+        return { kind: 'alert', text: __('The form could not be sent. Please try again later.', 'wp-package') };
     }
+  }
+
+  /** Indirizzo della stessa pagina senza il contenuto già scelto: il form ha di nuovo l'elenco. */
+  function listUrl(href, name) {
+    var url = new URL(href);
+    url.searchParams.delete(name);
+    url.hash = '';
+    return url.href;
   }
 
   // ---- Nel browser ----
 
-  /** Campi del form letti dal markup: tipo, nome dello schema, controllo, contenitore dell'errore, limiti dei file. */
+  /**
+   * Campi del form letti dal markup: tipo, nome dello schema, controllo, contenitore dell'errore, limiti dei file. Il
+   * contenuto fisso ha un campo nascosto: con un errore il focus va sul messaggio.
+   */
   function readFields(form) {
-    return Array.prototype.map.call(form.querySelectorAll('.wmwp-report-field'), function (box) {
+    return Array.prototype.map.call(form.querySelectorAll('.wmwp-form-field'), function (box) {
       var control = box.querySelector('input, select, textarea');
-      var match = /wmwp-report-field--([a-z]+)/.exec(box.className);
+      var match = /wmwp-form-field--([a-z]+)/.exec(box.className);
+      var type = match ? match[1] : '';
+      var error = box.querySelector('.wmwp-form-error');
       var name = /^(?:data|files)\[([^\]]+)\]/.exec(control ? control.name : '');
+      // Un voto è un gruppo di radio: errore e aria-invalid vanno sul gruppo, il focus sulla prima stella
+      if (type === 'rating') {
+        return {
+          type: type,
+          name: name ? name[1] : '',
+          control: box,
+          inputs: Array.prototype.slice.call(box.querySelectorAll('input')),
+          clear: box.querySelector('.wmwp-form-rating-clear'),
+          focusTarget: control,
+          error: error,
+          required: box.getAttribute('aria-required') === 'true'
+        };
+      }
       var field = {
-        type: match ? match[1] : '',
+        type: type,
         name: name ? name[1] : '',
         control: control,
-        error: control ? form.querySelector('#' + control.id + '-error') : null,
+        focusTarget: type === 'fixed' ? error : control,
+        error: error,
         required: !!(control && control.required)
       };
       if (field.type === 'file' && control) {
@@ -171,6 +207,36 @@
       }
       return field;
     }).filter(function (field) { return field.control && field.error; });
+  }
+
+  /** Valore di un campo: la spunta di un checkbox, il voto scelto o '' per le stelle, il testo per gli altri. */
+  function fieldValue(field) {
+    if (field.type === 'checkbox') {
+      return field.control.checked;
+    }
+    if (field.type === 'rating') {
+      var chosen = field.inputs.filter(function (input) { return input.checked; })[0];
+      return chosen ? chosen.value : '';
+    }
+    return field.control.value;
+  }
+
+  /** Accende le stelle fino al voto scelto e mostra «Remove rating» solo quando c'è un voto da togliere. */
+  function updateRating(field) {
+    var value = parseInt(fieldValue(field), 10) || 0;
+    field.inputs.forEach(function (input) {
+      input.nextElementSibling.classList.toggle('is-on', parseInt(input.value, 10) <= value);
+    });
+    if (field.clear) {
+      field.clear.hidden = value === 0;
+    }
+  }
+
+  /** Toglie il voto. Il pulsante sparisce, quindi il focus torna sulla prima stella (2.4.3). */
+  function clearRating(field) {
+    field.inputs.forEach(function (input) { input.checked = false; });
+    updateRating(field);
+    field.focusTarget.focus();
   }
 
   function describedBy(control, id, add) {
@@ -192,12 +258,40 @@
     describedBy(field.control, field.error.id, true);
   }
 
+  /**
+   * Errore che arriva dallo shard. Sul contenuto fisso si aggiunge il link al form con l'elenco, in una nuova scheda:
+   * quello che è già scritto resta in questa.
+   */
+  function showServerError(field) {
+    showError(field, errorMessage('server', field));
+    if (field.type === 'fixed') {
+      var link = document.createElement('a');
+      link.href = listUrl(root.location.href, field.name);
+      link.target = '_blank';
+      link.rel = 'noopener';
+      link.textContent = __('Open the form with the full list (opens in a new tab)', 'wp-package');
+      field.error.setAttribute('tabindex', '-1');
+      field.error.appendChild(document.createTextNode(' '));
+      field.error.appendChild(link);
+    }
+  }
+
   function clearError(field) {
     field.error.textContent = '';
     field.error.hidden = true;
     // "false" e non tolto: senza l'attributo Safari torna ad annunciare «dati non validi» su un campo obbligatorio vuoto
     field.control.setAttribute('aria-invalid', 'false');
     describedBy(field.control, field.error.id, false);
+  }
+
+  /**
+   * Toglie l'errore di un campo appena il valore è giusto, senza aspettare un altro invio: altrimenti una casella spuntata
+   * resterebbe «obbligatoria» e VoiceOver la leggerebbe «dati non validi». Un errore nuovo si mostra solo all'invio.
+   */
+  function recheck(field) {
+    if (!field.error.hidden && !validateField(field, fieldValue(field))) {
+      clearError(field);
+    }
   }
 
   /** Controlli del browser: errori accanto ai campi, primo campo sbagliato o null. */
@@ -214,11 +308,11 @@
         code = field.required && !files.length ? 'required' : validateFiles(files, field, maxPost);
         allFiles = allFiles.concat(files);
       } else {
-        code = validateField(field, field.type === 'checkbox' ? field.control.checked : field.control.value);
+        code = validateField(field, fieldValue(field));
       }
       if (code) {
         showError(field, errorMessage(code, field));
-        first = first || field.control;
+        first = first || field.focusTarget;
       }
     });
     // Tutti i file del form insieme: numero dello shard e limite di invio del PHP di WordPress
@@ -233,18 +327,30 @@
     return first;
   }
 
-  /** Biglietto di reCAPTCHA v3, chiesto al clic; senza chiave del sito (locale) il server salta la verifica. */
-  function captchaToken(siteKey) {
+  /**
+   * Biglietto di reCAPTCHA v3, chiesto al clic; senza chiave del sito (locale) il server salta la verifica. Il primo
+   * script di Google definisce subito `ready`, che accoda soltanto: se il secondo non arriva (rete, blocco dei
+   * tracciatori) la callback non parte mai, quindi dopo `timeout` millisecondi si rinuncia.
+   */
+  function captchaToken(siteKey, action, grecaptcha, timeout) {
     if (!siteKey) {
       return Promise.resolve('local');
     }
-    var grecaptcha = root.grecaptcha;
     if (!grecaptcha || !grecaptcha.ready) {
       return Promise.reject(new Error('captcha'));
     }
     return new Promise(function (resolve, reject) {
+      var fail = function () { reject(new Error('captcha')); };
+      var timer = setTimeout(fail, timeout);
       grecaptcha.ready(function () {
-        grecaptcha.execute(siteKey, { action: 'report' }).then(resolve, reject);
+        try {
+          grecaptcha.execute(siteKey, { action: action }).then(function (token) {
+            clearTimeout(timer);
+            resolve(token);
+          }, fail);
+        } catch (error) {
+          fail();
+        }
       });
     });
   }
@@ -257,9 +363,9 @@
   }
 
   function init(form) {
-    var submit = form.querySelector('.wmwp-report-submit');
-    var status = form.querySelector('.wmwp-report-status');
-    var alertBox = form.querySelector('.wmwp-report-alert');
+    var submit = form.querySelector('.wmwp-form-submit');
+    var status = form.querySelector('.wmwp-form-status');
+    var alertBox = form.querySelector('.wmwp-form-alert');
     if (!submit || !status || !alertBox || typeof root.fetch !== 'function') {
       return;
     }
@@ -278,6 +384,20 @@
       }
     }
 
+    var ratings = fields.filter(function (field) { return field.type === 'rating'; });
+    ratings.forEach(function (field) {
+      field.control.addEventListener('change', function () {
+        clearError(field);
+        updateRating(field);
+      });
+      if (field.clear) {
+        field.clear.addEventListener('click', function () { clearRating(field); });
+      }
+      updateRating(field);
+    });
+    // Tornando indietro il browser può rimettere le scelte di prima dopo il caricamento: le stelle si riaccendono
+    root.addEventListener('pageshow', function () { ratings.forEach(updateRating); });
+
     // Un file sbagliato si segnala appena scelto
     fields.forEach(function (field) {
       if (field.type === 'file') {
@@ -288,17 +408,22 @@
             showError(field, errorMessage(code, field));
           }
         });
+      } else if (field.type !== 'rating' && field.type !== 'fixed') {
+        ['input', 'change'].forEach(function (name) {
+          field.control.addEventListener(name, function () { recheck(field); });
+        });
       }
     });
 
     function finish(reply) {
-      var result = resultMessage(reply);
+      var result = resultMessage(reply, form.getAttribute('data-sent-text'));
       sending = false;
       status.textContent = '';
       if (result.kind === 'status') {
         lock(false);
         form.reset();
         fields.forEach(clearError);
+        ratings.forEach(updateRating);
         status.textContent = result.text;
         return;
       }
@@ -308,8 +433,8 @@
         var first = null;
         fields.forEach(function (field) {
           if (reply.errors[field.name]) {
-            showError(field, errorMessage('server', field));
-            first = first || field.control;
+            showServerError(field);
+            first = first || field.focusTarget;
           }
         });
         if (first) {
@@ -345,7 +470,7 @@
       lock(true);
       status.textContent = resultMessage({ status: 'sending' }).text;
       var formId = form.getAttribute('data-form-id');
-      captchaToken(form.getAttribute('data-site-key'))
+      captchaToken(form.getAttribute('data-site-key'), form.getAttribute('data-recaptcha-action'), root.grecaptcha, CAPTCHA_TIMEOUT)
         .then(function (token) {
           return root.fetch(form.getAttribute('data-verify-url'), {
             method: 'POST',
@@ -376,7 +501,7 @@
 
   if (typeof document !== 'undefined') {
     var start = function () {
-      Array.prototype.forEach.call(document.querySelectorAll('.wmwp-report-form'), init);
+      Array.prototype.forEach.call(document.querySelectorAll('.wmwp-form-body'), init);
     };
     if (document.readyState === 'loading') {
       document.addEventListener('DOMContentLoaded', start);
@@ -391,7 +516,15 @@
     errorMessage: errorMessage,
     resultMessage: resultMessage,
     formatSize: formatSize,
+    readFields: readFields,
+    fieldValue: fieldValue,
+    listUrl: listUrl,
+    captchaToken: captchaToken,
+    updateRating: updateRating,
+    clearRating: clearRating,
+    check: check,
     showError: showError,
-    clearError: clearError
+    clearError: clearError,
+    recheck: recheck
   };
 });
