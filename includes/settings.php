@@ -354,7 +354,7 @@ function wmwp_render_settings_page(): void {
 				<?php endforeach; ?>
 			</table>
 			<?php echo wmwp_area_pages_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9120) ?>
-			<?php echo wmwp_reports_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9135) ?>
+			<?php echo wmwp_forms_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9135) ?>
 			<?php echo wmwp_data_settings_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9076) ?>
 			<?php submit_button(); ?>
 		</form>

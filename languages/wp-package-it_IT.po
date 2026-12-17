@@ -1,8 +1,9 @@
+#
 msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wpp\n"
-"POT-Creation-Date: 2026-12-29T08:04:23+00:00\n"
+"POT-Creation-Date: 2026-12-29T08:04:58+00:00\n"
 "PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
@@ -11,8 +12,8 @@ msgstr ""
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
-"X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
+"X-Generator: WP-CLI 2.12.0\n"
 
 #. Plugin Name of the plugin
 #: index.php includes/settings.php:278
@@ -82,7 +83,7 @@ msgid "Page"
 msgstr "Pagina"
 
 #: includes/area-pages.php:214 includes/area-pages.php:227
-#: includes/reports.php:228 includes/settings.php:286 includes/settings.php:342
+#: includes/forms.php:288 includes/settings.php:286 includes/settings.php:342
 msgid "— Select —"
 msgstr "— Scegli —"
 
@@ -109,7 +110,6 @@ msgstr "Impostato dal tema: le modifiche qui non hanno effetto."
 msgid "To remove the row, choose «— Select —»."
 msgstr "Per togliere la riga, scegli «— Scegli —»."
 
-# oc:9076 — aggiornamento dei dati dello shard (includes/data-refresh.php, includes/detail-index.php)
 #: includes/data-refresh.php:45
 msgid "Tracks and points of interest"
 msgstr "Percorsi e punti di interesse"
@@ -279,6 +279,192 @@ msgstr "Dettaglio non trovato"
 msgid "Detail not available"
 msgstr "Dettaglio non disponibile"
 
+#: includes/forms-settings.php:90
+msgid "reCAPTCHA did not answer"
+msgstr "reCAPTCHA non ha risposto"
+
+#: includes/forms-settings.php:91
+msgid "reCAPTCHA secret key rejected by Google"
+msgstr "chiave segreta di reCAPTCHA rifiutata da Google"
+
+#: includes/forms-settings.php:92
+msgid "attachment lost on this server"
+msgstr "allegato perso su questo server"
+
+#: includes/forms-settings.php:93
+msgid "token rejected by the shard"
+msgstr "token rifiutato dallo shard"
+
+#: includes/forms-settings.php:94
+msgid "app or forms API not found on the shard"
+msgstr "app o API dei moduli non trovata sullo shard"
+
+#: includes/forms-settings.php:95
+msgid "files too large for the shard"
+msgstr "file troppo grandi per lo shard"
+
+#: includes/forms-settings.php:96
+msgid "too many requests to the shard"
+msgstr "troppe richieste allo shard"
+
+#: includes/forms-settings.php:97
+msgid "unexpected answer from the shard"
+msgstr "risposta inattesa dello shard"
+
+#. translators: %s: error of the HTTP request to the shard
+#: includes/forms-settings.php:104
+#, php-format
+msgid "the shard did not answer: %s"
+msgstr "lo shard non ha risposto: %s"
+
+#. translators: %s: fields rejected by the shard, for example "data.message, files.photo.0"
+#: includes/forms-settings.php:106
+#, php-format
+msgid "data rejected by the shard: %s"
+msgstr "dati rifiutati dallo shard: %s"
+
+#: includes/forms-settings.php:134
+msgid "A value is saved: leave empty to keep it."
+msgstr "C'è un valore salvato: lascia vuoto per conservarlo."
+
+#: includes/forms-settings.php:135
+msgid "No value saved."
+msgstr "Nessun valore salvato."
+
+#: includes/forms-settings.php:137
+msgid "Forms"
+msgstr "Moduli"
+
+#: includes/forms-settings.php:138
+msgid ""
+"The forms send to the shard from this server, after the reCAPTCHA v3 check. "
+"The token and the keys are the same for every form: without them a form "
+"shows that it is not available."
+msgstr ""
+"I moduli inviano allo shard da questo server, dopo la verifica di reCAPTCHA "
+"v3. Token e chiavi valgono per tutti i moduli: senza, un modulo dice che non "
+"è disponibile."
+
+#: includes/forms-settings.php:141
+msgid "reCAPTCHA site key"
+msgstr "Chiave del sito di reCAPTCHA"
+
+#: includes/forms-settings.php:145
+msgid "reCAPTCHA secret key"
+msgstr "Chiave segreta di reCAPTCHA"
+
+#: includes/forms-settings.php:150
+msgid "Shard token for the forms"
+msgstr "Token dello shard per i moduli"
+
+#: includes/forms-settings.php:152
+msgid "It is the WM_REPORTS_CLIENT_TOKEN of the shard."
+msgstr "È il WM_REPORTS_CLIENT_TOKEN dello shard."
+
+#: includes/forms-settings.php:155
+msgid "reCAPTCHA score threshold"
+msgstr "Soglia del punteggio di reCAPTCHA"
+
+#: includes/forms-settings.php:157
+msgid ""
+"Submissions with a lower score are rejected. 0.5 is the value Google "
+"suggests:"
+msgstr ""
+"Gli invii con un punteggio più basso vengono rifiutati. 0,5 è il valore "
+"suggerito da Google:"
+
+#: includes/forms-settings.php:162
+msgid "Status"
+msgstr "Stato"
+
+#. translators: %s: date and time of the last form sent to the shard
+#: includes/forms-settings.php:165
+#, php-format
+msgid "Last submission sent: %s."
+msgstr "Ultimo invio riuscito: %s."
+
+#: includes/forms-settings.php:167
+msgid "Last submission sent: none yet."
+msgstr "Ultimo invio riuscito: nessuno finora."
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason; 4: id of the form
+#: includes/forms-settings.php:172
+#, php-format
+msgid "Last error: %1$s at %2$s, form \"%4$s\" — %3$s."
+msgstr "Ultimo errore: %1$s il %2$s, modulo «%4$s» — %3$s."
+
+#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason; 4: id of the form
+#: includes/forms-settings.php:172
+msgid "no answer"
+msgstr "nessuna risposta"
+
+#: includes/forms-settings.php:174
+msgid "Last error: none."
+msgstr "Ultimo errore: nessuno."
+
+#: includes/forms-settings.php:176
+msgid "Every error is also written in the PHP log."
+msgstr "Ogni errore è scritto anche nel log di PHP."
+
+#: includes/forms.php:69 assets/js/forms.js:144
+msgid "Thank you, the form has been sent."
+msgstr "Grazie, il modulo è stato inviato."
+
+#: includes/forms.php:69
+msgid "Send"
+msgstr "Invia"
+
+#. translators: %d: number of stars
+#: includes/forms.php:208
+#, php-format
+msgid "%d star"
+msgid_plural "%d stars"
+msgstr[0] "%d stella"
+msgstr[1] "%d stelle"
+
+#. translators: %s: name of the rating, for example "Easy to follow"
+#: includes/forms.php:211
+#, php-format
+msgid "Remove rating: %s"
+msgstr "Togli il voto: %s"
+
+#. translators: %s: name of the rating, for example "Easy to follow"
+#: includes/forms.php:211
+msgid "Remove rating"
+msgstr "Togli il voto"
+
+#: includes/forms.php:241
+msgid "(optional)"
+msgstr "(facoltativo)"
+
+#. translators: 1: maximum size of the file, for example "10 MB"; 2: allowed formats, for example "JPG, PNG"
+#: includes/forms.php:300
+#, php-format
+msgid "One file, up to %1$s. Formats: %2$s."
+msgstr "Un file, al massimo %1$s. Formati: %2$s."
+
+#. translators: 1: maximum number of files; 2: maximum size of each file, for example "10 MB"; 3: allowed formats
+#: includes/forms.php:302
+#, php-format
+msgid "Up to %1$d files, %2$s each. Formats: %3$s."
+msgstr "Fino a %1$d file, al massimo %2$s ciascuno. Formati: %3$s."
+
+#: includes/forms.php:313
+msgid "Read the policy"
+msgstr "Leggi l'informativa"
+
+#: includes/forms.php:313
+msgid "(opens in a new tab)"
+msgstr "(si apre in una nuova scheda)"
+
+#: includes/forms.php:330
+msgid "This form is not available at the moment."
+msgstr "Questo modulo non è disponibile in questo momento."
+
+#: includes/forms.php:356
+msgid "JavaScript is required to send this form."
+msgstr "Per inviare questo modulo serve JavaScript."
+
 #: includes/grid.php:754 includes/search-pois.php:495
 msgid "Points of interest are not available right now."
 msgstr "I punti di interesse non sono disponibili in questo momento."
@@ -318,164 +504,6 @@ msgstr "Credits immagine"
 #: includes/photo-credits.php:59
 msgid "Photo credits"
 msgstr "Credits foto"
-
-#: includes/reports-settings.php:87
-msgid "reCAPTCHA did not answer"
-msgstr "reCAPTCHA non ha risposto"
-
-#: includes/reports-settings.php:88
-msgid "reCAPTCHA secret key rejected by Google"
-msgstr "chiave segreta di reCAPTCHA rifiutata da Google"
-
-#: includes/reports-settings.php:89
-msgid "token rejected by the shard"
-msgstr "token rifiutato dallo shard"
-
-#: includes/reports-settings.php:90
-msgid "app or reports API not found on the shard"
-msgstr "app o API delle segnalazioni non trovata sullo shard"
-
-#: includes/reports-settings.php:91
-msgid "files too large for the shard"
-msgstr "file troppo grandi per lo shard"
-
-#: includes/reports-settings.php:92
-msgid "too many requests to the shard"
-msgstr "troppe richieste allo shard"
-
-#: includes/reports-settings.php:93
-msgid "unexpected answer from the shard"
-msgstr "risposta inattesa dello shard"
-
-#. translators: %s: error of the HTTP request to the shard
-#: includes/reports-settings.php:100
-#, php-format
-msgid "the shard did not answer: %s"
-msgstr "lo shard non ha risposto: %s"
-
-#. translators: %s: fields rejected by the shard, for example "data.message, files.photo.0"
-#: includes/reports-settings.php:102
-#, php-format
-msgid "data rejected by the shard: %s"
-msgstr "dati rifiutati dallo shard: %s"
-
-#: includes/reports-settings.php:130
-msgid "A value is saved: leave empty to keep it."
-msgstr "C'è un valore salvato: lascia vuoto per conservarlo."
-
-#: includes/reports-settings.php:131
-msgid "No value saved."
-msgstr "Nessun valore salvato."
-
-#: includes/reports-settings.php:133
-msgid "Reports"
-msgstr "Segnalazioni"
-
-#: includes/reports-settings.php:134
-msgid ""
-"The report form sends to the shard from this server, after the reCAPTCHA v3 "
-"check. Without the token and the keys the form shows that reports are not "
-"available."
-msgstr ""
-"Il form delle segnalazioni invia allo shard da questo server, dopo la "
-"verifica di reCAPTCHA v3. Senza token e chiavi il form dice che le "
-"segnalazioni non sono disponibili."
-
-#: includes/reports-settings.php:137
-msgid "reCAPTCHA site key"
-msgstr "Chiave del sito di reCAPTCHA"
-
-#: includes/reports-settings.php:141
-msgid "reCAPTCHA secret key"
-msgstr "Chiave segreta di reCAPTCHA"
-
-#: includes/reports-settings.php:146
-msgid "Shard token for reports"
-msgstr "Token dello shard per le segnalazioni"
-
-#: includes/reports-settings.php:148
-msgid "It is the WM_REPORTS_CLIENT_TOKEN of the shard."
-msgstr "È il WM_REPORTS_CLIENT_TOKEN dello shard."
-
-#: includes/reports-settings.php:151
-msgid "reCAPTCHA score threshold"
-msgstr "Soglia del punteggio di reCAPTCHA"
-
-#: includes/reports-settings.php:153
-msgid ""
-"Reports with a lower score are rejected. 0.5 is the value Google suggests:"
-msgstr ""
-"Le segnalazioni con un punteggio più basso vengono rifiutate. 0,5 è il "
-"valore suggerito da Google:"
-
-#: includes/reports-settings.php:158
-msgid "Status"
-msgstr "Stato"
-
-#. translators: %s: date and time of the last report sent to the shard
-#: includes/reports-settings.php:161
-#, php-format
-msgid "Last report sent: %s."
-msgstr "Ultima segnalazione inviata: %s."
-
-#: includes/reports-settings.php:163
-msgid "Last report sent: none yet."
-msgstr "Ultima segnalazione inviata: nessuna finora."
-
-#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
-#: includes/reports-settings.php:168
-#, php-format
-msgid "Last error: %1$s at %2$s — %3$s."
-msgstr "Ultimo errore: %1$s il %2$s — %3$s."
-
-#. translators: 1: HTTP code of the shard, or "no answer"; 2: date and time; 3: short reason
-#: includes/reports-settings.php:168
-msgid "no answer"
-msgstr "nessuna risposta"
-
-#: includes/reports-settings.php:170
-msgid "Last error: none."
-msgstr "Ultimo errore: nessuno."
-
-#: includes/reports-settings.php:172
-msgid "Every error is also written in the PHP log."
-msgstr "Ogni errore è scritto anche nel log di PHP."
-
-#: includes/reports.php:188
-msgid "(optional)"
-msgstr "(facoltativo)"
-
-#. translators: 1: maximum size of the file, for example "10 MB"; 2: allowed formats, for example "JPG, PNG"
-#: includes/reports.php:241
-#, php-format
-msgid "One file, up to %1$s. Formats: %2$s."
-msgstr "Un file, al massimo %1$s. Formati: %2$s."
-
-#. translators: 1: maximum number of files; 2: maximum size of each file, for example "10 MB"; 3: allowed formats
-#: includes/reports.php:243
-#, php-format
-msgid "Up to %1$d files, %2$s each. Formats: %3$s."
-msgstr "Fino a %1$d file, al massimo %2$s ciascuno. Formati: %3$s."
-
-#: includes/reports.php:253
-msgid "Read the policy"
-msgstr "Leggi l'informativa"
-
-#: includes/reports.php:253
-msgid "(opens in a new tab)"
-msgstr "(si apre in una nuova scheda)"
-
-#: includes/reports.php:268
-msgid "Reports are not available at the moment."
-msgstr "Le segnalazioni non sono disponibili in questo momento."
-
-#: includes/reports.php:292
-msgid "JavaScript is required to send a report."
-msgstr "Per inviare una segnalazione serve JavaScript."
-
-#: includes/reports.php:294
-msgid "Send report"
-msgstr "Invia la segnalazione"
 
 #: includes/search-pois.php:656 includes/search.php:155
 msgid "Type"
@@ -737,6 +765,88 @@ msgstr "Percorribilità: %s"
 msgid "(updated on %s)"
 msgstr "(aggiornato il %s)"
 
+#: assets/js/forms.js:103
+msgid "This field is required."
+msgstr "Questo campo è obbligatorio."
+
+#: assets/js/forms.js:105
+msgid "Enter a valid email address, for example name@example.com."
+msgstr "Scrivi un indirizzo email valido, per esempio nome@example.com."
+
+#. translators: %d: maximum number of characters
+#: assets/js/forms.js:108
+msgid "Use at most %d characters."
+msgstr "Usa al massimo %d caratteri."
+
+#. translators: %d: maximum number of files
+#: assets/js/forms.js:111
+msgid "You can attach at most %d files."
+msgstr "Puoi allegare al massimo %d file."
+
+#. translators: %s: maximum size of a file, for example "10 MB"
+#: assets/js/forms.js:114
+msgid "Each file can be at most %s."
+msgstr "Ogni file può pesare al massimo %s."
+
+#. translators: %s: allowed formats, for example "JPG, PNG"
+#: assets/js/forms.js:117
+msgid "Allowed formats: %s."
+msgstr "Formati ammessi: %s."
+
+#: assets/js/forms.js:119
+msgid ""
+"The files together are too large to send: remove some or attach smaller ones."
+msgstr ""
+"I file insieme sono troppo grandi da inviare: togline qualcuno o allega file "
+"più piccoli."
+
+#: assets/js/forms.js:123
+msgid "This item is no longer available."
+msgstr "Questo elemento non è più disponibile."
+
+#: assets/js/forms.js:127
+msgid ""
+"A file was not accepted: check that every file is in one of the allowed "
+"formats and is not damaged."
+msgstr ""
+"Un file non è stato accettato: controlla che ogni file sia in uno dei "
+"formati indicati e che non sia danneggiato."
+
+#: assets/js/forms.js:129
+msgid "Please check this field."
+msgstr "Controlla questo campo."
+
+#: assets/js/forms.js:142
+msgid "Sending… Do not close or reload the page."
+msgstr "Invio in corso… Non chiudere e non aggiornare la pagina."
+
+#. translators: %d: seconds to wait
+#: assets/js/forms.js:148
+msgid "Too many submissions right now. Try again in %d seconds."
+msgstr "In questo momento arrivano troppi invii. Riprova fra %d secondi."
+
+#: assets/js/forms.js:150
+msgid "We could not verify the submission. Please try again shortly."
+msgstr "Non siamo riusciti a verificare l'invio. Riprova fra poco."
+
+#: assets/js/forms.js:152
+msgid "The files are too large to send: remove some or attach smaller ones."
+msgstr ""
+"I file sono troppo grandi da inviare: togline qualcuno o allega file più "
+"piccoli."
+
+#: assets/js/forms.js:155
+msgid "Some fields need to be corrected."
+msgstr "Alcuni campi sono da correggere."
+
+#: assets/js/forms.js:157
+msgid "The form could not be sent. Please try again later."
+msgstr "Non è stato possibile inviare il modulo. Riprova più tardi."
+
+#: assets/js/forms.js:272
+msgid "Open the form with the full list (opens in a new tab)"
+msgstr "Apri il modulo con l'elenco completo (si apre in una nuova scheda)"
+
 #: assets/js/map-embed.js:16 assets/js/search.js:984
 msgid "The map is not available right now. Please try again later."
 msgstr "La mappa non è disponibile in questo momento. Riprova più tardi."
@@ -760,85 +870,6 @@ msgstr "Esci dallo schermo intero"
 #: assets/js/map-embed.js:38 assets/js/search.js:939
 msgid "Map: arrow keys to move it, + and − to zoom in and out"
 msgstr "Mappa: frecce per spostarla, + e − per ingrandire e ridurre"
-
-#: assets/js/reports.js:101
-msgid "This field is required."
-msgstr "Questo campo è obbligatorio."
-
-#: assets/js/reports.js:103
-msgid "Enter a valid email address, for example name@example.com."
-msgstr "Scrivi un indirizzo email valido, per esempio nome@example.com."
-
-#. translators: %d: maximum number of characters
-#: assets/js/reports.js:106
-msgid "Use at most %d characters."
-msgstr "Usa al massimo %d caratteri."
-
-#. translators: %d: maximum number of files
-#: assets/js/reports.js:109
-msgid "You can attach at most %d files."
-msgstr "Puoi allegare al massimo %d file."
-
-#. translators: %s: maximum size of a file, for example "10 MB"
-#: assets/js/reports.js:112
-msgid "Each file can be at most %s."
-msgstr "Ogni file può pesare al massimo %s."
-
-#. translators: %s: allowed formats, for example "JPG, PNG"
-#: assets/js/reports.js:115
-msgid "Allowed formats: %s."
-msgstr "Formati ammessi: %s."
-
-#: assets/js/reports.js:117
-msgid ""
-"The files together are too large to send: remove some or attach smaller ones."
-msgstr ""
-"I file insieme sono troppo grandi da inviare: togline qualcuno o allega file "
-"più piccoli."
-
-#: assets/js/reports.js:121
-msgid ""
-"A file was not accepted: check that every file is in one of the allowed "
-"formats and is not damaged."
-msgstr ""
-"Un file non è stato accettato: controlla che ogni file sia in uno dei "
-"formati indicati e che non sia danneggiato."
-
-#: assets/js/reports.js:123
-msgid "Please check this field."
-msgstr "Controlla questo campo."
-
-#: assets/js/reports.js:133
-msgid "Sending your report… Do not close or reload the page."
-msgstr "Invio in corso… Non chiudere e non aggiornare la pagina."
-
-#: assets/js/reports.js:135
-msgid "Thank you, your report has been sent."
-msgstr "Grazie, la tua segnalazione è stata inviata."
-
-#. translators: %d: seconds to wait
-#: assets/js/reports.js:139
-msgid "Too many reports are being sent right now. Try again in %d seconds."
-msgstr ""
-"In questo momento arrivano troppe segnalazioni. Riprova fra %d secondi."
-
-#: assets/js/reports.js:141
-msgid "We could not verify your report. Please try again shortly."
-msgstr "Non siamo riusciti a verificare l'invio. Riprova fra poco."
-
-#: assets/js/reports.js:143
-msgid "The files are too large to send: remove some or attach smaller ones."
-msgstr ""
-"I file sono troppo grandi da inviare: togline qualcuno o allega file più "
-"piccoli."
-
-#: assets/js/reports.js:146
-msgid "Some fields need to be corrected."
-msgstr "Alcuni campi sono da correggere."
-
-#: assets/js/reports.js:148
-msgid "The report could not be sent. Please try again later."
-msgstr "Non è stato possibile inviare la segnalazione. Riprova più tardi."
 
 #: assets/js/search.js:391
 msgid "All"

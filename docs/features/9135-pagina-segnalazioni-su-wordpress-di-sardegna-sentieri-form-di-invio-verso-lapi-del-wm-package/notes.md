@@ -94,6 +94,14 @@
   close or reload the page.») invece di «Invio in corso…»: chiesto dal dev il 14/12 dopo un invio di prova con lo shard
   locale, perché con i file l'invio può durare. [R7](overview.md#r7) resta soddisfatto: lo stato è sempre annunciato. Il
   testo sta in `resultMessage()` con gli altri esiti; test in `tests/js/reports.test.js`, «invio in corso».
+- **2026-12-17 — Form generico con oc:9179.** I nomi di queste note sono quelli del 14-15/12. Con oc:9179, nello
+  stesso branch, il form è diventato generico: i file `reports*` sono `forms*`, lo shortcode è `[wmwp_form
+  id="segnalazione"]`, le rotte sono `wmwp/v1/forms` e `wmwp/v1/forms/verify`, le classi `wmwp-form-*`, i testi di
+  pulsante e conferma vengono dallo schema. Il percorso che arriva nell'indirizzo è fisso invece che preselezionato, e
+  l'azione di reCAPTCHA è una per form (`form_segnalazione`). Motivi e tabella dei nomi in
+  `docs/features/9179-sito-wordpress-aggiungere-le-recensioni-alla-scheda-del-sentiero/` (overview, plan e notes di
+  oc:9179). I nomi e i requisiti validi sono quelli di oc:9179; nell'overview di oc:9135 sono aggiornate solo le righe
+  «Verifica» e «Moduli toccati», con i file di oggi.
 
 ## Follow-up
 

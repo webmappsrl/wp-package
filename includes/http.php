@@ -51,7 +51,7 @@ function wmwp_http_json( string $url, int $timeout, array $headers = [] ): array
 }
 
 /**
- * POST multipart/form-data con il token del sito (oc:9135, invio delle segnalazioni allo shard). `$fields` sono i
+ * POST multipart/form-data con il token del sito (oc:9135, invio dei form allo shard). `$fields` sono i
  * campi già nella forma dell'API (`form_id`, `data[<name>]`); `$files` diventa `files[<name>][]`. Risponde con lo
  * stato HTTP (0 se la richiesta non è arrivata), il JSON decodificato per qualunque stato (null se non è JSON), le
  * intestazioni della risposta con il nome in minuscolo e il messaggio dell'errore di rete. Il token non finisce mai
