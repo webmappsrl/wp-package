@@ -388,32 +388,109 @@ function wmwp_area_url_for( string $overlay, int $layer_id, string $lang ): stri
 }
 
 /**
- * Foto di un layer del config.json: l'originale, la conversione 1440×500 per una testata (se lo shard l'ha generata,
- * se no l'originale) e la miniatura di `feature_image` (400×200). Null senza foto.
+ * Indirizzo di una conversione di Spatie Media Library (`thumbnail_1920_1080`, `thumbnail_1440_500`…) di un media del
+ * config.json: stesso percorso dell'originale, nella cartella `conversions`, con il nome del file senza estensione e
+ * `-<conversione>.jpg`. Null se lo shard non l'ha generata (`generated_conversions`) o se mancano indirizzo e file.
+ *
+ * @param array<string, mixed> $media Media del config.json (`MAP.layers[].media[]`).
+ */
+function wmwp_media_conversion_url( array $media, string $name ): ?string {
+	$url  = (string) ( $media['original_url'] ?? '' );
+	$file = (string) ( $media['file_name'] ?? '' );
+	if ( '' === $url || '' === $file || true !== ( $media['generated_conversions'][ $name ] ?? null ) ) {
+		return null;
+	}
+	// Estensione tolta senza pathinfo(), che con le lettere accentate dipende dal locale di PHP
+	$base = (string) preg_replace( '/\.[^.]*$/', '', $file );
+	return esc_url_raw( substr( $url, 0, (int) strrpos( $url, '/' ) ) . '/conversions/' . $base . '-' . $name . '.jpg' );
+}
+
+/**
+ * Il media della foto mostrata di un layer del config.json: quello il cui id è nell'indirizzo di `feature_image`
+ * (`…/media/<id>/…`), se no il primo. Un layer può avere più foto, e `media` non ha un ordine fisso (su forestas il
+ * layer 1 ne ha due, e `media[0]` cambia fra dev e produzione): la foto grande e i crediti devono essere quelli della
+ * miniatura (oc:9190). Lista vuota senza media.
  *
  * @param array<string, mixed> $layer Layer di `MAP.layers`.
- * @return array{url: string, large: string, thumbnail: string}|null
+ * @return array<string, mixed>
  */
-function wmwp_area_photo( array $layer ): ?array {
+function wmwp_layer_media( array $layer ): array {
+	$media = array_values( array_filter( (array) ( $layer['media'] ?? [] ), 'is_array' ) );
+	if ( ! $media ) {
+		return [];
+	}
+	$feature = $layer['feature_image'] ?? null;
+	$feature = is_array( $feature ) ? ( $feature['thumbnail'] ?? ( $feature['url'] ?? '' ) ) : $feature;
+	if ( is_string( $feature ) && 1 === preg_match( '#/media/(\d+)/#', $feature, $match ) ) {
+		foreach ( $media as $item ) {
+			if ( (int) ( $item['id'] ?? 0 ) === (int) $match[1] ) {
+				return $item;
+			}
+		}
+	}
+	return $media[0];
+}
+
+/**
+ * Didascalia, autore e crediti di un media del config.json (custom properties scritte in Nova, `ImageCredits` di
+ * wm-package, oc:9190). La didascalia è un testo o un oggetto per lingua: lingua della pagina, poi italiano. Un valore
+ * assente o vuoto è null; un media senza custom properties le ha come lista vuota. `caption_lang` è la lingua della
+ * didascalia quando non è quella della pagina (come `description_lang` delle aree), se no null: un testo semplice è
+ * il campo unico di Nova, in italiano, e su una pagina inglese lo screen reader lo deve leggere con la voce italiana.
+ *
+ * @param array<string, mixed> $media Media del config.json.
+ * @return array{caption: ?string, caption_lang: ?string, author: ?string, credits: ?string}
+ */
+function wmwp_media_credits( array $media, string $lang ): array {
+	$props   = is_array( $media['custom_properties'] ?? null ) ? $media['custom_properties'] : [];
+	$text    = fn( $value ): ?string => is_scalar( $value ) && '' !== trim( (string) $value ) ? trim( (string) $value ) : null;
+	$short   = strtolower( substr( $lang, 0, 2 ) );
+	$caption = $props['caption'] ?? null;
+	$from    = 'it';
+	if ( is_array( $caption ) ) {
+		$found = null;
+		foreach ( [ $lang, $short, 'it' ] as $key ) {
+			$found = $text( $caption[ $key ] ?? null );
+			if ( null !== $found ) {
+				$from = strtolower( substr( (string) $key, 0, 2 ) );
+				break;
+			}
+		}
+		$caption = $found;
+	}
+	$caption = $text( $caption );
+	return [
+		'caption'      => $caption,
+		'caption_lang' => null !== $caption && $from !== $short ? $from : null,
+		'author'       => $text( $props['author'] ?? null ),
+		'credits'      => $text( $props['credits'] ?? null ),
+	];
+}
+
+/**
+ * Foto di un layer del config.json: l'originale, la conversione 1440×500 per una testata (se lo shard l'ha generata,
+ * se no l'originale), la miniatura di `feature_image` (400×200), e didascalia, autore e crediti nella lingua
+ * (wmwp_media_credits(), oc:9190). Null senza foto.
+ *
+ * @param array<string, mixed> $layer Layer di `MAP.layers`.
+ * @param string               $lang  Lingua della didascalia; vuota, quella della pagina.
+ * @return array{url: string, large: string, thumbnail: string, caption: ?string, caption_lang: ?string, author: ?string, credits: ?string}|null
+ */
+function wmwp_area_photo( array $layer, string $lang = '' ): ?array {
 	$feature = $layer['feature_image'] ?? null;
 	$feature = is_array( $feature ) ? ( $feature['thumbnail'] ?? ( $feature['url'] ?? '' ) ) : $feature;
 	$feature = is_string( $feature ) ? esc_url_raw( $feature ) : '';
-	$media   = is_array( $layer['media'][0] ?? null ) ? $layer['media'][0] : [];
+	$media   = wmwp_layer_media( $layer );
+	$credits = wmwp_media_credits( $media, '' !== $lang ? $lang : wmwp_current_lang() );
 	$url     = esc_url_raw( (string) ( $media['original_url'] ?? '' ) );
 	if ( '' === $url ) {
-		return '' === $feature ? null : [ 'url' => $feature, 'large' => $feature, 'thumbnail' => $feature ];
-	}
-	$large = $url;
-	$file  = (string) ( $media['file_name'] ?? '' );
-	if ( true === ( $media['generated_conversions']['thumbnail_1440_500'] ?? null ) && '' !== $file ) {
-		// Stesso percorso dell'originale, nella cartella delle conversioni (Spatie Media Library)
-		$large = substr( $url, 0, (int) strrpos( $url, '/' ) ) . '/conversions/' . pathinfo( $file, PATHINFO_FILENAME ) . '-thumbnail_1440_500.jpg';
+		return '' === $feature ? null : [ 'url' => $feature, 'large' => $feature, 'thumbnail' => $feature ] + $credits;
 	}
 	return [
 		'url'       => $url,
-		'large'     => $large,
+		'large'     => wmwp_media_conversion_url( $media, 'thumbnail_1440_500' ) ?? $url,
 		'thumbnail' => '' !== $feature ? $feature : $url,
-	];
+	] + $credits;
 }
 
 /**
@@ -444,7 +521,7 @@ function wmwp_area_build( array $row, int $layer_id, string $lang ): array {
 		'name_lang'        => '' !== $title['text'] ? $title['lang'] : ( $labels[ $layer_id ]['label_lang'] ?? null ),
 		'description'      => trim( wp_strip_all_tags( $description['text'] ) ),
 		'description_lang' => $description['lang'],
-		'photo'            => wmwp_area_photo( $layer ),
+		'photo'            => wmwp_area_photo( $layer, $lang ),
 		'count'            => null === $counts ? null : (int) ( $counts['layers'][ $layer_id ] ?? 0 ),
 		'page'             => $page,
 		'page_url'         => (string) get_permalink( $page ),

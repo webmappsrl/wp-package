@@ -20,8 +20,10 @@
   «nessun dato». Più mappe nella stessa pagina hanno prefissi diversi. Link e immagine passano da `esc_url_raw()` una
   volta, per il template e per i dati del JS.
 - **Template** `area-map.php`, `area-map-card.php`, `area-map-list.php` con il commento di versione
-  (`/* wp-package area-map v2 */`): un override del tema con un'altra versione va riallineato; il JS controlla che gli
-  elementi della card ci siano.
+  (`/* wp-package area-map v3 */`; `area-map.php` e `area-map-card.php` alla v3 da oc:9190, `area-map-list.php` alla
+  v2): un override del tema con un'altra versione va riallineato; il JS controlla che gli elementi della card ci siano.
+- **Foto della card** (oc:9190): l'originale del media della miniatura, con la miniatura di riserva, la didascalia
+  come `alt` e il pulsante «Credits foto»; motivi e trappole in [9190-foto-delle-aree-e-pulsante-credits-foto.md](9190-foto-delle-aree-e-pulsante-credits-foto.md).
 - **Conteggi della copia delle tracce** (`includes/tracks-copy.php`, `wmwp_tracks_counts()`): tracce per termine, per
   attività, per layer (anche per termine), per tipo di percorso, km per termine e attività, gruppi delle regole del
   tema, nomi e icone. Si riscrivono a ogni scrittura della copia; la data di accettazione (`accepted_at`) la scrive solo

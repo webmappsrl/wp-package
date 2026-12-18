@@ -82,7 +82,21 @@ update_option(
 		'config' => [
 			'MAP' => [
 				'layers'   => [
-					[ 'id' => 1, 'title' => [ 'it' => 'Nord', 'en' => 'North' ], 'description' => [ 'it' => 'Monti <b>alti</b>' ], 'feature_image' => 'https://img.test/1.jpg' ],
+					// oc:9190: la foto dell'area 49 di produzione, con la virgola nel nome del file, e i crediti da Nova
+					[
+						'id'            => 1,
+						'title'         => [ 'it' => 'Nord', 'en' => 'North' ],
+						'description'   => [ 'it' => 'Monti <b>alti</b>' ],
+						'feature_image' => 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio,-Area_Autore-thumbnail_400_200.jpg',
+						'media'         => [
+							[
+								'original_url'          => 'https://img.test/media/305741/Fiume-presso-località-Esempio,-Area_Autore.jpeg',
+								'file_name'             => 'Fiume-presso-località-Esempio,-Area_Autore.jpeg',
+								'generated_conversions' => [ 'thumbnail_400_200' => true, 'thumbnail_1920_1080' => true ],
+								'custom_properties'     => [ 'caption' => [ 'it' => 'Il Flumendosa', 'en' => 'The <b>Flumendosa</b>' ], 'author' => 'Autore <i>prova</i>', 'credits' => '' ],
+							],
+						],
+					],
 					[ 'id' => 2, 'title' => [ 'it' => 'Sud' ], 'description' => [ 'it' => 'Pianura' ] ],
 				],
 				'controls' => [ 'overlays' => [ [ 'label' => [ 'it' => 'Aree geografiche' ], 'type' => 'button', 'url' => $url ] ] ],
@@ -105,6 +119,34 @@ $html = wmwp_area_map(
 		'lang'    => 'en',
 	]
 );
+
+// oc:9190: la card mostra l'originale, con la miniatura di riserva; alt dalla didascalia nella lingua, «Credits foto»
+$thumb    = 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio,-Area_Autore-thumbnail_400_200.jpg';
+$original = 'https://img.test/media/305741/Fiume-presso-località-Esempio,-Area_Autore.jpeg';
+$check( false !== strpos( $html, 'src="' . esc_url( $original ) . '" data-wmwp-fallback="' . esc_url( $thumb ) . '"' ), 'originale in src, miniatura di riserva' );
+$check( false === strpos( $html, 'srcset=' ) && false === strpos( $html, 'thumbnail_1920_1080' ), 'niente srcset né conversione 1920×1080' );
+$check( 1 === preg_match( '#alt="The &lt;b&gt;Flumendosa&lt;/b&gt;" loading#', $html ), 'alt dalla didascalia inglese, come testo, senza lang' );
+$check( 1 === preg_match( '#<div class="wmwp-area-map__card-media">.*<div class="wmwp-credits is-hidden">.*Autore &lt;i&gt;prova&lt;/i&gt;.*</div>\s*</div>#s', $html ), '«Credits foto» nella foto della card, con l\'autore come testo' );
+$check( 1 === preg_match( '#data-wmwp-credits="credits" hidden>#', $html ), 'crediti vuoti nascosti nella card' );
+$data_json = preg_match( '#<script type="application/json" class="wmwp-area-map__data">(.*?)</script>#s', $html, $m ) ? json_decode( $m[1], true ) : [];
+$check( ( $data_json[1]['image'] ?? '' ) === $original && ( $data_json[1]['fallback'] ?? '' ) === $thumb && ! array_key_exists( 'srcset', $data_json[1] ?? [] ) && 'The <b>Flumendosa</b>' === ( $data_json[1]['alt'] ?? '' ) && 'Autore <i>prova</i>' === ( $data_json[1]['author'] ?? '' ) && array_key_exists( 'credits', $data_json[1] ?? [] ) && null === $data_json[1]['credits'], 'foto e crediti nei dati del JS: ' . wp_json_encode( $data_json[1] ?? [] ) );
+$check( array_key_exists( 'alt_lang', $data_json[1] ?? [] ) && null === $data_json[1]['alt_lang'], 'lingua dell\'alt nei dati del JS (null: è quella della pagina)' );
+// Didascalia scritta come testo semplice (il campo unico di Nova, in italiano) su una pagina inglese: alt con lang="it"
+$plain_config = get_option( WMWP_APP_CONFIG_OPTION );
+$plain_config['config']['MAP']['layers'][0]['media'][0]['custom_properties']['caption'] = 'Il Flumendosa';
+update_option( WMWP_APP_CONFIG_OPTION, $plain_config, false );
+$plain_html = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+$plain_data = preg_match( '#<script type="application/json" class="wmwp-area-map__data">(.*?)</script>#s', $plain_html, $plain_match ) ? json_decode( $plain_match[1], true ) : [];
+$check( 1 === preg_match( '#alt="Il Flumendosa" lang="it" loading#', $plain_html ) && 'it' === ( $plain_data[1]['alt_lang'] ?? '' ), 'didascalia italiana su pagina inglese: lang="it" nella card e nei dati del JS' );
+// Layer con la sola miniatura e senza media (originale sconosciuto): la card resta sulla miniatura, senza riserva
+$thumb_config = get_option( WMWP_APP_CONFIG_OPTION );
+$thumb_config['config']['MAP']['layers'][0]['media'] = [];
+update_option( WMWP_APP_CONFIG_OPTION, $thumb_config, false );
+$thumb_html = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+$thumb_data = preg_match( '#<script type="application/json" class="wmwp-area-map__data">(.*?)</script>#s', $thumb_html, $thumb_match ) ? json_decode( $thumb_match[1], true ) : [];
+$check( false !== strpos( $thumb_html, 'src="' . esc_url( $thumb ) . '" alt=' ) && $thumb === ( $thumb_data[1]['image'] ?? '' ) && array_key_exists( 'fallback', $thumb_data[1] ?? [] ) && null === $thumb_data[1]['fallback'], 'senza media: miniatura in src, nessuna riserva' );
+update_option( WMWP_APP_CONFIG_OPTION, $plain_config, false );
+$check( array_key_exists( 'fallback', $data_json[2] ?? [] ) && null === $data_json[2]['fallback'] && '' === $data_json[2]['alt'] && null === $data_json[2]['author'], 'area senza foto: niente riserva né crediti' );
 
 // Aree: pulsanti in ordine geografico, la prima premuta
 preg_match_all( '/<a [^>]*role="button"[^>]*>/', $html, $buttons );
