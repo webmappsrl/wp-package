@@ -77,6 +77,8 @@ return ( function (): array {
 		'original_url'          => 'https://shard.test/media/9/feature-image-11-ab.jpg',
 		'file_name'             => 'feature-image-11-ab.jpg',
 		'generated_conversions' => [ 'thumbnail_400_200' => true, 'thumbnail_1440_500' => true ],
+		// oc:9190: didascalia per lingua e crediti scritti in Nova
+		'custom_properties'     => [ 'caption' => [ 'it' => 'Altopiano del Sarcidano', 'en' => '' ], 'author' => 'Autore', 'credits' => ' ' ],
 	];
 	$config = [
 		'url'    => wmwp_app_config_url(),

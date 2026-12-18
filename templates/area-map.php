@@ -1,9 +1,9 @@
-<?php /* wp-package area-map v2 */
+<?php /* wp-package area-map v3 */
 /**
  * Mappa delle aree di un overlay (oc:9005). Un tema lo sovrascrive in `wp-package/area-map.php`; il JS
  * (assets/js/area-map.js) cerca le classi `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
  *
- * @var list<array{layer_id: int, d: string, lx: int, ly: int, count: ?int, count_text: string, number: string, word: string, detail: string, band_class: string, title: string, title_lang: ?string, description: string, description_lang: ?string, image: ?string, link: ?string, label: string, status: string}> $areas
+ * @var list<array{layer_id: int, d: string, lx: int, ly: int, count: ?int, count_text: string, number: string, word: string, detail: string, band_class: string, title: string, title_lang: ?string, description: string, description_lang: ?string, image: ?string, fallback: ?string, alt: string, alt_lang: ?string, author: ?string, credits: ?string, link: ?string, label: string, status: string}> $areas
  * @var array                       $selected Area premuta all'avvio (quella con più percorsi).
  * @var string                      $tag      Etichetta sopra il nome nella card (tema), '' per nessuna.
  * @var string                      $help     Testo d'aiuto dell'elenco (tema), '' per nessuno.
@@ -20,7 +20,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 
 $wmwp_data = [];
 foreach ( $areas as $wmwp_area ) {
-	$wmwp_data[ $wmwp_area['layer_id'] ] = array_intersect_key( $wmwp_area, array_flip( [ 'title', 'title_lang', 'description', 'description_lang', 'image', 'link', 'number', 'word', 'detail', 'status' ] ) );
+	$wmwp_data[ $wmwp_area['layer_id'] ] = array_intersect_key( $wmwp_area, array_flip( [ 'title', 'title_lang', 'description', 'description_lang', 'image', 'fallback', 'alt', 'alt_lang', 'author', 'credits', 'link', 'number', 'word', 'detail', 'status' ] ) );
 }
 ?>
 <div class="wmwp-area-map" id="<?php echo esc_attr( $ids['root'] ); ?>" data-wmwp-area-map>

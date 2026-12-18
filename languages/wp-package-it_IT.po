@@ -782,3 +782,15 @@ msgstr "Togli il filtro %1$s: %2$s"
 #: assets/js/source-tracks.js:238
 msgid "%s in total"
 msgstr "%s complessivi"
+
+#: includes/photo-credits.php:39
+msgid "Photo author"
+msgstr "Autore foto"
+
+#: includes/photo-credits.php:40
+msgid "Image credits"
+msgstr "Credits immagine"
+
+#: includes/photo-credits.php:59
+msgid "Photo credits"
+msgstr "Credits foto"

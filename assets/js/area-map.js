@@ -42,9 +42,24 @@
 				}
 			}
 		}
+		var image = field( 'image' );
+		var credits = card.querySelector( '.wmwp-credits' );
+		// L'originale non si carica (oc:9190): la card torna alla miniatura 400×200 di `data-wmwp-fallback`
+		function useFallback() {
+			var fallback = image && image.getAttribute( 'data-wmwp-fallback' );
+			if ( fallback && image.getAttribute( 'src' ) !== fallback ) {
+				image.src = fallback;
+			}
+		}
+		if ( image ) {
+			image.addEventListener( 'error', useFallback );
+			// Errore arrivato prima dello script (`defer`)
+			if ( image.complete && 0 === image.naturalWidth && image.currentSrc ) {
+				useFallback();
+			}
+		}
 		function select( el ) {
 			var item = data[ el.getAttribute( 'data-wmwp-area' ) ];
-			var image = field( 'image' );
 			var noImage = field( 'noimage' );
 			var link = field( 'link' );
 			if ( ! item ) {
@@ -59,12 +74,24 @@
 			setText( 'detail', item.detail );
 			setText( 'description', item.description, item.description_lang );
 			if ( image ) {
+				// La riserva prima di `src`: se l'originale fallisce subito, l'errore trova già quella giusta
+				if ( item.image && item.fallback ) {
+					image.setAttribute( 'data-wmwp-fallback', item.fallback );
+				} else {
+					image.removeAttribute( 'data-wmwp-fallback' );
+				}
 				if ( item.image ) {
 					image.src = item.image;
 				} else {
 					image.removeAttribute( 'src' );
 				}
+				image.alt = item.alt || '';
+				// Didascalia in un'altra lingua (il campo unico di Nova, in italiano, su una pagina inglese)
+				setLang( image, item.alt ? item.alt_lang : null );
 				image.hidden = ! item.image;
+			}
+			if ( credits && window.wmwpPhotoCredits ) {
+				window.wmwpPhotoCredits.update( credits, item.author, item.credits );
 			}
 			if ( noImage ) {
 				noImage.hidden = !! item.image;
