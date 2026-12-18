@@ -31,7 +31,7 @@ e «Aggiorna ora»:
 
 | Dato | Cosa riguarda | Predefinito | Intervalli |
 |---|---|---|---|
-| `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 15 minuti a 24 ore |
+| `tracks` | elenchi, ricerca, indirizzi dei dettagli, conteggi della home (indice, copia delle tracce, copia dei POI) | 1 ora | da 1 minuto a 24 ore |
 
 - Gli intervalli scelti stanno nell'option `wmwp_data_intervals`; i dati con un evento li pianifica il plugin su
   `init` con le ricorrenze `wmwp_every_<secondi>`, lasciando gli eventi singoli dello stesso hook. Un tema aggiunge le
@@ -75,7 +75,8 @@ suo).
 - Al primo caricamento della 0.12.0 l'evento `wmwp_app_config_refresh` della 0.11.0 si toglie da solo, con le option
   `wmwp_app_config_failed_at` e `wmwp_detail_check_generation`.
 
-Perché i percorsi partono da 15 minuti e perché config, overlay, icone e dettagli non hanno più una riga:
+Come lo scarto delle liste a metà si comporta con i giri brevi e perché config, overlay, icone e dettagli non hanno più
+una riga:
 [docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md](docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md).
 
 ## Ricerca

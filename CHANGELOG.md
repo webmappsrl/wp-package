@@ -3,6 +3,12 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## Non rilasciato
+
+### Cambiato
+- «Tracks and points of interest» del pannello «Aggiornamento dei dati dello shard» ammette anche 1 e 5 minuti
+  (oc:9135); il predefinito resta 1 ora.
+
 ## 0.12.0 — 2026-12-11
 
 ### Aggiunto
