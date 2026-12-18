@@ -3,7 +3,7 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
-## Non rilasciato
+## 0.13.0 — 2026-12-18
 
 ### Aggiunto
 - Pulsante «Credits foto» del plugin (`includes/photo-credits.php`, oc:9190): `wmwp_photo_credits_html()`, lo script
