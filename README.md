@@ -184,9 +184,9 @@ tema (oc:9120).
 - **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (all'inizio quella con più percorsi),
   scelta con clic,
   Invio o Spazio, mai al passaggio del mouse; un link la scavalca; la card mostra immagine, titolo e descrizione del
-  layer (`MAP.layers`), numero di percorsi e link; la foto ha `srcset` con la miniatura 400×200 di `feature_image` e la
-  conversione 1920×1080 del media del layer (`sizes="(max-width: 1024px) 100vw, 40vw"`, solo se lo shard l'ha
-  generata; se non si carica, la miniatura), la didascalia del media come `alt` (con `lang` quando è in un'altra
+  layer (`MAP.layers`), numero di percorsi e link; la foto è l'originale del media del layer (`original_url`), con la
+  miniatura 400×200 di `feature_image` in `data-wmwp-fallback` se l'originale non si carica, e la sola miniatura
+  quando il layer non ha media; la didascalia del media come `alt` (con `lang` quando è in un'altra
   lingua) e il pulsante «Credits foto» con autore e crediti (oc:9190). La foto del layer è il media il cui id è
   nell'indirizzo di `feature_image`, se no il primo (`wmwp_layer_media()`): un layer può averne più di uno, e l'ordine
   di `media` cambia fra gli shard; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
@@ -212,14 +212,15 @@ tema (oc:9120).
 
 Un solo pulsante per tutte le foto del sito (oc:9190, `includes/photo-credits.php`): mostra e nasconde autore e crediti,
 chiuso all'apertura, come la testata di Drupal. Lo usano la card della mappa delle aree e i template del tema, per le
-foto dello shard e per le immagini di WordPress.
+foto dello shard e per le immagini di WordPress. Motivi delle scelte e trappole in
+[docs/knowledge/9190-foto-delle-aree-e-pulsante-credits-foto.md](docs/knowledge/9190-foto-delle-aree-e-pulsante-credits-foto.md).
 
 - `wmwp_photo_credits_html( ?string $author, ?string $credits, string $key, bool $always = false )`: il markup, con
   i valori sempre scritti come testo; stringa vuota senza autore né crediti, oppure con `$always` il contenitore con
   `hidden`, che lo script riempie quando la foto cambia. `$key` fa l'id del testo (`wmwp-credits-<key>`), unico nella
   pagina. Accoda script e stile `wmwp-photo-credits`.
 - Markup: `.wmwp-credits.is-hidden` (chiuso) con il pulsante `.wmwp-credits__button` (`aria-expanded`,
-  `aria-controls`, `aria-label` «Mostra/nascondi credits foto»), le icone `.wmwp-credits__icon`, `.wmwp-credits__show`
+  `aria-controls`; il nome è il testo che si vede, «Credits foto», senza `aria-label`), le icone `.wmwp-credits__icon`, `.wmwp-credits__show`
   e `.wmwp-credits__hide` (`span` vuoti `aria-hidden` che il tema disegna), il testo `.wmwp-credits__text` con un
   elemento `[data-wmwp-credits="author|credits"]` per campo (etichetta in `strong`, valore in
   `.wmwp-credits__value`, `hidden` se vuoto).
@@ -232,7 +233,7 @@ foto dello shard e per le immagini di WordPress.
   `author` e `credits` dalle custom properties di un media del `config.json`, e dà `caption_lang`, la lingua della
   didascalia quando non è quella della pagina (un testo semplice è il campo unico di Nova, in italiano), da mettere
   come `lang` sull'immagine perché lo screen reader la legga con la voce giusta; `wmwp_media_conversion_url( $media,
-  $name )` l'indirizzo di una conversione di Spatie Media Library (`thumbnail_1920_1080`…), null se lo shard non l'ha
+  $name )` l'indirizzo di una conversione di Spatie Media Library (`thumbnail_1440_500`…), null se lo shard non l'ha
   generata.
 
 ## Pagine delle aree
@@ -813,8 +814,9 @@ Testi di base in inglese, traduzione italiana in `languages/`. Per rigenerarle c
 
 `node --test tests/js/*.test.js` prova la logica pura della ricerca (slider compresi), la source `tracks`, la source delle griglie
 (`source-grid-tracks.test.js`) e la source `pois` (`source-pois.test.js`; in una finestra finta, con
-l'API finta), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa e la conversione in
-GPX, KML e GeoJSON (Node 18 o successivo; con Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
+l'API finta), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa, la conversione in
+GPX, KML e GeoJSON, il pulsante «Credits foto» e la card della mappa delle aree (`photo-credits.test.js` e
+`area-map.test.js`, sul DOM finto di `tests/js/fake-dom.js`) (Node 18 o successivo; con Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
 Con WP-CLI, dalla cartella di WordPress: `wp eval-file <plugin>/tests/php/shards-fallback.php` prova la
 configurazione degli shard con wm-types che non risponde, `map-tiles.php` la carta di base e i colori dei layer letti
 dal `config.json` dell'app (risposte finte), `search-params.php` i nomi dei parametri e delle chiavi dei filtri che

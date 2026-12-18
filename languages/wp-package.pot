@@ -771,10 +771,6 @@ msgstr ""
 msgid "Image credits"
 msgstr ""
 
-#: includes/photo-credits.php:57
-msgid "Show/hide photo credits"
-msgstr ""
-
-#: includes/photo-credits.php:58
+#: includes/photo-credits.php:59
 msgid "Photo credits"
 msgstr ""

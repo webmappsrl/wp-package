@@ -43,16 +43,18 @@ $check( ! str_contains( $html, 'class="wmwp-credits is-hidden" hidden' ), 'conte
 // 3. Accessibilità: pulsante chiuso, collegato al testo, con l'etichetta
 $check( str_contains( $html, 'aria-expanded="false"' ), 'pulsante chiuso all\'apertura' );
 $check( str_contains( $html, 'aria-controls="wmwp-credits-poi-12"' ) && str_contains( $html, 'id="wmwp-credits-poi-12"' ), 'aria-controls uguale all\'id del testo' );
-$check( 1 === preg_match( '/<button type="button"[^>]* aria-label="[^"]+"/', $html ), 'pulsante con aria-label' );
+// Nome del pulsante = testo che si vede (WCAG 2.5.3), niente aria-label (scelta del dev del 14/12, oc:9135)
+$check( 1 === preg_match( '#<button type="button" class="wmwp-credits__button" aria-expanded="false" aria-controls="wmwp-credits-poi-12"><span [^>]*></span> ' . preg_quote( esc_html__( 'Photo credits', 'wp-package' ), '#' ) . ' <#', $html ) && ! str_contains( $html, 'aria-label' ), 'nome del pulsante dal testo, senza aria-label' );
 $check( 3 === substr_count( $html, 'aria-hidden="true"' ), 'tre icone nascoste allo screen reader' );
 
 // 4. Etichette in italiano
 switch_to_locale( 'it_IT' );
 $it = wmwp_photo_credits_html( 'A', 'B', 'it' );
 restore_previous_locale();
-foreach ( [ 'Credits foto', 'Autore foto', 'Credits immagine', 'Mostra/nascondi credits foto' ] as $label ) {
+foreach ( [ 'Credits foto', 'Autore foto', 'Credits immagine' ] as $label ) {
 	$check( str_contains( $it, $label ), "testo italiano «{$label}»" );
 }
+$check( ! str_contains( $it, 'Mostra/nascondi' ), 'niente «Mostra/nascondi credits foto»' );
 
 // 5. Script e stile accodati
 $check( wp_script_is( 'wmwp-photo-credits', 'enqueued' ) && wp_style_is( 'wmwp-photo-credits', 'enqueued' ), 'script e stile accodati' );

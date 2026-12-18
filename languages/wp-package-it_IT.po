@@ -791,10 +791,6 @@ msgstr "Autore foto"
 msgid "Image credits"
 msgstr "Credits immagine"
 
-#: includes/photo-credits.php:57
-msgid "Show/hide photo credits"
-msgstr "Mostra/nascondi credits foto"
-
-#: includes/photo-credits.php:58
+#: includes/photo-credits.php:59
 msgid "Photo credits"
 msgstr "Credits foto"

@@ -1,8 +1,9 @@
 <?php /* wp-package area-map-card v3 */
 /**
  * Card dell'area scelta (oc:9005). Il JS la aggiorna con `textContent` sugli elementi `data-wmwp-area-card="…"`:
- * un override li tiene. La foto ha `srcset` (miniatura 400×200 e 1920×1080) e la didascalia come `alt`; sopra la foto il
- * pulsante «Credits foto» del plugin, sempre presente e nascosto senza autore né crediti, che il JS riempie (oc:9190).
+ * un override li tiene. La foto è l'originale caricato in Nova, con la miniatura 400×200 in `data-wmwp-fallback` se
+ * l'originale non si carica, e la didascalia come `alt`. Sopra la foto c'è il pulsante «Credits foto» del plugin,
+ * sempre presente e nascosto senza autore né crediti, che il JS riempie (oc:9190).
  *
  * @var array                 $selected Area mostrata all'avvio.
  * @var array<string, string> $ids      Id (`card`).
@@ -18,7 +19,7 @@ $wmwp_lang = fn( ?string $lang ): string => null !== $lang ? ' lang="' . esc_att
 ?>
 <section class="wmwp-area-map__card" id="<?php echo esc_attr( $ids['card'] ); ?>" tabindex="-1" aria-labelledby="<?php echo esc_attr( $ids['card'] ); ?>-title">
 	<div class="wmwp-area-map__card-media">
-		<img class="wmwp-area-map__card-image" data-wmwp-area-card="image"<?php echo null === $selected['image'] ? ' hidden' : ' src="' . esc_url( $selected['image'] ) . '"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url ?><?php echo null === $selected['image'] || null === $selected['srcset'] ? '' : ' srcset="' . esc_attr( $selected['srcset'] ) . '" sizes="(max-width: 1024px) 100vw, 40vw"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr ?> alt="<?php echo esc_attr( $selected['alt'] ); ?>"<?php echo '' !== $selected['alt'] ? $wmwp_lang( $selected['alt_lang'] ?? null ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr ?> loading="lazy">
+		<img class="wmwp-area-map__card-image" data-wmwp-area-card="image"<?php echo null === $selected['image'] ? ' hidden' : ' src="' . esc_url( $selected['image'] ) . '"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url ?><?php echo null === $selected['image'] || null === $selected['fallback'] ? '' : ' data-wmwp-fallback="' . esc_url( $selected['fallback'] ) . '"'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_url ?> alt="<?php echo esc_attr( $selected['alt'] ); ?>"<?php echo '' !== $selected['alt'] ? $wmwp_lang( $selected['alt_lang'] ?? null ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- esc_attr ?> loading="lazy">
 		<span class="wmwp-area-map__card-noimage" data-wmwp-area-card="noimage" <?php echo null === $selected['image'] ? '' : 'hidden'; ?>><?php esc_html_e( 'Image not available', 'wp-package' ); ?></span>
 		<?php echo wmwp_photo_credits_html( $selected['author'], $selected['credits'], $ids['card'], true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- markup già escapato ?>
 	</div>

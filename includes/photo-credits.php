@@ -50,11 +50,12 @@ function wmwp_photo_credits_html( ?string $author, ?string $credits, string $key
 			esc_html( $value )
 		);
 	}
+	// Il nome del pulsante è il testo che si vede, «Credits foto» (WCAG 2.5.3); aperto o chiuso lo dice aria-expanded.
+	// Niente aria-label «Mostra/nascondi credits foto», che ripeteva lo stato (scelta del dev del 14/12, oc:9135)
 	return sprintf(
-		'<div class="wmwp-credits is-hidden"%1$s><button type="button" class="wmwp-credits__button" aria-expanded="false" aria-controls="%2$s" aria-label="%3$s"><span class="wmwp-credits__icon" aria-hidden="true"></span> %4$s <span class="wmwp-credits__show" aria-hidden="true"></span><span class="wmwp-credits__hide" aria-hidden="true"></span></button><p class="wmwp-credits__text" id="%2$s">%5$s</p></div>',
+		'<div class="wmwp-credits is-hidden"%1$s><button type="button" class="wmwp-credits__button" aria-expanded="false" aria-controls="%2$s"><span class="wmwp-credits__icon" aria-hidden="true"></span> %3$s <span class="wmwp-credits__show" aria-hidden="true"></span><span class="wmwp-credits__hide" aria-hidden="true"></span></button><p class="wmwp-credits__text" id="%2$s">%4$s</p></div>',
 		'' === $author && '' === $credits ? ' hidden' : '',
 		esc_attr( $id ),
-		esc_attr__( 'Show/hide photo credits', 'wp-package' ),
 		esc_html__( 'Photo credits', 'wp-package' ),
 		$text
 	);

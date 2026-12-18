@@ -1,5 +1,5 @@
 > Ticket: oc:9190
-> Stato: approvato il 2026-12-18
+> Stato: seguito con divergenze (vedi notes.md) · approvato il 2026-12-18
 
 # Piano — Foto delle aree territoriali: card nitida e pulsante «Credits foto»
 

@@ -14,9 +14,11 @@
   ne va un'area omonima, quindi l'indirizzo di un'area resta lo stesso.
 - **Lo slug viene dall'etichetta dell'overlay** (`name ?? title` del layer), il nome mostrato nella pagina da
   `title ?? name`, come la card della mappa delle aree: nei dati di Forestas coincidono.
-- **Foto per la testata**: il primo `media` del layer, con la conversione 1440×500 se lo shard l'ha generata (stesso
-  percorso dell'originale, cartella `conversions`, come la scrive Spatie Media Library), altrimenti l'originale; senza
-  `media`, la miniatura `feature_image` (400×200) come ripiego.
+- **Foto per la testata**: il media della miniatura del layer (quello il cui id è nell'indirizzo di `feature_image`,
+  se no il primo: [oc:9190](9190-foto-delle-aree-e-pulsante-credits-foto.md)), con didascalia, autore e crediti. `large` è la conversione 1440×500 se lo
+  shard l'ha generata (stesso percorso dell'originale, cartella `conversions`, come la scrive Spatie Media Library),
+  altrimenti l'originale; senza `media`, la miniatura `feature_image` (400×200) come ripiego. Il tema di Forestas usa
+  l'originale (`url`).
 - **Sitemap**: si toglie solo un'area con 0 percorsi certi, perché nessun link del sito la raggiunge; senza copia delle
   tracce il numero manca (null, mai zero) e l'area resta.
 - **La griglia toglie la faccetta dell'overlay dell'area**: filtrare per un'altra area dello stesso overlay darebbe

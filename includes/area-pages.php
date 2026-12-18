@@ -468,14 +468,6 @@ function wmwp_media_credits( array $media, string $lang ): array {
 }
 
 /**
- * Un indirizzo dentro `srcset`: virgole e spazi codificati, perché lì separano le voci e la larghezza (il file della
- * foto di un'area può avere una virgola nel nome).
- */
-function wmwp_srcset_url( string $url ): string {
-	return str_replace( [ ',', ' ' ], [ '%2C', '%20' ], $url );
-}
-
-/**
  * Foto di un layer del config.json: l'originale, la conversione 1440×500 per una testata (se lo shard l'ha generata,
  * se no l'originale), la miniatura di `feature_image` (400×200), e didascalia, autore e crediti nella lingua
  * (wmwp_media_credits(), oc:9190). Null senza foto.

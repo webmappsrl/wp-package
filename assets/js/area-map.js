@@ -44,20 +44,18 @@
 		}
 		var image = field( 'image' );
 		var credits = card.querySelector( '.wmwp-credits' );
-		// `sizes` del template (anche di un override del tema), rimesso quando l'area scelta ha la foto grande
-		var sizes = ( image && image.getAttribute( 'sizes' ) ) || '(max-width: 1024px) 100vw, 40vw';
-		// La 1920×1080 non si carica (oc:9190): si toglie `srcset` e il browser torna alla miniatura di `src`
-		function dropLarge() {
-			if ( image && image.hasAttribute( 'srcset' ) ) {
-				image.removeAttribute( 'srcset' );
-				image.removeAttribute( 'sizes' );
+		// L'originale non si carica (oc:9190): la card torna alla miniatura 400×200 di `data-wmwp-fallback`
+		function useFallback() {
+			var fallback = image && image.getAttribute( 'data-wmwp-fallback' );
+			if ( fallback && image.getAttribute( 'src' ) !== fallback ) {
+				image.src = fallback;
 			}
 		}
 		if ( image ) {
-			image.addEventListener( 'error', dropLarge );
+			image.addEventListener( 'error', useFallback );
 			// Errore arrivato prima dello script (`defer`)
-			if ( image.complete && image.hasAttribute( 'srcset' ) && 0 === image.naturalWidth && image.currentSrc ) {
-				dropLarge();
+			if ( image.complete && 0 === image.naturalWidth && image.currentSrc ) {
+				useFallback();
 			}
 		}
 		function select( el ) {
@@ -76,14 +74,13 @@
 			setText( 'detail', item.detail );
 			setText( 'description', item.description, item.description_lang );
 			if ( image ) {
-				// `srcset` prima di `src`: il browser sceglie una volta sola, sulla foto giusta
-				image.removeAttribute( 'srcset' );
-				image.removeAttribute( 'sizes' );
+				// La riserva prima di `src`: se l'originale fallisce subito, l'errore trova già quella giusta
+				if ( item.image && item.fallback ) {
+					image.setAttribute( 'data-wmwp-fallback', item.fallback );
+				} else {
+					image.removeAttribute( 'data-wmwp-fallback' );
+				}
 				if ( item.image ) {
-					if ( item.srcset ) {
-						image.setAttribute( 'sizes', sizes );
-						image.setAttribute( 'srcset', item.srcset );
-					}
 					image.src = item.image;
 				} else {
 					image.removeAttribute( 'src' );
