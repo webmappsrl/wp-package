@@ -82,7 +82,21 @@ update_option(
 		'config' => [
 			'MAP' => [
 				'layers'   => [
-					[ 'id' => 1, 'title' => [ 'it' => 'Nord', 'en' => 'North' ], 'description' => [ 'it' => 'Monti <b>alti</b>' ], 'feature_image' => 'https://img.test/1.jpg' ],
+					// oc:9190: la foto dell'area 49 di produzione, con la virgola nel nome del file, e i crediti da Nova
+					[
+						'id'            => 1,
+						'title'         => [ 'it' => 'Nord', 'en' => 'North' ],
+						'description'   => [ 'it' => 'Monti <b>alti</b>' ],
+						'feature_image' => 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio,-Area_Autore-thumbnail_400_200.jpg',
+						'media'         => [
+							[
+								'original_url'          => 'https://img.test/media/305741/Fiume-presso-località-Esempio,-Area_Autore.jpeg',
+								'file_name'             => 'Fiume-presso-località-Esempio,-Area_Autore.jpeg',
+								'generated_conversions' => [ 'thumbnail_400_200' => true, 'thumbnail_1920_1080' => true ],
+								'custom_properties'     => [ 'caption' => [ 'it' => 'Il Flumendosa', 'en' => 'The <b>Flumendosa</b>' ], 'author' => 'Autore <i>prova</i>', 'credits' => '' ],
+							],
+						],
+					],
 					[ 'id' => 2, 'title' => [ 'it' => 'Sud' ], 'description' => [ 'it' => 'Pianura' ] ],
 				],
 				'controls' => [ 'overlays' => [ [ 'label' => [ 'it' => 'Aree geografiche' ], 'type' => 'button', 'url' => $url ] ] ],
@@ -105,6 +119,25 @@ $html = wmwp_area_map(
 		'lang'    => 'en',
 	]
 );
+
+// oc:9190: foto della card con srcset (virgole codificate), alt dalla didascalia nella lingua, «Credits foto»
+$thumb = 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio%2C-Area_Autore-thumbnail_400_200.jpg';
+$large = 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio%2C-Area_Autore-thumbnail_1920_1080.jpg';
+$check( false !== strpos( $html, 'srcset="' . esc_attr( $thumb . ' 400w, ' . $large . ' 1920w' ) . '" sizes="(max-width: 1024px) 100vw, 40vw"' ), 'srcset con miniatura e 1920×1080, virgole codificate' );
+$check( 1 === preg_match( '#alt="The &lt;b&gt;Flumendosa&lt;/b&gt;" loading#', $html ), 'alt dalla didascalia inglese, come testo, senza lang' );
+$check( 1 === preg_match( '#<div class="wmwp-area-map__card-media">.*<div class="wmwp-credits is-hidden">.*Autore &lt;i&gt;prova&lt;/i&gt;.*</div>\s*</div>#s', $html ), '«Credits foto» nella foto della card, con l\'autore come testo' );
+$check( 1 === preg_match( '#data-wmwp-credits="credits" hidden>#', $html ), 'crediti vuoti nascosti nella card' );
+$data_json = preg_match( '#<script type="application/json" class="wmwp-area-map__data">(.*?)</script>#s', $html, $m ) ? json_decode( $m[1], true ) : [];
+$check( ( $data_json[1]['srcset'] ?? '' ) === $thumb . ' 400w, ' . $large . ' 1920w' && 'The <b>Flumendosa</b>' === ( $data_json[1]['alt'] ?? '' ) && 'Autore <i>prova</i>' === ( $data_json[1]['author'] ?? '' ) && array_key_exists( 'credits', $data_json[1] ?? [] ) && null === $data_json[1]['credits'], 'foto e crediti nei dati del JS: ' . wp_json_encode( $data_json[1] ?? [] ) );
+$check( array_key_exists( 'alt_lang', $data_json[1] ?? [] ) && null === $data_json[1]['alt_lang'], 'lingua dell\'alt nei dati del JS (null: è quella della pagina)' );
+// Didascalia scritta come testo semplice (il campo unico di Nova, in italiano) su una pagina inglese: alt con lang="it"
+$plain_config = get_option( WMWP_APP_CONFIG_OPTION );
+$plain_config['config']['MAP']['layers'][0]['media'][0]['custom_properties']['caption'] = 'Il Flumendosa';
+update_option( WMWP_APP_CONFIG_OPTION, $plain_config, false );
+$plain_html = wmwp_area_map( [ 'overlay' => $url, 'lang' => 'en' ] );
+$plain_data = preg_match( '#<script type="application/json" class="wmwp-area-map__data">(.*?)</script>#s', $plain_html, $plain_match ) ? json_decode( $plain_match[1], true ) : [];
+$check( 1 === preg_match( '#alt="Il Flumendosa" lang="it" loading#', $plain_html ) && 'it' === ( $plain_data[1]['alt_lang'] ?? '' ), 'didascalia italiana su pagina inglese: lang="it" nella card e nei dati del JS' );
+$check( array_key_exists( 'srcset', $data_json[2] ?? [] ) && null === $data_json[2]['srcset'] && '' === $data_json[2]['alt'] && null === $data_json[2]['author'], 'area senza foto: niente srcset né crediti' );
 
 // Aree: pulsanti in ordine geografico, la prima premuta
 preg_match_all( '/<a [^>]*role="button"[^>]*>/', $html, $buttons );

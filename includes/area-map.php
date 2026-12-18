@@ -365,6 +365,11 @@ function wmwp_area_map( array $args = [] ): string {
 		// Link e immagine ripuliti qui, una volta: arrivano anche ai dati del JS, non solo al template (che usa esc_url)
 		$link        = is_string( $link ) ? esc_url_raw( $link ) : '';
 		$image       = is_string( $image ) ? esc_url_raw( $image ) : '';
+		// oc:9190: la miniatura 400×200 è sfocata nella card larga; il browser sceglie fra lei e la 1920×1080 secondo
+		// la larghezza della card e la densità dello schermo. Didascalia (alt), autore e crediti dalla stessa foto
+		$media       = wmwp_layer_media( $layer );
+		$large       = '' !== $image ? wmwp_media_conversion_url( $media, 'thumbnail_1920_1080' ) : null;
+		$credits     = wmwp_media_credits( $media, $lang );
 		$number      = null === $count ? '' : number_format_i18n( $count );
 		// R6: senza copia delle tracce la card dice «nessun dato» al posto del numero
 		$word        = null === $count ? __( 'no data', 'wp-package' ) : _n( 'route', 'routes', $count, 'wp-package' );
@@ -385,6 +390,11 @@ function wmwp_area_map( array $args = [] ): string {
 			'description'      => $description['text'],
 			'description_lang' => $description['lang'],
 			'image'            => '' !== $image ? $image : null,
+			'srcset'           => null !== $large ? wmwp_srcset_url( $image ) . ' 400w, ' . wmwp_srcset_url( $large ) . ' 1920w' : null,
+			'alt'              => (string) $credits['caption'],
+			'alt_lang'         => $credits['caption_lang'],
+			'author'           => $credits['author'],
+			'credits'          => $credits['credits'],
 			'link'             => '' !== $link ? $link : null,
 		];
 	}
@@ -441,7 +451,7 @@ function wmwp_area_map_template( string $name, array $vars ): void {
 /** Script e stile della mappa delle aree, accodati solo dalle pagine che la mostrano. */
 function wmwp_register_area_map_assets(): void {
 	wp_register_style( 'wmwp-area-map', WMWP_URL . 'assets/css/area-map.css', [], wmwp_asset_version( 'assets/css/area-map.css' ) );
-	wp_register_script( 'wmwp-area-map', WMWP_URL . 'assets/js/area-map.js', [], wmwp_asset_version( 'assets/js/area-map.js' ), [ 'in_footer' => true, 'strategy' => 'defer' ] );
+	wp_register_script( 'wmwp-area-map', WMWP_URL . 'assets/js/area-map.js', [ 'wmwp-photo-credits' ], wmwp_asset_version( 'assets/js/area-map.js' ), [ 'in_footer' => true, 'strategy' => 'defer' ] );
 }
 add_action( 'init', 'wmwp_register_area_map_assets' );
 

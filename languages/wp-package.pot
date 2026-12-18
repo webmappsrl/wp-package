@@ -762,3 +762,19 @@ msgstr ""
 #, js-format
 msgid "%s in total"
 msgstr ""
+
+#: includes/photo-credits.php:39
+msgid "Photo author"
+msgstr ""
+
+#: includes/photo-credits.php:40
+msgid "Image credits"
+msgstr ""
+
+#: includes/photo-credits.php:57
+msgid "Show/hide photo credits"
+msgstr ""
+
+#: includes/photo-credits.php:58
+msgid "Photo credits"
+msgstr ""

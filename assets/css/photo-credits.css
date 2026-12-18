@@ -1,0 +1,16 @@
+/*
+ * Pulsante «Credits foto» (includes/photo-credits.php, oc:9190): solo la struttura. Aspetto, posizione sopra la foto
+ * e icone (`.wmwp-credits__icon`, `__show`, `__hide`) li dà il tema.
+ */
+.wmwp-credits[hidden],
+.wmwp-credits [hidden] {
+	display: none;
+}
+.wmwp-credits.is-hidden .wmwp-credits__text {
+	visibility: hidden;
+	opacity: 0;
+}
+.wmwp-credits.is-hidden .wmwp-credits__hide,
+.wmwp-credits:not(.is-hidden) .wmwp-credits__show {
+	display: none;
+}

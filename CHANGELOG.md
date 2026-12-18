@@ -5,9 +5,19 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
 
 ## Non rilasciato
 
+### Aggiunto
+- Pulsante «Credits foto» del plugin (`includes/photo-credits.php`, oc:9190): `wmwp_photo_credits_html()`, lo script
+  `wmwp-photo-credits` con `window.wmwpPhotoCredits.update()` e lo stile di struttura; un solo pulsante per tutte le
+  foto, che il tema disegna. `wmwp_media_credits()` (con `caption_lang`), `wmwp_media_conversion_url()` e
+  `wmwp_layer_media()` per i media del `config.json`.
+
 ### Cambiato
 - «Tracks and points of interest» del pannello «Aggiornamento dei dati dello shard» ammette anche 1 e 5 minuti
   (oc:9135); il predefinito resta 1 ora.
+- Card della mappa delle aree (oc:9190): foto con `srcset` (miniatura 400×200 e 1920×1080), didascalia come `alt`
+  con la sua lingua, pulsante «Credits foto»; `wmwp_area_photo()` porta `caption`, `caption_lang`, `author` e
+  `credits`. La foto di un layer con più media è quella della miniatura, non più la prima di `media`. Template `area-map.php` e
+  `area-map-card.php` alla v3: un override del tema va riallineato.
 
 ## 0.12.0 — 2026-12-11
 

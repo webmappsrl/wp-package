@@ -35,6 +35,7 @@ require_once WMWP_PATH . 'includes/app-config.php';
 require_once WMWP_PATH . 'includes/app-filters.php';
 require_once WMWP_PATH . 'includes/app-overlays.php';
 require_once WMWP_PATH . 'includes/data-refresh.php';
+require_once WMWP_PATH . 'includes/photo-credits.php';
 require_once WMWP_PATH . 'includes/area-map.php';
 require_once WMWP_PATH . 'includes/area-pages.php';
 require_once WMWP_PATH . 'includes/status.php';

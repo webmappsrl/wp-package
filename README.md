@@ -184,7 +184,12 @@ tema (oc:9120).
 - **Aree come pulsanti.** Ogni area è un link con `role="button"` e `aria-pressed` (all'inizio quella con più percorsi),
   scelta con clic,
   Invio o Spazio, mai al passaggio del mouse; un link la scavalca; la card mostra immagine, titolo e descrizione del
-  layer (`MAP.layers`), numero di percorsi e link; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
+  layer (`MAP.layers`), numero di percorsi e link; la foto ha `srcset` con la miniatura 400×200 di `feature_image` e la
+  conversione 1920×1080 del media del layer (`sizes="(max-width: 1024px) 100vw, 40vw"`, solo se lo shard l'ha
+  generata; se non si carica, la miniatura), la didascalia del media come `alt` (con `lang` quando è in un'altra
+  lingua) e il pulsante «Credits foto» con autore e crediti (oc:9190). La foto del layer è il media il cui id è
+  nell'indirizzo di `feature_image`, se no il primo (`wmwp_layer_media()`): un layer può averne più di uno, e l'ordine
+  di `media` cambia fra gli shard; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
   aree in un `<details>`, che funziona senza JavaScript. I testi del layer escono come testo (anche dal JS, con
   `textContent`), con `lang` quando sono nella lingua di ripiego. Il numero di percorsi sta anche dentro ogni area, in
   un gruppo `aria-hidden` (nome e numero li dice già il pulsante); la legenda ha la voce «area selezionata». Senza copia
@@ -199,9 +204,36 @@ tema (oc:9120).
   la riga dopo il numero di percorsi, per esempio « · di cui 87 sentieri del catasto») e `list_help` (testo d'aiuto
   sotto il titolo dell'elenco).
 - **Template.** `area-map.php`, `area-map-card.php`, `area-map-list.php` si sovrascrivono in `wp-package/` del tema.
-  Ognuno comincia con un commento di versione (`/* wp-package area-map v2 */`): dopo un aggiornamento del plugin, un
+  Ognuno comincia con un commento di versione (`/* wp-package area-map v3 */`; `area-map-list` è alla v2): dopo un aggiornamento del plugin, un
   override con una versione diversa da quella del template del plugin va riallineato. Il JS cerca le classi
   `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
+
+## Pulsante «Credits foto»
+
+Un solo pulsante per tutte le foto del sito (oc:9190, `includes/photo-credits.php`): mostra e nasconde autore e crediti,
+chiuso all'apertura, come la testata di Drupal. Lo usano la card della mappa delle aree e i template del tema, per le
+foto dello shard e per le immagini di WordPress.
+
+- `wmwp_photo_credits_html( ?string $author, ?string $credits, string $key, bool $always = false )`: il markup, con
+  i valori sempre scritti come testo; stringa vuota senza autore né crediti, oppure con `$always` il contenitore con
+  `hidden`, che lo script riempie quando la foto cambia. `$key` fa l'id del testo (`wmwp-credits-<key>`), unico nella
+  pagina. Accoda script e stile `wmwp-photo-credits`.
+- Markup: `.wmwp-credits.is-hidden` (chiuso) con il pulsante `.wmwp-credits__button` (`aria-expanded`,
+  `aria-controls`, `aria-label` «Mostra/nascondi credits foto»), le icone `.wmwp-credits__icon`, `.wmwp-credits__show`
+  e `.wmwp-credits__hide` (`span` vuoti `aria-hidden` che il tema disegna), il testo `.wmwp-credits__text` con un
+  elemento `[data-wmwp-credits="author|credits"]` per campo (etichetta in `strong`, valore in
+  `.wmwp-credits__value`, `hidden` se vuoto).
+- `assets/js/photo-credits.js`: un listener sul documento apre e chiude ogni pulsante e aggiorna `aria-expanded`;
+  `window.wmwpPhotoCredits.update( root, author, credits )` scrive i valori di un'altra foto, nasconde i campi vuoti
+  e il contenitore senza valori, e lo richiude.
+- `assets/css/photo-credits.css` dà solo la struttura (testo nascosto, icona mostra o nascondi secondo lo stato):
+  posizione sopra la foto, colori e icone li dà il tema.
+- Dati: `wmwp_media_credits( $media, $lang )` legge `caption` (testo o per lingua: la lingua, poi l'italiano),
+  `author` e `credits` dalle custom properties di un media del `config.json`, e dà `caption_lang`, la lingua della
+  didascalia quando non è quella della pagina (un testo semplice è il campo unico di Nova, in italiano), da mettere
+  come `lang` sull'immagine perché lo screen reader la legga con la voce giusta; `wmwp_media_conversion_url( $media,
+  $name )` l'indirizzo di una conversione di Spatie Media Library (`thumbnail_1920_1080`…), null se lo shard non l'ha
+  generata.
 
 ## Pagine delle aree
 
@@ -230,8 +262,8 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
 - **Template** `area.php`, sostituibile in `wp-package/` del tema, con `$area` (`wmwp_area_current()`): `type`
   (`area`), `id` (layer id), `lang`, `path`, `url`, `urls` (lingua → indirizzo), `name` e `description` (testo senza
   tag) con `name_lang` e `description_lang` (lingua del testo quando è di ripiego, se no null), `photo` (`url`,
-  `large` 1440×500 se lo shard l'ha generata, `thumbnail`; senza `media` la miniatura `feature_image`, null senza
-  l'una e l'altra), `count` (percorsi; null senza copia delle
+  `large` 1440×500 se lo shard l'ha generata, `thumbnail`, e `caption`, `caption_lang`, `author`, `credits` della
+  foto, null se vuoti; senza `media` la miniatura `feature_image`, null senza l'una e l'altra), `count` (percorsi; null senza copia delle
   tracce), `page` e `page_url` (pagina base nella lingua), `overlay` e `overlay_label`. Quello del plugin mostra nome,
   foto, descrizione, numero, la griglia `[wmwp_tracks_grid id="area" area="<id>"]` e il link alla pagina base; con 0
   percorsi un messaggio al posto della griglia. Sul `body`: `wmwp-area`.
@@ -799,7 +831,7 @@ host, richieste in parallelo vere sui file di prova serviti dal sito; oc:9128),
 `app-config.php` il `config.json` letto dalla pagina con la richiesta condizionale e i box `horizontal_scroll` della
 `HOME`, `app-filters.php` i
 filtri dal `config.json`, `app-overlays.php`
-aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree,
+aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree, `photo-credits.php` il pulsante «Credits foto»,
 `tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018), `area-pages-rows.php`, `area-pages-route.php` e `area-pages-seo.php` le pagine
 delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9120), con i dati di prova di

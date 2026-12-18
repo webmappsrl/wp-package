@@ -70,6 +70,22 @@ $check( 'https://shard.test/media/9/conversions/feature-image-11-ab-thumbnail_14
 $check( $media['original_url'] === ( $area['photo']['url'] ?? '' ) && str_ends_with( (string) ( $area['photo']['thumbnail'] ?? '' ), 'thumbnail_400_200.jpg' ), 'foto intera e miniatura' );
 $check( get_permalink( $pages['base'] ) === $area['page_url'] && $pages['base'] === $area['page'] && $url === $area['overlay'] && 'Aree geografiche' === $area['overlay_label'], 'pagina base e overlay' );
 $check( isset( $area['urls']['it'] ) && $area_url === $area['urls']['it'], 'URL per lingua' );
+// oc:9190: didascalia nella lingua, poi in italiano; crediti vuoti come null; senza custom properties tutto null
+$check( 'Altopiano del Sarcidano' === ( $area['photo']['caption'] ?? '' ) && 'Autore' === ( $area['photo']['author'] ?? '' ) && array_key_exists( 'credits', (array) $area['photo'] ) && null === $area['photo']['credits'], 'didascalia, autore e crediti della foto: ' . wp_json_encode( $area['photo'] ) );
+$check( 'Altopiano del Sarcidano' === ( wmwp_area_build( $row, 11, 'en' )['photo']['caption'] ?? '' ), 'didascalia inglese vuota: quella italiana' );
+$check( [ 'caption' => null, 'caption_lang' => null, 'author' => null, 'credits' => null ] === wmwp_media_credits( [ 'custom_properties' => [] ], 'it' ), 'custom properties come lista vuota: tutto null' );
+$check( 'Testo' === wmwp_media_credits( [ 'custom_properties' => [ 'caption' => 'Testo' ] ], 'en' )['caption'], 'didascalia testo' );
+// Lingua della didascalia per lo screen reader: il testo semplice è il campo unico di Nova, in italiano
+$check( 'it' === wmwp_media_credits( [ 'custom_properties' => [ 'caption' => 'Testo' ] ], 'en_US' )['caption_lang'] && null === wmwp_media_credits( [ 'custom_properties' => [ 'caption' => 'Testo' ] ], 'it' )['caption_lang'], 'testo semplice: italiano, segnato solo sulla pagina inglese' );
+$check( null === wmwp_media_credits( [ 'custom_properties' => [ 'caption' => [ 'it' => 'A', 'en' => 'B' ] ] ], 'en' )['caption_lang'] && 'it' === wmwp_media_credits( [ 'custom_properties' => [ 'caption' => [ 'it' => 'A' ] ] ], 'en' )['caption_lang'], 'oggetto per lingua: segnata solo la lingua di ripiego' );
+$check( null === wmwp_media_credits( [ 'custom_properties' => [ 'author' => 'X' ] ], 'en' )['caption_lang'], 'senza didascalia: nessuna lingua' );
+$check( null === wmwp_media_conversion_url( $media, 'thumbnail_1920_1080' ), 'conversione non generata: nessun indirizzo' );
+// Più foto in un layer: quella della miniatura, non la prima di `media` (layer 1 di forestas)
+$other_media = [ 'id' => 4347, 'original_url' => 'https://shard.test/media/4347/altra.jpg', 'file_name' => 'altra.jpg', 'custom_properties' => [ 'author' => 'Altro' ] ];
+$shown_media = [ 'id' => 1676, 'original_url' => 'https://shard.test/media/1676/vista.jpg', 'file_name' => 'vista.jpg', 'custom_properties' => [ 'author' => 'Giusto' ] ];
+$two_photos  = [ 'feature_image' => 'https://shard.test/media/1676/conversions/vista-thumbnail_400_200.jpg', 'media' => [ $other_media, $shown_media ] ];
+$check( 1676 === ( wmwp_layer_media( $two_photos )['id'] ?? 0 ) && 'Giusto' === ( wmwp_area_photo( $two_photos, 'it' )['author'] ?? '' ) && $shown_media['original_url'] === ( wmwp_area_photo( $two_photos, 'it' )['url'] ?? '' ), 'più foto: quella della miniatura' );
+$check( 4347 === ( wmwp_layer_media( [ 'feature_image' => 'https://shard.test/x.jpg', 'media' => [ $other_media, $shown_media ] ] )['id'] ?? 0 ) && [] === wmwp_layer_media( [ 'media' => [] ] ), 'senza corrispondenza la prima, senza media nessuna' );
 $check( null === wmwp_area_build( $row, 12, 'it' )['photo'] && 0 === wmwp_area_build( $row, 12, 'it' )['count'], 'area senza foto e con 0 percorsi' );
 $check( 'Ogliastra' === wmwp_area_build( $row, 15, 'it' )['name'], 'nome dal titolo del layer' );
 $counts = get_option( WMWP_TRACKS_COUNTS_OPTION );
