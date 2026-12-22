@@ -1,5 +1,5 @@
 > Ticket: oc:9211
-> Stato: approvato il 2026-12-22
+> Stato: seguito senza divergenze · approvato il 2026-12-22
 
 # Vista Elenco | Mappa nelle griglie: piano di wp-package
 

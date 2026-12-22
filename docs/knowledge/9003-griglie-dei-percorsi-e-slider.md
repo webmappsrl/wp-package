@@ -42,6 +42,9 @@
   accende il tema griglia per griglia.
 - **Tutti i percorsi solo dalla rotta** (oc:9211): se li desse anche lo shortcode, un `?map=1` nell'indirizzo della pagina
   metterebbe centinaia di card nell'HTML.
+- **Limiti noti della vista mappa** (oc:9211): i tracciati arrivano dallo shard a gruppi di 10, quindi un elenco di 617
+  percorsi fa 62 richieste (circa 17 MB non compressi, stima); la mappa li disegna mentre arrivano. I totali possono
+  differire da quelli della ricerca fino al rinnovo della copia, perché la ricerca legge lo shard dal vivo.
 - **Estremi aperti** (Rubens, 25/11): un cursore lasciato al suo estremo non toglie risultati.
 
 ## Come ci siamo arrivati
