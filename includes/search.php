@@ -230,7 +230,7 @@ function wmwp_enqueue_search_assets( array $sources, array $params, array $extra
 	wp_register_script( 'wmwp-source-tracks', WMWP_URL . 'assets/js/source-tracks.js', [ 'wmwp-search', 'wmwp-track-export', 'wmwp-track-api', 'wmwp-track-map' ], wmwp_asset_version( 'assets/js/source-tracks.js' ), $args );
 
 	wp_register_script( 'wmwp-source-pois', WMWP_URL . 'assets/js/source-pois.js', [ 'wmwp-search' ], wmwp_asset_version( 'assets/js/source-pois.js' ), $args );
-	wp_register_script( 'wmwp-source-grid-tracks', WMWP_URL . 'assets/js/source-grid-tracks.js', [ 'wmwp-search' ], wmwp_asset_version( 'assets/js/source-grid-tracks.js' ), $args );
+	wp_register_script( 'wmwp-source-grid-tracks', WMWP_URL . 'assets/js/source-grid-tracks.js', [ 'wmwp-search', 'wmwp-track-api', 'wmwp-track-map' ], wmwp_asset_version( 'assets/js/source-grid-tracks.js' ), $args );
 
 	$config = [
 		'params'  => $params,

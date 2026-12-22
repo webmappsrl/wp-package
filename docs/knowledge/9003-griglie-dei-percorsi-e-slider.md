@@ -7,7 +7,7 @@
 ## Come funziona oggi
 
 - **Griglia = ricerca in modalità griglia.** `[wmwp_tracks_grid]` e `[wmwp_pois_grid]` stampano il template della
-  ricerca con `grid` acceso: tab e campo di testo nascosti, niente `role="tabpanel"`, una source sola (`grid` sulla rotta
+  ricerca con `grid` acceso: tab nascosti, campo di testo visibile, niente `role="tabpanel"`, una source sola (`grid` sulla rotta
   `wmwp/v1/tracks`, o `pois` sulla sua rotta). `search.js` in modalità griglia non scrive il tab nell'indirizzo e non
   disegna il riepilogo «Tutti». Una griglia per pagina (`wmwp_grid_rendered()`).
 - **Copia delle tracce** (`includes/tracks-copy.php`): nasce nel rebuild dell'indice dei dettagli
@@ -23,6 +23,10 @@
   (estremi aperti), `renderSlider()` in `search.js`. Il valore si applica dopo `SLIDER_SETTLE_MS` dal `change`; il testo
   dice «28 km+» e lo screen reader «nessun massimo» al cursore tutto a destra. Lo stile di binario e cursore lo dà il
   tema (Forestas: `style.css` del child, variabile `--wmwp-fill` scritta da `search.js`).
+- **Vista mappa** (oc:9211): `source-grid-tracks.js` registra `map` se il server gli dà `tracks_url`, cioè se il tema ha
+  acceso `map` in `wmwp_grid_config`. `search.js` disegna la mappa solo con gli `ids` di tutti i risultati: li dà la rotta
+  con `map=1`, chiesta quando `query.map` è vero (vista aperta). `config.initial` è una pagina dell'elenco senza `ids`:
+  con `?view=map` non si usa. La mappa è `wmWpTrackMap.source()`, la stessa di `source-tracks.js`.
 - **Focus dopo il cambio di pagina**: sui risultati quando sono disegnati e `aria-busy` è già `false` (due frame dopo),
   nella griglia e nella ricerca.
 
@@ -32,6 +36,12 @@
   vuota con lo shard giù e per i crawler; la copia eredita lo scarto delle liste a metà dell'indice dei dettagli.
 - **Modalità griglia invece di un'interfaccia nuova**: faccette, filtri attivi, annunci, focus e pannello dei filtri sul
   telefono sono quelli della ricerca, già provati per l'accessibilità (oc:9000, oc:9018).
+- **`tracks_url` e non `download_url`** (oc:9211): `download_url` in una source vuol dire anche selezione e scarico, che
+  nelle griglie non ci sono; un nome diverso evita di accenderli per sbaglio.
+- **Mappa spenta di base** (oc:9211): un sito che aggiorna il plugin non si ritrova un selettore che non ha chiesto; la
+  accende il tema griglia per griglia.
+- **Tutti i percorsi solo dalla rotta** (oc:9211): se li desse anche lo shortcode, un `?map=1` nell'indirizzo della pagina
+  metterebbe centinaia di card nell'HTML.
 - **Estremi aperti** (Rubens, 25/11): un cursore lasciato al suo estremo non toglie risultati.
 
 ## Come ci siamo arrivati

@@ -128,8 +128,10 @@ La configurazione la dà il tema con il filter `wmwp_grid_config` (`apply_filter
   Per non scrivere id che cambiano fra ambienti, `wmwp_tracks_layer_for_term( $famiglia, $termine, $ammessi )` dà, fra
   i layer ammessi, quello con più tracce di un termine (es. il layer «Sentieri» per `route-type-trail`);
 - `facets` (solo `tracks`): faccette nel formato della ricerca, compresi `from_config`, `from_families`,
-  `from_overlays` e gli slider; la griglia dei POI usa quelle della source `pois` della ricerca;
-- `per_page`, `nouns` (`one`/`other` con `%s`, per «27 sentieri»).
+  `from_overlays` e gli slider; la griglia dei POI usa quelle della source `pois` della ricerca. Una faccetta non può
+  avere come chiave un parametro della rotta: `grid`, `grid_area`, `lang`, `pg`, `map`, `q`;
+- `per_page`, `nouns` (`one`/`other` con `%s`, per «27 sentieri»);
+- `map` (solo `tracks`, spenta di base): il selettore «Elenco | Mappa» della ricerca, vedi «Vista mappa».
 
 **Griglia fissata su un'area** (oc:9120). `[wmwp_tracks_grid id="…" area="<layer id>"]` mostra i percorsi di un'area di
 un overlay: `layer` della configurazione diventa l'area, e la faccetta del suo overlay sparisce (filtrare per le aree
@@ -138,11 +140,20 @@ manda la rotta con `grid_area`. Un'area che non è in nessun overlay del `config
 rotta risponde 404. Per l'id `area` (`WMWP_AREA_GRID_ID`) il plugin dà una configurazione di base (percorsi, 12 per
 pagina, faccette degli overlay), che il tema sostituisce con la sua.
 
+**Vista mappa** (oc:9211). Con `'map' => true` la griglia dei percorsi ha il selettore «Elenco | Mappa» della ricerca e
+si apre sull'elenco; la vista aperta sta nell'indirizzo (`?view=map`). La mappa ha tutti i percorsi trovati con testo e
+filtri, non solo quelli della pagina: la rotta riceve `map=1` e dà tutte le card. Un clic su un percorso apre la sua card
+con il link. Selezione e scarico restano della ricerca: la source riceve `tracks_url` (`api/ec/track/multiple`), mai
+`download_url`. Il file della mappa, i tracciati e le card di tutti i percorsi si scaricano solo aprendo la mappa, e le
+ultime sei risposte restano in memoria: tornare a una vista già aperta non le richiede. `map=1` scritto a mano
+nell'indirizzo della pagina non cambia l'HTML, e la rotta lo ignora per una griglia senza `map`. Colori e spessore delle
+linee sono quelli della ricerca, compresa la chiave `map_style` della source `tracks`.
+
 **Percorsi dal server.** La griglia dei percorsi non scarica l'indice nel browser (2,7 MB senza compressione né cache su
 Forestas): lavora su una **copia delle tracce** (`includes/tracks-copy.php`, option `wmwp_tracks_copy` senza autoload),
 scritta dal rebuild dell'indice dei dettagli dallo stesso download della lista Elasticsearch e solo quando quel rebuild
 è accettato, come la copia dei POI (cron orario, scarto delle liste a metà). La rotta `GET wmwp/v1/tracks` (`grid`,
-`lang`, `pg`, `q` e i parametri delle faccette come nell'indirizzo; con `q` gli id li dà l'API Elasticsearch dello
+`lang`, `pg`, `map`, `q` e i parametri delle faccette come nell'indirizzo; con `q` gli id li dà l'API Elasticsearch dello
 shard, come nella ricerca unica, con la risposta nell'object cache: 10 minuti per testo con un object cache esterno,
 altrimenti la sola richiesta, mai nei transient perché la rotta è pubblica) filtra, conta e pagina sulla copia con le regole di
 `search-logic.js` rifatte in PHP, in ordine di nome (come la ricerca unica) e risponde `total`, `page`, `pages`, `items` (card costruite come `toCard()` della
@@ -406,7 +417,7 @@ sta in nessun gruppo (`groups`) resta, dopo i gruppi, con il nome dello shard.
 
 **`wp_package_search_params`** — nomi dei parametri dell'indirizzo: `['q' => 'q', 'tab' => 'tab',
 'page' => 'pg', 'view' => 'view', 'map' => 'map']`; `view` è il nome del parametro della vista e `map` il valore
-della vista mappa («?view=map»; Forestas: «?vista=mappa»). Un nome vuoto, già usato da un altro parametro o che è una
+della vista mappa («?view=map»). Un nome vuoto, già usato da un altro parametro o che è una
 query var pubblica di WordPress (`page`, `s`, `p`, `year`… : con `?page=2` su una pagina il redirect canonico toglie
 il parametro e la ricerca torna alla pagina 1) torna al predefinito, con un avviso `_doing_it_wrong`. Lo stesso vale
 per la `key` di un filtro: se è una query var o il nome di un parametro prende il prefisso `f_` (`year` → `f_year`,
@@ -487,8 +498,9 @@ salvataggio degli overlay del `config.json`.
 `window.wmWpSearch.registerSource( id, { search( query, signal ) } )`, da chiamare prima di
 `DOMContentLoaded` (script in fondo alla pagina, con dipendenza `wmwp-search`):
 
-- `query` = `{ text, rawText, page, perPage, filters, lang }` (`text` ripulito per Elasticsearch, `rawText` com'è
-  stato scritto, per le source che non passano da Elasticsearch);
+- `query` = `{ text, rawText, page, perPage, filters, lang, map }` (`text` ripulito per Elasticsearch, `rawText` com'è
+  stato scritto, per le source che non passano da Elasticsearch; `map` è vero quando è aperta la vista «Mappa» della
+  source: chi di solito dà solo la pagina chiesta deve dare gli `ids` di tutti i risultati, le altre lo ignorano);
 - `signal` = `AbortSignal` della ricerca: una ricerca nuova annulla la precedente, e dopo 15 secondi senza risposta
   la source va in errore (nel tab «—»); ogni source parte da sola, senza aspettare le altre;
 - restituisce `Promise<{ total, items, facets?, summary?, ids? }>`, dove ogni elemento di `items` è
@@ -616,7 +628,7 @@ commit più recente di wm-package: [map/README.md](map/README.md).
 
 Si usa in quattro modi:
 
-- **Ricerca:** la vista «Mappa» (sopra). Il file della mappa si carica solo al primo passaggio alla vista.
+- **Ricerca e griglie dei percorsi:** la vista «Mappa» (sopra, e «Vista mappa» in «Griglie»). Il file della mappa si carica solo al primo passaggio alla vista.
 - **Shortcode `[wmwp_map]`:** `tracks="343,250"` (id delle tracce dello shard, lette da `api/ec/track/multiple`)
   oppure `geojson="https://…/api/ec/poi/12.geojson"` (un GeoJSON qualsiasi); `height` in pixel (420), `label` per
   gli screen reader («Map»). Senza dati, o con le tracce ma senza shard configurato, non stampa niente.

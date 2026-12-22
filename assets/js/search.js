@@ -4,8 +4,9 @@
  * stampato da templates/search.php.
  *
  * Interfaccia pubblica: window.wmWpSearch.registerSource(id, { search(query, signal) }), dove
- *   query  = { text, rawText, page, perPage, filters, lang } (text ripulito per Elasticsearch con cleanQuery,
- *            rawText com'è stato scritto)
+ *   query  = { text, rawText, page, perPage, filters, lang, map } (text ripulito per Elasticsearch con cleanQuery,
+ *            rawText com'è stato scritto; map: la source ha la mappa ed è aperta la vista «Mappa», oc:9211: una source
+ *            che di solito dà solo la pagina chiesta deve dare gli `ids` di tutti i risultati; le altre lo ignorano)
  *   search → Promise<{ total, items: Card[], facets?: FacetView[], summary?: string, ids?: string[] }>
  *   Card   = { id, title, url|null, typeKey, typeLabel, image: {src, alt}|null, code|null, meta: string[],
  *              badge: {key, label}|null }
@@ -204,9 +205,9 @@
 
   // Testo da passare alle source: ripulito per Elasticsearch, e com'è stato scritto per le altre. Un testo
   // fatto solo di caratteri speciali vale come nessun testo per tutte le source.
-  function queryFor(source, text, page, perPage, filters) {
+  function queryFor(source, text, page, perPage, filters, map) {
     var clean = L.cleanQuery(text);
-    return { text: clean, rawText: clean ? text : '', page: page, perPage: perPage, filters: filters, lang: config.lang };
+    return { text: clean, rawText: clean ? text : '', page: page, perPage: perPage, filters: filters, lang: config.lang, map: !!map };
   }
 
   // Una ricerca di una source con il suo tempo massimo: scaduto, la richiesta si annulla e la source va in
@@ -336,7 +337,7 @@
       }
       return;
     }
-    var query = queryFor(active, text, state.page, active.per_page || 12, filtersFor(active));
+    var query = queryFor(active, text, state.page, active.per_page || 12, filtersFor(active), state.map && mappable(active));
     searchSource(active, query, signal).then(
       function (result) {
         if (!signal.aborted) {

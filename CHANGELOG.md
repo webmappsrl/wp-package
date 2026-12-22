@@ -3,6 +3,19 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.14.0 — 2026-12-22
+
+### Aggiunto
+- Vista «Mappa» nelle griglie dei percorsi (oc:9211): chiave `map` di `wmwp_grid_config`, spenta di base, e argomento
+  `map` della rotta `wmwp/v1/tracks`: se la griglia ha la mappa accesa, dà le card di tutti i percorsi trovati. Niente
+  selezione né scarico.
+- `wmWpTrackMap.source()`: la mappa dei risultati, una sola per la ricerca e le griglie.
+- `map` nella `query` di `search()` delle source: vero quando è aperta la vista «Mappa» della source.
+
+### Cambiato
+- La griglia dei percorsi tiene in memoria le ultime sei risposte della rotta.
+- `map` è un parametro della rotta `wmwp/v1/tracks`: una faccetta di una griglia non può più avere quella chiave.
+
 ## 0.13.0 — 2026-12-18
 
 ### Aggiunto

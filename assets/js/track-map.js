@@ -6,6 +6,8 @@
  * su cui la mappa mette il puntatore a mano senza aprirlo. Nel browser è `window.wmWpTrackMap`.
  *
  *   wmWpTrackMap.collection(features, info, style, selected) → FeatureCollection
+ *   wmWpTrackMap.source({ api, info, card, style, layerColors }) → la chiave `map` di una source della ricerca (search.js):
+ *   { collection(ids, lang, signal, onProgress, selected), card(id, lang) }. La usano la ricerca e le griglie (oc:9211)
  *   wmWpTrackMap.detail(features, { tracks, points }) → FeatureCollection della mappa del dettaglio (oc:8969)
  *   info:  id → { name, code, url } (dai risultati della ricerca); style: { color, width, layerColors }
  *   layerColors: [{ id, color }] dei layer dell'app, nel loro ordine (config.json, includes/map.php): una traccia prende
@@ -93,6 +95,49 @@
         }
         return { type: 'Feature', geometry: feature.geometry, properties: properties };
       })
+    };
+  }
+
+  // Vista «Mappa» dei risultati per una source di search.js (oc:9211): una sola per la ricerca (source-tracks.js) e le
+  // griglie (source-grid-tracks.js), che cambiano solo in dove stanno i dati dei percorsi.
+  //   api: wmWpTrackApi.create(url), che dà i tracciati; style: { color, width }; layerColors: colori dei layer dell'app
+  //   info(id, lang) → { name, code, url }|null, per etichetta, tooltip e indirizzo; card(id, lang) → Card|null, per il
+  //   riquadro al clic: gli stessi dati dei risultati, già in memoria
+  function source(options) {
+    var api = options.api;
+    // Colore, spessore e colori dei layer dell'app (config.json, includes/map.php): ogni percorso nel colore del suo layer
+    var style = {};
+    Object.keys(options.style || {}).forEach(function (key) { style[key] = options.style[key]; });
+    style.layerColors = options.layerColors || [];
+
+    function infoFor(ids, lang) {
+      var info = {};
+      ids.forEach(function (id) {
+        var data = options.info(id, lang);
+        if (data) {
+          info[id] = data;
+        }
+      });
+      return info;
+    }
+
+    return {
+      // Le tracce dei risultati per la mappa: { collection: FeatureCollection, missing: id senza tracciato }. I percorsi
+      // selezionati fra i risultati stanno in primo piano e la mappa si inquadra su di loro
+      // onProgress(done, total, partial): partial() è la FeatureCollection delle tracce già arrivate, per disegnarle
+      // mentre arrivano le altre (si costruisce solo se chi la usa la chiede)
+      collection: function (ids, lang, signal, onProgress, selected) {
+        var info = infoFor(ids, lang);
+        var progress = onProgress ? function (done, total) {
+          onProgress(done, total, function () { return collection(api.cached(ids), info, style, selected); });
+        } : null;
+        return api.features(ids, signal, progress).then(function (result) {
+          return { collection: collection(result.features, info, style, selected), missing: result.missing };
+        });
+      },
+      card: function (id, lang) {
+        return options.card ? options.card(id, lang) : null;
+      }
     };
   }
 
@@ -199,5 +244,5 @@
     return out;
   }
 
-  return { collection: collection, detail: detail, COLOR: COLOR, WIDTH: WIDTH };
+  return { collection: collection, source: source, detail: detail, COLOR: COLOR, WIDTH: WIDTH };
 });
