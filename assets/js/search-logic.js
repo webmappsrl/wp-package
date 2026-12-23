@@ -117,6 +117,25 @@
     return text && text !== page ? text : '';
   }
 
+  // Parte della foto di una card da tenere (oc:9215): stile in linea dell'immagine, come wmwp_image_framing_style() di
+  // includes/image-framing.php, dove è spiegato; '' al centro senza ingrandimento e con un valore mancante o non valido
+  function imageFramingStyle(framing) {
+    var within = function (value, min, max) {
+      return typeof value === 'number' && value >= min && value <= max;
+    };
+    if (!framing || !within(framing.x, 0, 100) || !within(framing.y, 0, 100) || !within(framing.zoom, 1, 4)) {
+      return '';
+    }
+    // Al massimo due decimali, con lo stesso conto del PHP
+    var round = function (value) { return Math.floor(value * 100 + 0.5) / 100; };
+    var point = round(framing.x) + '% ' + round(framing.y) + '%';
+    var zoom = round(framing.zoom);
+    if (point === '50% 50%' && zoom === 1) {
+      return '';
+    }
+    return 'object-position:' + point + ';transform-origin:' + point + (zoom > 1 ? ';scale:' + zoom : '');
+  }
+
   // Gruppi (`groups`): più valori sotto una voce sola (il tema può anche dare un gruppo per valore, per avere l'ordine
   // e i nomi suoi, come i filtri degli stati di Forestas, oc:9000). Un valore che non sta in nessun gruppo (uno stato
   // nuovo creato nello shard) si tiene dopo i gruppi, con il suo nome (oc:9018).
@@ -553,6 +572,7 @@
     measuredSum: measuredSum,
     countLabel: countLabel,
     langFor: langFor,
+    imageFramingStyle: imageFramingStyle,
     fieldValue: fieldValue,
     lastStep: lastStep,
     sliderBounds: sliderBounds,

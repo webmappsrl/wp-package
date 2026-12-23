@@ -3,6 +3,12 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.15.0 — 2026-12-23
+
+### Aggiunto
+- Parte di una foto da tenere nelle card (oc:9215): campo facoltativo `framing` di `image`, `{ x, y, zoom }`, nelle griglie e
+  nella ricerca. `wmwp_image_framing_style()` dà lo stile anche alle foto del tema. Senza il campo le card non cambiano.
+
 ## 0.14.0 — 2026-12-23
 
 ### Aggiunto
