@@ -83,6 +83,13 @@
 .wmwp-map-popup__content {
 	display: flow-root;
 }
+/* Più card nello stesso riquadro (punti che non si dividono nemmeno al massimo ingrandimento, oc:9211): si scorrono,
+   perché il riquadro resti dentro la mappa */
+.wmwp-map-popup__content--many {
+	max-height: 330px;
+	overflow-y: auto;
+	overscroll-behavior: contain;
+}
 .wmwp-map-popup__content ul {
 	margin: 0;
 	padding: 0;
