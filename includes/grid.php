@@ -800,6 +800,10 @@ function wmwp_grid_card_html( array $item, string $lang ): string {
 		if ( ! empty( $item['image']['src'] ) ) {
 			$image->setAttribute( 'src', esc_url_raw( (string) $item['image']['src'] ) );
 			$image->setAttribute( 'alt', (string) ( $item['image']['alt'] ?? '' ) );
+			$style = wmwp_image_framing_style( $item['image']['framing'] ?? null );
+			if ( '' !== $style ) {
+				$image->setAttribute( 'style', $style );
+			}
 		} else {
 			$media = $xpath->query( 'ancestor::*[contains(concat(" ", normalize-space(@class), " "), " wmwp-card__media ")]', $image )->item( 0 );
 			$remove( $media ? $media : $image );
