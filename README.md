@@ -256,6 +256,20 @@ foto dello shard e per le immagini di WordPress. Motivi delle scelte e trappole 
   $name )` l'indirizzo di una conversione di Spatie Media Library (`thumbnail_1440_500`…), null se lo shard non l'ha
   generata.
 
+## Parte di una foto da tenere
+
+Il riquadro di una card taglia la foto, di base al centro (`object-fit: cover`). Il sito può dire quale parte tenere (oc:9215,
+`includes/image-framing.php`):
+
+- `framing` nella foto di una card, `image: { src, alt, framing? }`, vale nelle griglie stampate dal server e nei risultati
+  disegnati dal JavaScript: `{ x, y, zoom }`, numeri, con `x` e `y` da 0 a 100 (percentuale da sinistra e dall'alto) e
+  `zoom` da 1 a 4; nello stile hanno al massimo due decimali. Con un valore mancante o fuori misura la card esce come senza il campo.
+- `wmwp_image_framing_style( $framing )`: lo stile in linea dell'immagine, `''` se non serve. Il tema la usa per le sue
+  foto con `object-fit: cover`; in JavaScript `imageFramingStyle( framing )` di `assets/js/search-logic.js`.
+- Il punto al 30% della foto sta al 30% del riquadro, quindi si vede a ogni larghezza. Con `zoom` sopra 1 il riquadro
+  dell'immagine deve avere `overflow: clip`: senza, la foto ne esce, e con `hidden` il riquadro scorre dentro quando il
+  browser porta la foto in vista. `src` deve essere una misura abbastanza grande.
+
 ## Pagine delle aree
 
 Scelte e storia in
@@ -513,7 +527,7 @@ salvataggio degli overlay del `config.json`.
 - `signal` = `AbortSignal` della ricerca: una ricerca nuova annulla la precedente, e dopo 15 secondi senza risposta
   la source va in errore (nel tab «—»); ogni source parte da sola, senza aspettare le altre;
 - restituisce `Promise<{ total, items, facets?, summary?, ids? }>`, dove ogni elemento di `items` è
-  `{ id, title, url|null, typeKey, typeLabel, image: {src, alt}|null, code|null, meta: string[], badge: {key, label}|null }`
+  `{ id, title, url|null, typeKey, typeLabel, image: {src, alt, framing?}|null, code|null, meta: string[], badge: {key, label}|null }`
   (facoltativi `titleLang` e `metaLang`: la lingua da cui viene il testo, quando ripiega su un'altra, perché
   la Card lo marchi con `lang`, WCAG 3.1.2),
   `facets` è `[{ key, label, disabled, values: [{ id, label, count, selected, lang? }] }]` (`lang` marca il nome del

@@ -8,7 +8,7 @@
  *            rawText com'è stato scritto; map: la source ha la mappa ed è aperta la vista «Mappa», oc:9211: una source
  *            che di solito dà solo la pagina chiesta deve dare gli `ids` di tutti i risultati; le altre lo ignorano)
  *   search → Promise<{ total, items: Card[], facets?: FacetView[], summary?: string, ids?: string[] }>
- *   Card   = { id, title, url|null, typeKey, typeLabel, image: {src, alt}|null, code|null, meta: string[],
+ *   Card   = { id, title, url|null, typeKey, typeLabel, image: {src, alt, framing?}|null, code|null, meta: string[],
  *              badge: {key, label}|null }
  * Una source può permettere la selezione e lo scarico di più risultati (righe con la casella, «Seleziona tutti»,
  * barra della selezione) con `selection`:
@@ -464,6 +464,10 @@
       if (item.image && item.image.src) {
         image.src = item.image.src;
         image.alt = item.image.alt || '';
+        var framing = L.imageFramingStyle(item.image.framing);
+        if (framing) {
+          image.style.cssText = framing;
+        }
       } else {
         (image.closest('.wmwp-card__media') || image).remove();
       }

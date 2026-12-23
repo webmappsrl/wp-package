@@ -488,3 +488,21 @@ test('valore di uno slider: malformato → nessuno, rovesciato → in ordine', (
   const [view] = L.computeFacets(conDistanze([5]), [DISTANCE], { track_distance: ['10-4'] }, 'it');
   assert.equal(view.value, '4-10');
 });
+
+// Parte della foto da tenere (oc:9215): stessi casi e stesso stile di wmwp_image_framing_style() (tests/php/image-framing.php)
+test('imageFramingStyle dà lo stile della foto', () => {
+  assert.equal(L.imageFramingStyle({ x: 30, y: 10, zoom: 1.5 }), 'object-position:30% 10%;transform-origin:30% 10%;scale:1.5');
+  assert.equal(L.imageFramingStyle({ x: 33.3, y: 0, zoom: 1 }), 'object-position:33.3% 0%;transform-origin:33.3% 0%');
+  assert.equal(L.imageFramingStyle({ x: 50, y: 50, zoom: 4 }), 'object-position:50% 50%;transform-origin:50% 50%;scale:4');
+  // Al massimo due decimali, come wmwp_image_framing_style()
+  assert.equal(L.imageFramingStyle({ x: 100 / 3, y: 1e-7, zoom: 1.1 }), 'object-position:33.33% 0%;transform-origin:33.33% 0%;scale:1.1');
+  assert.equal(L.imageFramingStyle({ x: -0, y: 1.0049, zoom: 1.001 }), 'object-position:0% 1%;transform-origin:0% 1%');
+});
+
+test('imageFramingStyle: niente stile al centro e con un valore mancante o non valido', () => {
+  [
+    { x: 50, y: 50, zoom: 1 }, { x: 50.001, y: 49.999, zoom: 1.001 }, null, undefined, 'x', {}, { y: 10, zoom: 1 }, { x: 10, y: 10 }, { x: 101, y: 10, zoom: 1 },
+    { x: 10, y: -1, zoom: 1 }, { x: 10, y: 10, zoom: 0.5 }, { x: 10, y: 10, zoom: 5 }, { x: 'a', y: 10, zoom: 1 },
+    { x: '10', y: 10, zoom: 1 }, { x: NaN, y: 10, zoom: 1 },
+  ].forEach((framing) => assert.equal(L.imageFramingStyle(framing), '', JSON.stringify(framing)));
+});
