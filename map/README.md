@@ -52,3 +52,7 @@ la stessa lunghezza ma non gli stessi byte: si confrontano nel browser.
 - il riquadro al clic (`popup` in `mount()`): un `Overlay` di OpenLayers sul punto cliccato, con il pulsante per
   chiuderlo, sopra i controlli della mappa (su un telefono il «+» copriva «Chiudi»). Il popup del componente non si usa:
   ha le classi di Nova.
+- i punti raggruppati (`cluster: true` nelle properties, oc:9211): un `VectorLayer` con la source `Cluster` di OpenLayers,
+  sopra i layer del componente, che riceve solo il resto dei dati. Il calcolo sta in `src/clusters.js`, senza
+  OpenLayers, e si prova con `node --test`. Nelle app lo fa `map-core`; quando lo farà il componente di wm-package questo
+  layer si può togliere.

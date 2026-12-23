@@ -68,6 +68,13 @@ $check(
 );
 $check( [] === wmwp_parse_map_layer_colors( [ 'MAP' => [] ] ), 'senza layer, nessun colore' );
 
+// Riquadro dell'app (oc:9211): la mappa dei punti si inquadra lì dentro
+$bounds = fn( $bbox ) => function_exists( 'wmwp_parse_map_bounds' ) ? wmwp_parse_map_bounds( [ 'MAP' => [ 'bbox' => $bbox ] ] ) : null;
+$check( [ 7.99, 38.77, 10.11, 41.3 ] === $bounds( [ 7.99, '38.77', 10.11, 41.3 ] ), 'riquadro dell\'app: quattro numeri' );
+foreach ( [ null, 'x', [], [ 1, 2, 3 ], [ 1, 2, 'x', 4 ], [ 10, 38, 8, 41 ], [ 8, 41, 10, 38 ] ] as $bad ) {
+	$check( [] === $bounds( $bad ), 'riquadro non valido: ' . wp_json_encode( $bad ) );
+}
+
 // 2. Lettura dallo shard configurato, con la cache
 $saved_shard = get_option( WMWP_OPTION_SHARD );
 $saved_app   = get_option( WMWP_OPTION_APP_ID );

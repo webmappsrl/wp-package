@@ -4,8 +4,9 @@
  * stampato da templates/search.php.
  *
  * Interfaccia pubblica: window.wmWpSearch.registerSource(id, { search(query, signal) }), dove
- *   query  = { text, rawText, page, perPage, filters, lang } (text ripulito per Elasticsearch con cleanQuery,
- *            rawText com'è stato scritto)
+ *   query  = { text, rawText, page, perPage, filters, lang, map } (text ripulito per Elasticsearch con cleanQuery,
+ *            rawText com'è stato scritto; map: la source ha la mappa ed è aperta la vista «Mappa», oc:9211: una source
+ *            che di solito dà solo la pagina chiesta deve dare gli `ids` di tutti i risultati; le altre lo ignorano)
  *   search → Promise<{ total, items: Card[], facets?: FacetView[], summary?: string, ids?: string[] }>
  *   Card   = { id, title, url|null, typeKey, typeLabel, image: {src, alt}|null, code|null, meta: string[],
  *              badge: {key, label}|null }
@@ -20,7 +21,8 @@
  *     → Promise<{ collection: FeatureCollection, missing: string[] }>
  *   (selected: gli id scelti; la source li mette in primo piano, e la mappa si aggiorna quando la selezione cambia;
  *   partial(), se c'è, dà la FeatureCollection di quello che è già arrivato: la mappa la disegna mentre aspetta)
- *   map.card(id, lang) → Card|null: la card del riquadro che si apre al clic su un percorso della mappa
+ *   map.card(id, lang) → Card|null: la card del riquadro che si apre al clic su un percorso o un punto della mappa
+ *   map.points: true se sulla mappa ci sono punti e non percorsi (oc:9211): cambiano le frasi sotto la mappa
  * e `ids` nella risposta di search. La mappa è window.wmWpMap (includes/map.php, assets/dist/): pesa 800 KB e si carica
  * al primo passaggio alla vista mappa, dagli indirizzi in `config.map`.
  * Le source si registrano prima di DOMContentLoaded (script in fondo alla pagina, dopo questo).
@@ -204,9 +206,9 @@
 
   // Testo da passare alle source: ripulito per Elasticsearch, e com'è stato scritto per le altre. Un testo
   // fatto solo di caratteri speciali vale come nessun testo per tutte le source.
-  function queryFor(source, text, page, perPage, filters) {
+  function queryFor(source, text, page, perPage, filters, map) {
     var clean = L.cleanQuery(text);
-    return { text: clean, rawText: clean ? text : '', page: page, perPage: perPage, filters: filters, lang: config.lang };
+    return { text: clean, rawText: clean ? text : '', page: page, perPage: perPage, filters: filters, lang: config.lang, map: !!map };
   }
 
   // Una ricerca di una source con il suo tempo massimo: scaduto, la richiesta si annulla e la source va in
@@ -336,7 +338,7 @@
       }
       return;
     }
-    var query = queryFor(active, text, state.page, active.per_page || 12, filtersFor(active));
+    var query = queryFor(active, text, state.page, active.per_page || 12, filtersFor(active), state.map && mappable(active));
     searchSource(active, query, signal).then(
       function (result) {
         if (!signal.aborted) {
@@ -826,26 +828,29 @@
     dom.mapNote.hidden = !text;
   }
 
-  // Riquadro al clic su un percorso: la card del risultato (template wmwp-card), con i dati già in memoria. Il clic sulla
+  // Riquadro al clic su un percorso o un punto: la card del risultato (template wmwp-card), con i dati già in memoria. Il clic sulla
   // mappa non apre il percorso: prima le informazioni essenziali, poi il dettaglio (resoconto del 12/08, § 4.2), che si
-  // raggiunge dalla card con l'indirizzo per id di `link_template` (oc:8969)
-  function mapPopup(properties) {
+  // raggiunge dalla card con l'indirizzo per id di `link_template` (oc:8969). Più card, una sotto l'altra, per i punti
+  // che stanno nello stesso posto (oc:9211)
+  function mapPopup(properties, stacked) {
     var impl = mapSource && impls[mapSource.id];
-    var item = impl && impl.map && typeof impl.map.card === 'function' ? impl.map.card(properties.id, config.lang) : null;
+    var items = impl && impl.map && typeof impl.map.card === 'function'
+      ? stacked.map(function (one) { return impl.map.card(one.id, config.lang); }).filter(Boolean)
+      : [];
     var template = document.getElementById('wmwp-card');
-    if (!item || !template) {
+    if (!items.length || !template) {
       return null;
     }
     var box = document.createElement('div');
     var list = document.createElement('ul');
     list.className = 'wmwp-map-popup__cards';
-    list.appendChild(fill(template, item, 'cards', mapSource));
+    items.forEach(function (item) { list.appendChild(fill(template, item, 'cards', mapSource)); });
     box.appendChild(list);
     // Pulsante per scegliere il percorso per lo scarico senza tornare all'elenco: la scelta è esplicita, il clic sulla
     // mappa da solo non seleziona (Rubens, 10/11)
     if (selectable(mapSource)) {
       var source = mapSource;
-      var id = String(item.id);
+      var id = String(items[0].id);
       var button = document.createElement('button');
       button.type = 'button';
       button.className = 'wmwp-map-popup__select';
@@ -881,6 +886,7 @@
     if (olMap) {
       olMap.updateSize();
     }
+    var points = !!impls[source.id].map.points;
     var partial = null;
     var lastDraw = 0;
     var draw = function (now) {
@@ -898,8 +904,12 @@
       if (signal.aborted) {
         return;
       }
-      /* translators: 1: routes loaded so far, 2: routes to load */
-      setMapNote(sprintf(__('Loading the routes: %1$s of %2$s', 'wp-package'), formatNumber(done), formatNumber(total)));
+      if (points) {
+        setMapNote(__('Loading the map', 'wp-package'));
+      } else {
+        /* translators: 1: routes loaded so far, 2: routes to load */
+        setMapNote(sprintf(__('Loading the routes: %1$s of %2$s', 'wp-package'), formatNumber(done), formatNumber(total)));
+      }
       if (current) {
         partial = current;
         draw(false);
@@ -914,6 +924,7 @@
           popup: mapPopup,
           onReady: function (event) { olMap = event.map; },
           tiles: config.map.tiles && config.map.tiles.url ? config.map.tiles : null,
+          bounds: config.map.bounds,
           fullScreen: true,
           labels: {
             zoomIn: __('Zoom in on the map', 'wp-package'),
@@ -934,7 +945,7 @@
         return;
       }
       var data = out[1];
-      mapInstance.update(data.collection, quiet ? { keepView: true, keepPopup: true } : {});
+      var outside = mapInstance.update(data.collection, quiet ? { keepView: true, keepPopup: true } : {});
       dom.mapView.setAttribute('aria-busy', 'false');
       var features = data.collection.features;
       var inFocus = features.filter(function (feature) { return !feature.properties.context; }).length;
@@ -946,10 +957,19 @@
       } else if (inFocus && inFocus < features.length) {
         /* translators: %s: selected results, e.g. 3 trails selected */
         note = sprintf(__('Framed on the selection: %s. The other results are dashed.', 'wp-package'), L.countLabel(inFocus, source.selected || source.nouns, config.lang));
+      } else if (outside) {
+        // Punti lontani dal riquadro dell'app, di solito per coordinate sbagliate: ci sono, ma non si vedono
+        /* translators: %s: number of results, e.g. 1 point of interest */
+        note = sprintf(__('Framed on the results. Out of view: %s.', 'wp-package'), countText(source, outside));
       }
       if (data.missing.length) {
         /* translators: %s: number of results, e.g. 3 trails */
-        note = [note, sprintf(__('Not on the map because they have no route: %s.', 'wp-package'), countText(source, data.missing.length))].filter(Boolean).join(' · ');
+        var absent = __('Not on the map because they have no route: %s.', 'wp-package');
+        if (points) {
+          /* translators: %s: number of results, e.g. 3 points of interest */
+          absent = __('Not on the map because they have no position: %s.', 'wp-package');
+        }
+        note = [note, sprintf(absent, countText(source, data.missing.length))].filter(Boolean).join(' · ');
       }
       setMapNote(note);
     }, function (error) {
@@ -987,7 +1007,8 @@
       button.setAttribute('aria-pressed', on ? 'true' : 'false');
       button.classList.toggle('is-active', on);
     });
-    if (!withMap || !state.map) {
+    // Anche passando a un'altra scheda con la mappa: quella di prima smette di caricarsi e non resta sotto i risultati nuovi
+    if (!withMap || !state.map || (mapSource && mapSource !== active)) {
       hideMap();
     }
   }

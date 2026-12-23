@@ -449,9 +449,10 @@ function wmwp_grid_rank_by_text( array $tracks, string $raw, string $lang ): arr
  * @param list<array<string, mixed>>  $facets  Faccette già completate dal config.json.
  * @param array<string, list<string>> $filters Valori scelti per chiave.
  * @param list<int>|null              $text_ids Id trovati dall'API per il testo cercato; null senza testo.
+ * @param bool                        $all     Tutte le tracce trovate invece di una pagina (vista mappa, oc:9211).
  * @return array{items: list<array<string, mixed>>, total: int, page: int, pages: int, facets: list<array<string, mixed>>}
  */
-function wmwp_tracks_query( array $copy, int $layer, array $facets, array $filters, string $lang, int $page, int $per_page, ?array $text_ids = null, string $raw_text = '' ): array {
+function wmwp_tracks_query( array $copy, int $layer, array $facets, array $filters, string $lang, int $page, int $per_page, ?array $text_ids = null, string $raw_text = '', bool $all = false ): array {
 	$tracks = $layer > 0 ? array_values( array_filter( $copy, fn( array $track ) => in_array( $layer, array_map( 'intval', (array) ( $track['layers'] ?? [] ) ), true ) ) ) : [];
 	// Con un testo: solo le tracce che l'API dello shard trova, come nella ricerca unica (anche i conteggi), per pertinenza
 	if ( null !== $text_ids ) {
@@ -463,7 +464,7 @@ function wmwp_tracks_query( array $copy, int $layer, array $facets, array $filte
 	$pages    = max( 1, (int) ceil( count( $matching ) / $per_page ) );
 	$current  = min( max( 1, $page ), $pages );
 	return [
-		'items'  => array_slice( $matching, ( $current - 1 ) * $per_page, $per_page ),
+		'items'  => $all ? $matching : array_slice( $matching, ( $current - 1 ) * $per_page, $per_page ),
 		'total'  => count( $matching ),
 		'page'   => $current,
 		'pages'  => $pages,
@@ -506,7 +507,8 @@ function wmwp_grid_filters_from_params( array $params, array $facets ): array {
 
 /**
  * Configurazione di una griglia dal tema (filter `wmwp_grid_config`): `type` (`tracks` o `pois`), `layer`, `facets`,
- * `per_page`, `nouns`, `title`. Null se il tema non la dà.
+ * `per_page`, `nouns`, `title`, `map` (solo `tracks`: vista «Mappa» accanto all'elenco, spenta di base, oc:9211). Null se
+ * il tema non la dà.
  *
  * @return array<string, mixed>|null
  */
@@ -560,9 +562,11 @@ function wmwp_grid_tracks_facets( array $config, string $lang ): array {
  *
  * @param array<string, mixed> $config Configurazione della griglia.
  * @param array<string, mixed> $params Parametri dell'indirizzo.
+ * @param bool                 $all    Le card di tutti i percorsi trovati, per la mappa (oc:9211): lo decide la rotta, mai
+ *                                     un parametro dell'indirizzo della pagina, che finirebbe tutto nell'HTML.
  * @return array<string, mixed>|WP_Error|null Null senza copia, WP_Error se il testo non si può cercare.
  */
-function wmwp_grid_tracks_result( array $config, array $params, string $lang ) {
+function wmwp_grid_tracks_result( array $config, array $params, string $lang, bool $all = false ) {
 	$copy = wmwp_tracks_copy();
 	if ( null === $copy ) {
 		return null;
@@ -586,9 +590,12 @@ function wmwp_grid_tracks_result( array $config, array $params, string $lang ) {
 		min( WMWP_GRID_PAGE_MAX, max( 1, (int) ( $params['pg'] ?? 1 ) ) ),
 		(int) ( $config['per_page'] ?? 9 ),
 		$text_ids,
-		$raw
+		$raw,
+		$all
 	);
-	$result['items'] = array_map( fn( array $track ) => wmwp_grid_track_card( $track, $lang ), $result['items'] );
+	// La source si legge una volta sola: completarla dal config.json per ognuna di centinaia di card costa secondi
+	$source          = wmwp_search_sources()['tracks'] ?? [];
+	$result['items'] = array_map( fn( array $track ) => wmwp_grid_track_card( $track, $lang, $source ), $result['items'] );
 	return $result;
 }
 
@@ -615,6 +622,11 @@ add_action(
 						'type'    => 'integer',
 						'default' => 0,
 					],
+					// Vista mappa (oc:9211): le card di tutti i percorsi trovati, se la griglia ha la mappa accesa
+					'map' => [
+						'type'    => 'boolean',
+						'default' => false,
+					],
 				],
 				'callback'            => 'wmwp_grid_tracks_rest',
 			]
@@ -624,7 +636,8 @@ add_action(
 
 /**
  * Rotta `wmwp/v1/tracks`: la griglia `grid` del tema con i parametri della richiesta, fissata sull'area `grid_area` se
- * c'è; 503 senza copia, 404 con una griglia o un'area sconosciute.
+ * c'è; con `map` i percorsi trovati arrivano tutti, se la griglia ha la mappa accesa (oc:9211); 503 senza copia, 404 con
+ * una griglia o un'area sconosciute.
  */
 function wmwp_grid_tracks_rest( WP_REST_Request $request ) {
 	$lang   = strtolower( substr( sanitize_key( (string) $request->get_param( 'lang' ) ), 0, 2 ) ) ?: 'it';
@@ -641,7 +654,7 @@ function wmwp_grid_tracks_rest( WP_REST_Request $request ) {
 		return new WP_Error( 'wmwp_grid_unknown', 'Unknown grid.', [ 'status' => 404 ] );
 	}
 	$params = array_map( fn( $value ) => is_scalar( $value ) ? (string) $value : '', $request->get_query_params() );
-	$result = wmwp_grid_tracks_result( $config, $params, $lang );
+	$result = wmwp_grid_tracks_result( $config, $params, $lang, ! empty( $config['map'] ) && (bool) $request->get_param( 'map' ) );
 	return is_wp_error( $result ) ? $result : rest_ensure_response( $result );
 }
 
@@ -672,10 +685,11 @@ function wmwp_grid_format_duration( float $minutes ): string {
  * Card di una traccia come toCard() di source-tracks.js, con le chiavi della source `tracks` della ricerca (tipo,
  * stato, comune, indirizzo per id): la griglia e la ricerca mostrano la stessa card.
  *
+ * @param array<string, mixed>|null $source Source `tracks` già letta (chi costruisce molte card); null = la legge qui.
  * @return array<string, mixed>
  */
-function wmwp_grid_track_card( array $track, string $lang ): array {
-	$source = wmwp_search_sources()['tracks'] ?? [];
+function wmwp_grid_track_card( array $track, string $lang, ?array $source = null ): array {
+	$source = $source ?? ( wmwp_search_sources()['tracks'] ?? [] );
 	$labels = (array) ( $source['term_labels'] ?? [] );
 	$term   = function ( ?array $item ) use ( $lang, $labels ): string {
 		if ( ! $item ) {
@@ -910,8 +924,15 @@ function wmwp_render_tracks_grid( $atts ): string {
 			'search_label' => (string) ( $config['search_label'] ?? '' ),
 			'placeholder'  => (string) ( $config['placeholder'] ?? '' ),
 			'facets'   => wmwp_grid_tracks_facets( $config, $lang ),
+			// Vista mappa (oc:9211): `api/ec/track/multiple` per i tracciati, '' = niente mappa. Non si chiama `download_url`
+			// come nella ricerca: quella chiave accende anche selezione e scarico, che nelle griglie non ci sono
+			'tracks_url' => ! empty( $config['map'] ) ? wmwp_tracks_download_url() : '',
 		],
 	];
+	// Colore e spessore delle linee che il tema dà alla mappa della ricerca; con la mappa spenta le source non si rileggono
+	if ( ! empty( $config['map'] ) ) {
+		$sources[0]['map_style'] = wmwp_search_sources()['tracks']['map_style'] ?? null;
+	}
 	if ( $area > 0 ) {
 		$sources[0]['area'] = $area;
 	}

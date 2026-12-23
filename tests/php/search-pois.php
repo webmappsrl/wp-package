@@ -299,7 +299,9 @@ $check( 200 === strlen( wmwp_poi_search_text( str_repeat( 'a', 500 ) ) ), 'q tro
 // 8. per_page limitato a 48; senza testo tutti i POI
 $many = [];
 for ( $i = 1; $i <= 60; $i++ ) {
-	$many[] = $poi( 100 + $i, [ 'it' => 'Punto ' . $i ], '<p>x</p>', [] );
+	$many[] = $poi( 100 + $i, [ 'it' => 'Punto ' . $i ], '<p>x</p>', $i <= 50 ? [ $type_site ] : [] );
+	// Tutti tranne l'ultimo hanno la posizione
+	$many[ $i - 1 ]['geometry'] = $i < 60 ? [ 'type' => 'Point', 'coordinates' => [ 9 + $i / 100, 40.5, 12 ] ] : null;
 }
 $shard['features'] = $many;
 $rebuild();
@@ -310,6 +312,26 @@ $check( 12 === count( $page2['items'] ?? [] ), 'seconda pagina' );
 // Una pagina enorme (anche dall'indirizzo della ricerca, ?pagina=) non manda in errore la rotta (review finale, I2)
 $huge = $get( [ 'per_page' => 48, 'page' => '99999999999999999999' ] );
 $check( 200 === $huge->get_status() && [] === ( $huge->get_data()['items'] ?? null ) && 60 === ( $huge->get_data()['total'] ?? null ), 'pagina enorme: 200 senza risultati' );
+
+// 8b. Vista mappa (oc:9211): con `map=1` tutti i trovati con la posizione, solo se il tema accende `map` nella source
+$off = $get( [ 'per_page' => 12, 'map' => '1' ] )->get_data();
+$check( 12 === count( $off['items'] ?? [] ) && ! array_key_exists( 'point', $off['items'][0] ?? [] ), 'mappa spenta di base: con map=1 una pagina sola, senza posizioni' );
+$map_on = function ( array $sources ): array {
+	$sources['pois']['map'] = true;
+	return $sources;
+};
+add_filter( 'wp_package_search_sources', $map_on, 99 );
+$all = $get( [ 'per_page' => 12, 'page' => 2, 'map' => '1' ] )->get_data();
+$check( 60 === count( $all['items'] ?? [] ) && 60 === ( $all['total'] ?? null ), 'mappa accesa: con map=1 tutti i punti, qualunque pagina' );
+$points = array_column( (array) ( $all['items'] ?? [] ), 'point', 'id' );
+$check( [ 9.01, 40.5 ] === ( $points[101] ?? false ) && array_key_exists( 160, $points ) && null === $points[160], 'mappa: posizione [lon, lat], null se manca' );
+$typed = $get( [ 'map' => '1', 'poi_type' => [ 'siti' ] ] )->get_data();
+$check( 50 === count( $typed['items'] ?? [] ) && 50 === ( $typed['total'] ?? null ), 'mappa con un filtro: tutti quelli del filtro' );
+foreach ( [ 'senza map' => [], 'map=0' => [ 'map' => '0' ], 'map non valido' => [ 'map' => [ 'x' ] ] ] as $case => $params ) {
+	$paged = $get( $params + [ 'per_page' => 12 ] )->get_data();
+	$check( 12 === count( $paged['items'] ?? [] ) && ! array_key_exists( 'point', $paged['items'][0] ?? [] ), 'mappa accesa, ' . $case . ': una pagina, senza posizioni' );
+}
+remove_filter( 'wp_package_search_sources', $map_on, 99 );
 
 // 8b. Tipi dal config.json (oc:9018): il tema dà la faccetta dei tipi completata da MAP.filters (include, order, labels,
 // lang_labels): solo i tipi pubblicati, nell'ordine e con i nomi del config.json, il nome del filtro del tema

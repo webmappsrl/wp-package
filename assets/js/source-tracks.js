@@ -181,47 +181,21 @@
     }
   };
 
-  // Nome, codice e indirizzo dei percorsi per la mappa, dai risultati della ricerca
-  function mapInfo(ids, lang) {
-    var info = {};
-    ids.forEach(function (id) {
+  // Vista mappa (wmWpTrackMap.source, la stessa delle griglie): nome, codice, indirizzo e card dai risultati della
+  // ricerca, già in memoria
+  var map = tracksApi && M ? M.source({
+    api: tracksApi,
+    style: source.map_style,
+    layerColors: api.config.map && api.config.map.layer_colors,
+    info: function (id, lang) {
       var hit = known.get(String(id));
-      if (hit) {
-        info[hit.id] = { name: String(localized(hit.name, lang)).trim(), code: hit.ref ? String(hit.ref).trim() : '', url: trackUrl(hit) };
-      }
-    });
-    return info;
-  }
-
-  // Colore, spessore e colori dei layer dell'app (config.json, includes/map.php): ogni percorso nel colore del suo layer
-  function mapStyle() {
-    var style = {};
-    Object.keys(source.map_style || {}).forEach(function (key) { style[key] = source.map_style[key]; });
-    style.layerColors = (api.config.map && api.config.map.layer_colors) || [];
-    return style;
-  }
-
-  var map = {
-    // Le tracce dei risultati per la mappa: { collection: FeatureCollection, missing: id senza tracciato }. I percorsi
-    // selezionati fra i risultati stanno in primo piano e la mappa si inquadra su di loro (wmWpTrackMap.collection)
-    // onProgress(done, total, partial): partial() è la FeatureCollection delle tracce già arrivate, per disegnarle
-    // mentre arrivano le altre (si costruisce solo se chi la usa la chiede)
-    collection: function (ids, lang, signal, onProgress, selected) {
-      var info = mapInfo(ids, lang);
-      var style = mapStyle();
-      var progress = onProgress ? function (done, total) {
-        onProgress(done, total, function () { return M.collection(tracksApi.cached(ids), info, style, selected); });
-      } : null;
-      return tracksApi.features(ids, signal, progress).then(function (result) {
-        return { collection: M.collection(result.features, info, style, selected), missing: result.missing };
-      });
+      return hit ? { name: String(localized(hit.name, lang)).trim(), code: hit.ref ? String(hit.ref).trim() : '', url: trackUrl(hit) } : null;
     },
-    // Card di un percorso per il riquadro al clic sulla mappa: gli stessi dati della ricerca, già in memoria
     card: function (id, lang) {
       var hit = known.get(String(id));
       return hit ? toCard(hit, lang) : null;
     }
-  };
+  }) : null;
 
   api.registerSource('tracks', {
     search: function (query, signal) {
@@ -248,6 +222,6 @@
       });
     },
     selection: tracksApi && X ? selection : null,
-    map: tracksApi && M ? map : null
+    map: map
   });
 })();

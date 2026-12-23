@@ -192,3 +192,55 @@ test('detail: roundtrip dello shard decide partenza e arrivo', () => {
   assert.deepEqual(ends(near(2, false)), ['start', 'end'], 'non anello per lo shard, fine a 8 m');
   assert.deepEqual(ends(near(3, undefined)), ['start'], 'senza roundtrip: regola dei 50 m');
 });
+
+// La mappa dei risultati è una sola per ricerca e griglie (oc:9211): M.source() la costruisce dai dati di chi la usa
+const TrackApi = require('../../assets/js/track-api.js');
+const fakeApi = () => TrackApi.create('https://shard.example/api/ec/track/multiple', {
+  fetch: (url) => {
+    const ids = new URL(url).searchParams.get('ids').split(',');
+    // La traccia 9 non ha geometria
+    const features = ids.map((id) => ({ type: 'Feature', geometry: id === '9' ? null : { type: 'LineString', coordinates: [[9, 40], [9.1, 40.1]] }, properties: { id: Number(id), ref: 'R' + id, layers: [11] } }));
+    return Promise.resolve({ ok: true, json: () => Promise.resolve({ type: 'FeatureCollection', features }) });
+  }
+});
+
+test('source(): tracce con nome, codice, indirizzo e colore del layer; quelle senza geometria in missing', async () => {
+  const map = M.source({
+    api: fakeApi(),
+    layerColors: [{ id: 11, color: '#16497B' }],
+    info: (id, lang) => (id === '1' ? { name: 'Uno ' + lang, code: 'A 1', url: '/percorso/1' } : null)
+  });
+  const out = await map.collection(['1', '2', '9'], 'it', null, null, []);
+  assert.deepEqual(out.missing, ['9']);
+  const [one, two] = out.collection.features.map((f) => f.properties);
+  assert.equal(one.tooltip, 'A 1 · Uno it');
+  assert.equal(one.url, '/percorso/1');
+  assert.equal(one.strokeColor, '#16497B');
+  // senza dati della ricerca resta il codice dell'API
+  assert.equal(two.tooltip, 'R2');
+  assert.equal(two.url, null);
+});
+
+test('source(): mentre le tracce arrivano, partial() dà quelle già arrivate con lo stesso stile', async () => {
+  const map = M.source({ api: fakeApi(), style: { color: '#123456', width: 6 }, info: () => null });
+  const ids = Array.from({ length: 25 }, (_, i) => String(100 + i));
+  const seen = [];
+  await map.collection(ids, 'it', null, (done, total, partial) => {
+    seen.push(done);
+    const features = partial().features;
+    assert.equal(features.length, done);
+    assert.equal(total, 25);
+    features.forEach((f) => assert.deepEqual([f.properties.strokeColor, f.properties.strokeWidth], ['#123456', 6]));
+  });
+  assert.equal(seen[0], 0);
+  assert.equal(seen[seen.length - 1], 25);
+});
+
+test('source(): i selezionati in primo piano; la card del riquadro la dà chi usa la mappa', async () => {
+  const map = M.source({ api: fakeApi(), info: () => null, card: (id, lang) => (id === '1' ? { id, lang } : null) });
+  const out = await map.collection(['1', '2'], 'it', null, null, ['2']);
+  assert.equal(out.collection.features[0].properties.context, true);
+  assert.equal(out.collection.features[1].properties.context, undefined);
+  assert.deepEqual(map.card('1', 'en'), { id: '1', lang: 'en' });
+  assert.equal(map.card('7', 'en'), null);
+});

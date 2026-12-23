@@ -115,6 +115,12 @@ $check( 0 === $unknown['total'] && 0 === ( $count( $unknown, 'activity' )['inesi
 $page = wmwp_tracks_query( $copy, 11, $facets, [], 'it', 999, 2 );
 $check( 3 === $page['page'] && 3 === $page['pages'] && [ 5 ] === $ids( $page ), 'pagina oltre l\'ultima: l\'ultima' );
 
+// 4b. Tutti i percorsi trovati, per la vista mappa (oc:9211): qualunque pagina e numero per pagina
+$wide   = wmwp_tracks_query( $copy, 11, $facets, [], 'it', 1, 9, null, '', true );
+$narrow = wmwp_tracks_query( $copy, 11, $facets, [], 'it', 2, 2, null, '', true );
+$check( [ 1, 2, 3, 4, 5 ] === $ids( $wide ) && [ 1, 2, 3, 4, 5 ] === $ids( $narrow ) && 5 === $narrow['total'], 'mappa: tutti i percorsi, non solo quelli della pagina' );
+$check( [ 1, 4 ] === $ids( wmwp_tracks_query( $copy, 11, $facets, [ 'activity' => [ 'mtb' ] ], 'it', 1, 1, null, '', true ) ), 'mappa: con un filtro, tutti quelli del filtro' );
+
 // 5. Filtri dall'indirizzo: chiavi delle faccette, valori separati da virgola
 $filters = wmwp_grid_filters_from_params( [ 'activity' => 'mtb,horse', 'track_distance' => '-10', 'altro' => 'x' ], $facets );
 $check( [ 'activity' => [ 'mtb', 'horse' ], 'track_distance' => [ '-10' ] ] === $filters, 'filtri dall\'indirizzo' );
@@ -181,6 +187,27 @@ $text_rows = fn() => (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$wpdb->options
 $before    = $text_rows();
 wmwp_grid_text_ids( 'albo ' . wp_generate_password( 8, false ) );
 $check( wp_using_ext_object_cache() || $before === $text_rows(), 'testo: nessuna riga in wp_options per un testo nuovo' );
+
+// 5d. Rotta con `map=1` (oc:9211): tutti i percorsi solo per una griglia che ha la mappa accesa
+update_option( WMWP_TRACKS_COPY_OPTION, $copy, false );
+add_filter(
+	'wmwp_grid_config',
+	fn( $config, string $id ) => in_array( $id, [ 'con-mappa', 'senza-mappa' ], true ) ? [ 'type' => 'tracks', 'layer' => 11, 'facets' => $facets, 'per_page' => 2, 'map' => 'con-mappa' === $id ] : $config,
+	10,
+	2
+);
+$route = function ( array $params ): array {
+	$request = new WP_REST_Request( 'GET', '/wmwp/v1/tracks' );
+	$request->set_query_params( $params + [ 'lang' => 'it' ] );
+	return (array) rest_do_request( $request )->get_data();
+};
+$mapped = $route( [ 'grid' => 'con-mappa', 'map' => '1' ] );
+$check( 5 === ( $mapped['total'] ?? 0 ) && 5 === count( $mapped['items'] ?? [] ), 'rotta con map=1: tutti i percorsi' );
+$check( 2 === count( $route( [ 'grid' => 'con-mappa' ] )['items'] ?? [] ), 'rotta senza map: una pagina' );
+$check( 2 === count( $route( [ 'grid' => 'con-mappa', 'map' => '0' ] )['items'] ?? [] ), 'rotta con map=0: una pagina' );
+$check( 2 === count( $route( [ 'grid' => 'senza-mappa', 'map' => '1' ] )['items'] ?? [] ), 'rotta con map=1 su una griglia senza mappa: una pagina' );
+$check( [ 1, 4 ] === array_column( $route( [ 'grid' => 'con-mappa', 'map' => '1', 'activity' => 'mtb' ] )['items'] ?? [], 'id' ), 'rotta con map=1 e un filtro: tutti quelli del filtro' );
+$check( ( $mapped['items'][0] ?? null ) == ( $route( [ 'grid' => 'con-mappa' ] )['items'][0] ?? false ), 'rotta con map=1: la stessa card dell\'elenco' );
 
 // 6. Rotta senza copia: 503
 delete_option( WMWP_TRACKS_COPY_OPTION );

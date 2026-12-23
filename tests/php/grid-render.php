@@ -70,6 +70,9 @@ add_filter(
 		if ( 'prova' === $id ) {
 			return $base;
 		}
+		if ( 'con-mappa' === $id ) {
+			return array_merge( $base, [ 'map' => true ] );
+		}
 		if ( 'senza-layer' === $id ) {
 			return array_merge( $base, [ 'layer' => null ] );
 		}
@@ -93,6 +96,33 @@ $check( false !== strpos( $html, 'pg=2' ), 'prima pagina: link alla pagina 2' );
 $check( false !== strpos( $html, 'data-wmwp="search"' ), 'prima pagina: l\'interfaccia della ricerca in modalità griglia' );
 $inline = implode( '', (array) wp_scripts()->get_data( 'wmwp-search', 'before' ) );
 $check( false !== strpos( $inline, '"grid":true' ) && false !== strpos( $inline, '"initial"' ), 'config del JS: modalità griglia e risultato iniziale' );
+
+$check( false !== strpos( $inline, '"tracks_url":""' ), 'mappa spenta di base (oc:9211): nessun indirizzo delle tracce' );
+
+// 1a. Mappa accesa dal tema (oc:9211): indirizzo delle tracce per la mappa, mai quello dello scarico, e nell'HTML sempre una
+// pagina sola, anche con «?map=1» scritto a mano
+wmwp_grid_rendered( false );
+$_GET['map'] = '1';
+$mapped      = do_shortcode( '[wmwp_tracks_grid id="con-mappa"]' );
+unset( $_GET['map'] );
+$mapped_inline = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
+$mapped_inline = (string) end( $mapped_inline );
+$check( false !== strpos( $mapped_inline, '"tracks_url":' . wp_json_encode( wmwp_tracks_download_url() ) ) && '' !== wmwp_tracks_download_url(), 'mappa accesa: indirizzo delle tracce nella source' );
+$check( false === strpos( $mapped_inline, 'download_url' ), 'mappa accesa: nessun indirizzo per lo scarico' );
+$check( 2 === substr_count( substr( $mapped, 0, (int) strpos( $mapped, '<template' ) ), 'data-wmwp="link"' ), 'mappa accesa: nell\'HTML una pagina sola' );
+// Colore e spessore delle linee che il tema dà alla source `tracks` valgono anche qui: la mappa è la stessa della ricerca
+$styled_sources = function ( array $sources ): array {
+	$sources['tracks']['map_style'] = [ 'color' => '#123456', 'width' => 7 ];
+	return $sources;
+};
+add_filter( 'wp_package_search_sources', $styled_sources, 99 );
+wmwp_grid_rendered( false );
+do_shortcode( '[wmwp_tracks_grid id="con-mappa"]' );
+remove_filter( 'wp_package_search_sources', $styled_sources, 99 );
+$styled = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
+$check( false !== strpos( (string) end( $styled ), '"map_style":{"color":"#123456","width":7}' ), 'mappa accesa: stile delle linee della source tracks' );
+$deps = wp_scripts()->registered['wmwp-source-grid-tracks']->deps ?? [];
+$check( in_array( 'wmwp-track-map', $deps, true ) && in_array( 'wmwp-track-api', $deps, true ) && ! in_array( 'wmwp-track-export', $deps, true ), 'script della griglia: mappa sì, scarico no' );
 
 // 1b. Testo nell'indirizzo (oc:9003): il campo è visibile e la prima pagina ha solo le tracce che l'API trova (finta qui)
 add_filter(
@@ -141,6 +171,24 @@ if ( is_array( get_option( WMWP_POI_SEARCH_OPTION, null ) ) ) {
 	unset( $_GET['pg'] );
 	$results = substr( $pois, 0, (int) strpos( $pois, '<template' ) );
 	$check( substr_count( $results, 'data-wmwp="link"' ) > 0 && false !== strpos( $results, 'aria-current="page"' ), 'POI: pagina oltre l\'ultima → l\'ultima' );
+
+	// Mappa dei POI (oc:9211): la accende la source `pois`, la stessa della ricerca; nell'HTML sempre una pagina sola
+	foreach ( [ false, true ] as $map ) {
+		$with_map = function ( array $sources ) use ( $map ): array {
+			$sources['pois']['map'] = $map;
+			return $sources;
+		};
+		add_filter( 'wp_package_search_sources', $with_map, 99 );
+		wmwp_grid_rendered( false );
+		$_GET['map'] = '1';
+		$html        = do_shortcode( '[wmwp_pois_grid id="poi-prova"]' );
+		unset( $_GET['map'] );
+		remove_filter( 'wp_package_search_sources', $with_map, 99 );
+		$data = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
+		$check( false !== strpos( (string) end( $data ), '"map":' . ( $map ? 'true' : 'false' ) . ',' ), 'griglia dei POI: mappa ' . ( $map ? 'accesa' : 'spenta' ) . ' come nella source' );
+		$cards = substr_count( substr( $html, 0, (int) strpos( $html, '<template' ) ), 'data-wmwp="link"' );
+		$check( $cards > 0 && $cards <= 12, "griglia dei POI: una pagina nell'HTML, {$cards} card" );
+	}
 }
 
 // 5. Griglia fissata su un'area (oc:9120): i percorsi dell'area, 12 per pagina, senza le faccette del suo overlay

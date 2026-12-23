@@ -3,6 +3,25 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.14.0 — 2026-12-23
+
+### Aggiunto
+- Vista «Mappa» nelle griglie dei percorsi (oc:9211): chiave `map` di `wmwp_grid_config`, spenta di base, e argomento
+  `map` della rotta `wmwp/v1/tracks`: se la griglia ha la mappa accesa, dà le card di tutti i percorsi trovati. Niente
+  selezione né scarico.
+- `wmWpTrackMap.source()`: la mappa dei risultati, una sola per la ricerca e le griglie.
+- `map` nella `query` di `search()` delle source: vero quando è aperta la vista «Mappa» della source.
+- Vista «Mappa» dei punti di interesse, nella ricerca e in `[wmwp_pois_grid]` (oc:9211): chiave `map` della source `pois`,
+  spenta di base, e argomento `map` della rotta `wmwp/v1/pois`, che dà tutti i punti trovati con la posizione.
+- Punti raggruppati nella mappa (`cluster: true` nelle properties di un Point): cerchio con il numero, il clic avvicina la
+  mappa. `popup` riceve anche `list`, i dati di tutti i punti di un gruppo che non si divide.
+- Opzione `bounds` della mappa, dal riquadro dell'app (`MAP.bbox`): un punto con le coordinate sbagliate non allarga
+  l'inquadratura.
+
+### Cambiato
+- La griglia dei percorsi tiene in memoria le ultime sei risposte della rotta.
+- `map` è un parametro della rotta `wmwp/v1/tracks`: una faccetta di una griglia non può più avere quella chiave.
+
 ## 0.13.0 — 2026-12-18
 
 ### Aggiunto

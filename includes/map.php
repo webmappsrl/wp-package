@@ -81,12 +81,29 @@ function wmwp_parse_map_layer_colors( array $config ): array {
 }
 
 /**
- * Carta di base e colori dei layer dell'app configurata, dalla copia del suo config.json (wmwp_app_config(),
+ * Riquadro dell'app dal config.json (`MAP.bbox`, [ovest, sud, est, nord]), su cui le app aprono la mappa. La mappa dei
+ * punti si inquadra sui punti che ci cadono dentro (oc:9211): uno con latitudine e longitudine scambiate, che finisce in
+ * un altro continente, non la allarga. Un array vuoto vuol dire: nessun riquadro.
+ *
+ * @param array $config config.json decodificato.
+ * @return array{}|array{0: float, 1: float, 2: float, 3: float}
+ */
+function wmwp_parse_map_bounds( array $config ): array {
+	$bbox = $config['MAP']['bbox'] ?? null;
+	if ( ! is_array( $bbox ) || 4 !== count( array_filter( $bbox, 'is_numeric' ) ) || 4 !== count( $bbox ) ) {
+		return [];
+	}
+	$bbox = array_map( 'floatval', array_values( $bbox ) );
+	return $bbox[0] < $bbox[2] && $bbox[1] < $bbox[3] ? $bbox : [];
+}
+
+/**
+ * Carta di base, colori dei layer e riquadro dell'app configurata, dalla copia del suo config.json (wmwp_app_config(),
  * oc:9018, rinnovata dalla pagina con la richiesta condizionale, oc:9128). Senza copia: OpenStreetMap e nessun colore,
  * finché una pagina non l'ha scaricata.
  * La transient con prefisso `wmwp_map_config_` era la cache di prima della 0.6.0: non si legge più, e scade da sola.
  *
- * @return array{tiles: array, layer_colors: array}
+ * @return array{tiles: array, layer_colors: array, bounds: array}
  */
 function wmwp_app_map_config(): array {
 	$config = wmwp_app_config();
@@ -94,11 +111,13 @@ function wmwp_app_map_config(): array {
 		return [
 			'tiles'        => [],
 			'layer_colors' => [],
+			'bounds'       => [],
 		];
 	}
 	return [
 		'tiles'        => wmwp_parse_map_tiles( $config ),
 		'layer_colors' => wmwp_parse_map_layer_colors( $config ),
+		'bounds'       => wmwp_parse_map_bounds( $config ),
 	];
 }
 
