@@ -15,7 +15,8 @@ Funzioni, filtri, rotte e parametri sono nel README («Interfaccia pubblica», �
   totale per gli indicatori a tacche.
 - **Ricerca dei POI** (`includes/search-pois.php`, `assets/js/source-pois.js`): copia ridotta di `pois.geojson`
   scritta dalla ricostruzione dell'indice dei dettagli, rotta `wmwp/v1/pois` con testo, pagine e faccette calcolate sul
-  server (tipi e, se il tema le aggiunge, i luoghi di `taxonomyWheres`).
+  server (tipi e, se il tema le aggiunge, i luoghi di `taxonomyWheres`). Con `map=1` dà tutti i punti per la mappa
+  (oc:9211): [9003-griglie-dei-percorsi-e-slider.md](9003-griglie-dei-percorsi-e-slider.md).
 - **Filtri della ricerca** che si aprono e chiudono dal titolo, accesi dal tema (`wmwp_search_collapsible_facets`), e
   valore per i risultati senza il campo (`missing`).
 

@@ -10,7 +10,7 @@ const vm = require('node:vm');
 const ROOT = path.join(__dirname, '..', '..');
 const SCRIPT = path.join(ROOT, 'assets/js/source-pois.js');
 
-function load(response, sourceOverrides = {}) {
+function load(response, sourceOverrides = {}, configOverrides = {}) {
   const calls = [];
   const fetch = (url) => {
     calls.push(url);
@@ -19,7 +19,7 @@ function load(response, sourceOverrides = {}) {
   const registered = {};
   const source = Object.assign({ id: 'pois', endpoint: 'https://sito.example/wp-json/wmwp/v1/pois', facets: [{ key: 'tipo-poi' }] }, sourceOverrides);
   const window = {
-    wmWpSearch: { config: { sources: [source] }, registerSource: (id, impl) => { registered[id] = impl; } }
+    wmWpSearch: { config: Object.assign({ sources: [source] }, configOverrides), registerSource: (id, impl) => { registered[id] = impl; } }
   };
   vm.runInNewContext(fs.readFileSync(SCRIPT, 'utf8'), { window, fetch, URL, Promise, Error, Object, String, Array });
   return { impl: registered.pois, calls };
@@ -135,4 +135,89 @@ test('in modalità griglia la prima ricerca usa config.initial senza chiamare la
   assert.equal(calls.length, 0);
   await registered.pois.search(query({ rawText: '' }), null);
   assert.equal(calls.length, 1);
+});
+
+// Vista «Mappa» (oc:9211)
+const mapBody = () => ({
+  total: 3,
+  items: [
+    { id: 7, title: 'Nuraghe Losa', url: '/poi/7', point: [8.79, 40.11] },
+    { id: 8, title: 'Fonte', url: '/poi/8', point: [9.1, 40.5] },
+    { id: 9, title: 'Senza posizione', url: '/poi/9', point: null }
+  ],
+  facets: []
+});
+const answer = (body) => ({ ok: true, status: 200, json: () => Promise.resolve(body()) });
+const plain = (value) => JSON.parse(JSON.stringify(value));
+
+test('mappa spenta nella source: nessuna mappa registrata', () => {
+  assert.equal(load(answer(mapBody)).impl.map, null);
+  assert.equal(load(answer(mapBody), { map: false }).impl.map, null);
+});
+
+test('mappa aperta: chiede tutti i punti con map=1, con gli stessi filtri e senza pagina, e dà gli id', async () => {
+  const { impl, calls } = load(answer(mapBody), { map: true });
+  const result = await impl.search(query({ map: true, filters: { 'tipo-poi': ['siti'] } }), null);
+  const url = new URL(calls[0]);
+  assert.equal(url.searchParams.get('map'), '1');
+  assert.equal(url.searchParams.has('page'), false);
+  assert.equal(url.searchParams.has('per_page'), false);
+  assert.equal(url.searchParams.get('q'), 'Nuraghe losa');
+  assert.deepEqual(url.searchParams.getAll('poi_type[]'), ['siti']);
+  assert.deepEqual(plain(result.ids), ['7', '8', '9']);
+});
+
+test('elenco: niente map=1 né id, anche con la mappa accesa nella source', async () => {
+  const { impl, calls } = load(answer(mapBody), { map: true });
+  const result = await impl.search(query(), null);
+  assert.equal(new URL(calls[0]).searchParams.has('map'), false);
+  assert.equal(new URL(calls[0]).searchParams.get('page'), '2');
+  assert.equal(result.ids, undefined);
+});
+
+test('mappa: un punto raggruppabile per POI, con nome e colore del tema; quelli senza posizione in missing', async () => {
+  const { impl } = load(answer(mapBody), { map: true, map_style: { color: '#B7127F' }, type_label: 'Punto di interesse' });
+  const { ids } = await impl.search(query({ map: true }), null);
+  assert.equal(impl.map.points, true);
+  const { collection, missing } = plain(await impl.map.collection(ids));
+  assert.deepEqual(missing, ['9']);
+  assert.deepEqual(collection.features.map((feature) => feature.geometry), [
+    { type: 'Point', coordinates: [8.79, 40.11] },
+    { type: 'Point', coordinates: [9.1, 40.5] }
+  ]);
+  const { id, cluster, tooltip, pointFillColor } = collection.features[0].properties;
+  assert.deepEqual({ id, cluster, tooltip, pointFillColor }, { id: 7, cluster: true, tooltip: 'Nuraghe Losa', pointFillColor: '#B7127F' });
+  assert.equal(impl.map.card(8).title, 'Fonte');
+  assert.equal(impl.map.card('8').typeLabel, 'Punto di interesse');
+  assert.equal(impl.map.card(99), null);
+});
+
+test('mappa: i punti di una ricerca di prima non restano fra quelli di adesso', async () => {
+  const bodies = [mapBody(), { total: 1, items: [mapBody().items[1]], facets: [] }];
+  const { impl } = load({ ok: true, status: 200, json: () => Promise.resolve(bodies.shift()) }, { map: true });
+  await impl.search(query({ map: true }), null);
+  const { ids } = await impl.search(query({ map: true, rawText: 'fonte' }), null);
+  assert.deepEqual(plain(await impl.map.collection(ids)).collection.features.map((feature) => feature.properties.id), [8]);
+});
+
+test('griglia aperta con ?view=map: il risultato del server è di una pagina sola, i punti si chiedono tutti', async () => {
+  const initial = { total: 3, items: [{ id: 7, title: 'Nuraghe Losa' }], facets: [] };
+  const onMap = load(answer(mapBody), { map: true }, { grid: true, initial });
+  assert.equal((await onMap.impl.search(query({ map: true }), null)).items.length, 3);
+  assert.equal(onMap.calls.length, 1);
+  const onList = load(answer(mapBody), { map: true }, { grid: true, initial });
+  assert.equal(await onList.impl.search(query(), null), initial);
+  assert.equal(onList.calls.length, 0);
+});
+
+test('elenco, mappa, elenco, mappa con gli stessi filtri: i punti della mappa si chiedono una volta sola', async () => {
+  const { impl, calls } = load(answer(mapBody), { map: true });
+  const maps = () => calls.filter((url) => new URL(url).searchParams.has('map')).length;
+  await impl.search(query(), null);
+  const first = await impl.search(query({ map: true }), null);
+  await impl.search(query(), null);
+  assert.equal(await impl.search(query({ map: true, page: 5 }), null), first);
+  assert.equal(maps(), 1);
+  await impl.search(query({ map: true, rawText: 'fonte' }), null);
+  assert.equal(maps(), 2, 'un altro testo si chiede');
 });

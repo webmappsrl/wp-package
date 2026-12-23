@@ -5,7 +5,8 @@
  * del submodule, e per una nuova si aggiorna il submodule. La ricerca, lo shortcode [wmwp_map] e ogni altra pagina
  * (dettaglio di track, POI, layer) passano da qui.
  *
- *   window.wmWpMap.mount(element, options) → { update(geojson, { keepView, keepPopup }), destroy() }
+ *   window.wmWpMap.mount(element, options) → { update(geojson, { keepView, keepPopup }) → number, destroy() }
+ *   update dà il numero dei punti raggruppati rimasti fuori dall'inquadratura (bounds, sotto), di solito 0
  *   update inquadra i dati nuovi; con keepView: true la vista resta dov'è (per disegnare i dati man mano che arrivano e
  *   inquadrare una volta sola alla fine; prop preserveViewOnReload del componente); con keepPopup: true il riquadro
  *   aperto resta (per cambiare i colori dopo una scelta fatta nel riquadro)
@@ -18,8 +19,10 @@
  *            onFeatureClick(properties)  clic su una feature senza `link` nelle properties (con `link` il componente
  *                         apre l'indirizzo da sé). Il puntatore a mano compare sulle feature con `url` nelle properties
  *                         e, se c'è popup, su quelle con `id`; la mappa non apre mai la `url`: lo decide chi la usa
- *            popup(properties) → HTMLElement|null  riquadro sul punto cliccato di una feature (con `id`), con il
- *                         pulsante per chiuderlo; Esc, un clic fuori dalle feature o un aggiornamento lo chiudono
+ *            popup(properties, list) → HTMLElement|null  riquadro sul punto cliccato di una feature (con `id`), con il
+ *                         pulsante per chiuderlo; Esc, un clic fuori dalle feature o un aggiornamento lo chiudono.
+ *                         list ha le properties di tutto ciò che sta sotto il clic: una voce sola, tranne per un gruppo di
+ *                         punti che non si divide nemmeno al massimo ingrandimento (sotto)
  *            onReady({ map, features })  mappa disegnata (map è la Map di OpenLayers)
  *            fullScreen   pulsante «schermo intero» sotto i +/− (false): controllo FullScreen di OpenLayers, aggiunto
  *                         qui perché il componente non lo ha; dove il browser non permette lo schermo intero di un
@@ -27,9 +30,15 @@
  *            tiles        { url, maxZoom, attributions, viewMaxZoom }: carta di base al posto di OpenStreetMap, che il
  *                         componente ha fissa (includes/map.php la legge dal config.json dell'app, come la webapp);
  *                         maxZoom è l'ultimo zoom delle tile (oltre si ingrandiscono), viewMaxZoom quello della vista
+ *            bounds       [ovest, sud, est, nord]: riquadro dell'app (config.json, MAP.bbox). I punti raggruppati che ne
+ *                         cadono fuori si disegnano ma non decidono l'inquadratura
  *            labels       { zoomIn, zoomOut, fullScreen, exitFullScreen, closePopup, keyboard }: nomi dei pulsanti
  *                         nella lingua della pagina (OpenLayers li ha in inglese e il componente non li fa cambiare);
  *                         keyboard è il nome della mappa quando prende il focus, con i tasti da usare
+ * Punti raggruppati (oc:9211): i Point con `cluster: true` nelle properties li disegna un layer di qui e non il componente,
+ * che non li raggruppa. Quelli vicini diventano un cerchio con il loro numero, alla distanza della mappa delle app; con
+ * `popup` il clic sul cerchio avvicina la mappa ai suoi punti. Colore da `pointFillColor`. Tutto il resto (linee, punti
+ * senza `cluster`) resta al componente, com'era.
  * Accessibilità, aggiunta qui perché il componente non la ha (oc:8952, WCAG 2.1 AA):
  *   - tastiera (2.1.1): la mappa prende il focus con Tab, si sposta con le frecce e si ingrandisce con + e −
  *     (KeyboardPan e KeyboardZoom di OpenLayers; il componente le spegne con `keyboard: false`);
@@ -42,17 +51,21 @@ import { createApp, h, markRaw, ref, shallowReactive } from 'vue';
 import FullScreen from 'ol/control/FullScreen';
 import KeyboardPan from 'ol/interaction/KeyboardPan';
 import KeyboardZoom from 'ol/interaction/KeyboardZoom';
+import Feature from 'ol/Feature';
 import Overlay from 'ol/Overlay';
+import { boundingExtent } from 'ol/extent';
 import TileLayer from 'ol/layer/Tile';
 import VectorLayer from 'ol/layer/Vector';
+import Cluster from 'ol/source/Cluster';
 import VectorSource from 'ol/source/Vector';
 import GeoJSON from 'ol/format/GeoJSON';
-import { Fill, Icon, Style, Text } from 'ol/style';
+import { Circle, Fill, Icon, Stroke, Style, Text } from 'ol/style';
 import XYZ from 'ol/source/XYZ';
 import FeatureCollectionMap from '../wm-package/src/Nova/Fields/FeatureCollectionMap/resources/js/components/FeatureCollectionMap.vue';
 // Stili di OpenLayers (controlli, attribuzione): in Nova li carica resources/sass/field.scss del campo, che qui non c'è
 import 'ol/ol.css';
 import './map.css';
+import { CLUSTER_DISTANCE, clusterRadius, framed, splitClustered, staysTogether } from './clusters.js';
 
 // Un GeoJSON di centinaia di tracce non deve diventare reattivo: Vue avvolgerebbe ogni coordinata
 function raw(geojson) {
@@ -82,8 +95,9 @@ function icon(path) {
 }
 
 // Riquadro sul punto cliccato: un Overlay di OpenLayers (resta attaccato al punto spostando la mappa, e si vede anche a
-// schermo intero). singleclick e non click: un doppio clic resta lo zoom
-function setupPopup(element, olMap, build, label) {
+// schermo intero). singleclick e non click: un doppio clic resta lo zoom. zoomIn(feature) → true se il clic era su un
+// gruppo di punti e la mappa si sta avvicinando: in quel caso niente riquadro
+function setupPopup(element, olMap, build, zoomIn, label) {
   const box = document.createElement('div');
   box.className = 'wmwp-map-popup';
   const close = document.createElement('button');
@@ -109,14 +123,17 @@ function setupPopup(element, olMap, build, label) {
   };
   element.addEventListener('keydown', onKey);
   olMap.on('singleclick', (event) => {
-    const feature = olMap.forEachFeatureAtPixel(event.pixel, (candidate) => (candidate.get('id') != null ? candidate : undefined), { hitTolerance: 6 });
-    const node = feature ? build(feature.getProperties()) : null;
+    const feature = olMap.forEachFeatureAtPixel(event.pixel, (candidate) => (candidate.get('id') != null || candidate.get('members') ? candidate : undefined), { hitTolerance: 6 });
+    const list = feature ? feature.get('members') || [feature.getProperties()] : [];
+    const node = feature && !zoomIn(feature) ? build(list[0], list) : null;
     if (!node) {
       hide();
       return;
     }
     content.textContent = '';
+    content.classList.toggle('wmwp-map-popup__content--many', list.length > 1);
     content.appendChild(node);
+    content.scrollTop = 0;
     overlay.setPosition(event.coordinate);
   });
   return { hide, remove: () => element.removeEventListener('keydown', onKey) };
@@ -233,8 +250,91 @@ function numberLayer(olMap) {
   };
 }
 
+// Punti raggruppati (oc:9211): Cluster di OpenLayers, come la mappa delle app (map-core). Sta qui e non nel componente di
+// wm-package, che si usa com'è. Una feature del layer è un punto solo, con le sue properties, o un gruppo: in tutti e due
+// i casi `members` ha le properties dei punti che rappresenta
+function clusterLayer(olMap, padding, bounds) {
+  const source = new VectorSource();
+  const layer = new VectorLayer({
+    zIndex: 900,
+    source: new Cluster({
+      distance: CLUSTER_DISTANCE,
+      source,
+      createCluster: (geometry, points) => {
+        const members = points.map((point) => {
+          const properties = point.getProperties();
+          delete properties.geometry;
+          return properties;
+        });
+        return new Feature({
+          ...(members.length === 1 ? members[0] : {}),
+          geometry,
+          members,
+          extent: extentOf(points)
+        });
+      }
+    }),
+    style: (feature) => {
+      const members = feature.get('members');
+      const single = members.length === 1;
+      return new Style({
+        image: new Circle({
+          radius: single ? 7 : clusterRadius(members.length),
+          fill: new Fill({ color: members[0].pointFillColor || '#1A1A1A' }),
+          stroke: new Stroke({ color: '#FFFFFF', width: 2 })
+        }),
+        text: single ? undefined : new Text({
+          text: String(members.length),
+          font: 'bold 13px sans-serif',
+          fill: new Fill({ color: '#FFFFFF' })
+        })
+      });
+    }
+  });
+  olMap.addLayer(layer);
+  const format = new GeoJSON();
+  const read = (features) => format.readFeatures({ type: 'FeatureCollection', features }, {
+    dataProjection: 'EPSG:4326',
+    featureProjection: olMap.getView().getProjection()
+  });
+  const extentOf = (points) => boundingExtent(points.map((point) => point.getGeometry().getCoordinates()));
+  const fit = (extent, fitOptions) => {
+    olMap.updateSize();
+    olMap.getView().fit(extent, { padding: [padding, padding, padding, padding], ...fitOptions });
+  };
+  return {
+    update(clustered, keepView) {
+      source.clear();
+      if (!clustered.features.length) {
+        return 0;
+      }
+      source.addFeatures(read(clustered.features));
+      const inView = framed(clustered.features, bounds);
+      if (!keepView) {
+        // 17 come il componente: un punto solo non porta la mappa al massimo ingrandimento
+        fit(extentOf(read(inView)), { maxZoom: 17 });
+      }
+      return clustered.features.length - inView.length;
+    },
+    // Clic su un gruppo: la mappa si avvicina ai suoi punti. false se non c'è altro da avvicinare, cioè i punti stanno
+    // insieme anche al massimo ingrandimento o la mappa ci è già
+    zoomIn(feature) {
+      const members = feature.get('members');
+      const view = olMap.getView();
+      const finest = view.getMinResolution();
+      if (!members || members.length < 2 || staysTogether(feature.get('extent'), finest) || view.getResolution() <= finest * 1.001) {
+        return false;
+      }
+      const still = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      fit(feature.get('extent'), { duration: still ? 0 : 500 });
+      return true;
+    }
+  };
+}
+
 export function mount(element, options = {}) {
-  const data = shallowReactive({ geojson: raw(options.geojson), keepView: false });
+  const initial = splitClustered(options.geojson);
+  const data = shallowReactive({ geojson: raw(initial.rest), keepView: false });
   const onClick = typeof options.onFeatureClick === 'function' ? options.onFeatureClick : null;
   const popup = typeof options.popup === 'function' ? options.popup : null;
   let hidePopup = () => {};
@@ -267,7 +367,7 @@ export function mount(element, options = {}) {
         if (!pointer && (onClick || popup)) {
           pointer = true;
           event.map.on('pointermove', (move) => {
-            const clickable = (feature) => feature.get('url') || (popup && feature.get('id') != null);
+            const clickable = (feature) => feature.get('url') || (popup && (feature.get('id') != null || feature.get('members')));
             const target = move.map.forEachFeatureAtPixel(move.pixel, (feature) => (clickable(feature) ? feature : undefined), { hitTolerance: 6 });
             if (target) {
               move.map.getTargetElement().style.cursor = 'pointer';
@@ -305,8 +405,12 @@ export function mount(element, options = {}) {
       olMap.getView().setMaxZoom(tiles.viewMaxZoom);
     }
   }
+  const clusters = olMap ? clusterLayer(olMap, options.padding ?? 40, options.bounds) : null;
+  if (clusters) {
+    clusters.update(initial.clustered, false);
+  }
   if (popup && olMap) {
-    const box = setupPopup(element, olMap, popup, labels.closePopup);
+    const box = setupPopup(element, olMap, popup, clusters.zoomIn, labels.closePopup);
     hidePopup = box.hide;
     cleanups.push(box.remove);
   }
@@ -334,9 +438,11 @@ export function mount(element, options = {}) {
       if (!updateOptions.keepPopup) {
         hidePopup();
       }
+      const { clustered, rest } = splitClustered(geojson);
       data.keepView = !!updateOptions.keepView;
-      data.geojson = raw(geojson);
+      data.geojson = raw(rest);
       numbers(geojson);
+      return clusters ? clusters.update(clustered, data.keepView) : 0;
     },
     destroy() {
       cleanups.forEach((remove) => remove());

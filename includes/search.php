@@ -146,6 +146,8 @@ function wmwp_search_sources(): array {
 			],
 			'script'   => 'wmwp-source-pois',
 			'layout'   => 'cards',
+			// Vista «Mappa» (oc:9211): la accende il tema, qui e per la griglia dei POI, che usa questa source
+			'map'      => false,
 			'endpoint' => rest_url( 'wmwp/v1/pois' ),
 			'facets'   => [
 				[
@@ -238,11 +240,12 @@ function wmwp_enqueue_search_assets( array $sources, array $params, array $extra
 		'lang'    => wmwp_current_lang(),
 		// Filtri che si aprono e chiudono dal titolo (oc:9000): spenti di base, il tema li accende con il filtro
 		'collapsible_facets' => (bool) apply_filters( 'wmwp_search_collapsible_facets', false ),
-		// La mappa pesa 800 KB: la pagina la carica solo al primo passaggio alla vista «Mappa». Carta di base e colori
-		// dei layer sono quelli dell'app (wmwp_app_map_config)
+		// La mappa pesa 800 KB: la pagina la carica solo al primo passaggio alla vista «Mappa». Carta di base, colori
+		// dei layer e riquadro sono quelli dell'app (wmwp_app_map_config)
 		'map'     => wmwp_map_assets() + [
 			'tiles'        => wmwp_map_tiles(),
 			'layer_colors' => wmwp_map_layer_colors(),
+			'bounds'       => wmwp_app_map_config()['bounds'],
 		],
 	];
 	wp_set_script_translations( 'wmwp-search', 'wp-package', WMWP_PATH . 'languages' );

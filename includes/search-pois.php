@@ -450,6 +450,11 @@ add_action(
 						'default'           => [],
 						'sanitize_callback' => fn( $value ) => array_values( array_filter( array_map( 'strval', array_filter( (array) $value, 'is_scalar' ) ), 'strlen' ) ),
 					],
+					// Vista mappa (oc:9211): tutti i POI trovati con la posizione, se il tema ha acceso `map` nella source `pois`
+					'map'      => [
+						'default'           => false,
+						'sanitize_callback' => fn( $value ) => rest_sanitize_boolean( $scalar( $value, false ) ),
+					],
 					// Aree degli overlay (oc:9018): layer[]=<layer_id>, come il parametro `layer` delle app
 					'layer'    => [
 						'default'           => [],
@@ -474,7 +479,10 @@ add_action(
 	}
 );
 
-/** Risposta della rotta `wmwp/v1/pois`: { total, items, facets }. */
+/**
+ * Risposta della rotta `wmwp/v1/pois`: { total, items, facets }. Con `map` (e la mappa accesa nella source) `items` ha tutti
+ * i POI trovati e non una pagina, ognuno con `point` ([lon, lat] o null).
+ */
 function wmwp_poi_search_rest( WP_REST_Request $request ) {
 	$copy = get_option( WMWP_POI_SEARCH_OPTION, null );
 	// Una copia scritta prima che il testo cercabile fosse per lingua (una stringa sola) vale come assente: la copia si
@@ -687,14 +695,16 @@ function wmwp_poi_search_rest( WP_REST_Request $request ) {
 	}
 
 	$found = array_values( array_filter( $found, fn( array $row ): bool => $passes( $row, '' ) ) );
+	$map      = $request->get_param( 'map' ) && ! empty( wmwp_search_sources()['pois']['map'] );
 	$per_page = (int) $request->get_param( 'per_page' );
 	$page     = (int) $request->get_param( 'page' );
+	$rows     = $map ? $found : array_slice( $found, ( $page - 1 ) * $per_page, $per_page );
 	$template = wmwp_detail_link_template( 'poi' );
 	$items    = [];
-	foreach ( array_slice( $found, ( $page - 1 ) * $per_page, $per_page ) as $row ) {
+	foreach ( $rows as $row ) {
 		$poi     = $row['poi'];
 		$excerpt = wmwp_text( $poi['excerpt'] ?? [], $lang );
-		$items[] = [
+		$item    = [
 			'id'        => $poi['id'],
 			'title'     => $row['title']['text'],
 			'url'       => str_replace( '{id}', (string) $poi['id'], $template ),
@@ -708,6 +718,10 @@ function wmwp_poi_search_rest( WP_REST_Request $request ) {
 			'metaLang'  => $excerpt['lang'],
 			'badge'     => null,
 		];
+		if ( $map ) {
+			$item['point'] = $poi['point'] ?? null;
+		}
+		$items[] = $item;
 	}
 	return rest_ensure_response(
 		[

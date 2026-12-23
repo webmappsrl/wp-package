@@ -27,6 +27,9 @@
   acceso `map` in `wmwp_grid_config`. `search.js` disegna la mappa solo con gli `ids` di tutti i risultati: li dà la rotta
   con `map=1`, chiesta quando `query.map` è vero (vista aperta). `config.initial` è una pagina dell'elenco senza `ids`:
   con `?view=map` non si usa. La mappa è `wmWpTrackMap.source()`, la stessa di `source-tracks.js`.
+- **Mappa dei punti di interesse** (oc:9211): la accende `map` nella source `pois`, una volta sola per la ricerca e la
+  griglia. `source-pois.js` chiede la rotta con `map=1` e tiene in memoria l'ultima risposta, non le ultime sei
+  come i percorsi: contiene tutti i punti. I punti vicini li raggruppa `clusterLayer()` di `map/src/index.js`.
 - **Focus dopo il cambio di pagina**: sui risultati quando sono disegnati e `aria-busy` è già `false` (due frame dopo),
   nella griglia e nella ricerca.
 
@@ -42,9 +45,17 @@
   accende il tema griglia per griglia.
 - **Tutti i percorsi solo dalla rotta** (oc:9211): se li desse anche lo shortcode, un `?map=1` nell'indirizzo della pagina
   metterebbe centinaia di card nell'HTML.
-- **Limiti noti della vista mappa** (oc:9211): i tracciati arrivano dallo shard a gruppi di 10, quindi un elenco di 617
-  percorsi fa 62 richieste (circa 17 MB non compressi, stima); la mappa li disegna mentre arrivano. I totali possono
-  differire da quelli della ricerca fino al rinnovo della copia, perché la ricerca legge lo shard dal vivo.
+- **Limiti noti della vista mappa** (oc:9211): i tracciati arrivano dallo shard a gruppi di 10 e non compressi. Misurato
+  con i dati di UAT il 2026-12-23: 616 sentieri fanno 62 richieste, 13,6 MB e circa 9 secondi, con le linee disegnate
+  mentre arrivano. I totali possono differire da quelli della ricerca fino al rinnovo della copia, perché la ricerca
+  legge lo shard dal vivo.
+- **Raggruppamento nel plugin e non in wm-package** (oc:9211): il componente `FeatureCollectionMap` non raggruppa i punti e
+  si usa com'è. Il layer è a parte e riceve solo i punti con `cluster: true`, così le altre mappe restano identiche. La
+  distanza, 60 pixel, è quella delle app (`map-core`).
+- **Card una sotto l'altra e non a ventaglio** (oc:9211): le app aprono a ventaglio i punti che stanno nello stesso posto;
+  qui il clic mostra le loro card, che si leggono anche da telefono.
+- **Inquadratura sul riquadro dell'app** (oc:9211): un punto dello shard ha latitudine e longitudine scambiate, cade in
+  Etiopia e da solo portava la mappa a mostrare mezza Africa. La nota dice quanti punti restano fuori dalla vista.
 - **Estremi aperti** (Rubens, 25/11): un cursore lasciato al suo estremo non toglie risultati.
 
 ## Come ci siamo arrivati

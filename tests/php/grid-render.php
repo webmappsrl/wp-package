@@ -171,6 +171,24 @@ if ( is_array( get_option( WMWP_POI_SEARCH_OPTION, null ) ) ) {
 	unset( $_GET['pg'] );
 	$results = substr( $pois, 0, (int) strpos( $pois, '<template' ) );
 	$check( substr_count( $results, 'data-wmwp="link"' ) > 0 && false !== strpos( $results, 'aria-current="page"' ), 'POI: pagina oltre l\'ultima → l\'ultima' );
+
+	// Mappa dei POI (oc:9211): la accende la source `pois`, la stessa della ricerca; nell'HTML sempre una pagina sola
+	foreach ( [ false, true ] as $map ) {
+		$with_map = function ( array $sources ) use ( $map ): array {
+			$sources['pois']['map'] = $map;
+			return $sources;
+		};
+		add_filter( 'wp_package_search_sources', $with_map, 99 );
+		wmwp_grid_rendered( false );
+		$_GET['map'] = '1';
+		$html        = do_shortcode( '[wmwp_pois_grid id="poi-prova"]' );
+		unset( $_GET['map'] );
+		remove_filter( 'wp_package_search_sources', $with_map, 99 );
+		$data = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
+		$check( false !== strpos( (string) end( $data ), '"map":' . ( $map ? 'true' : 'false' ) . ',' ), 'griglia dei POI: mappa ' . ( $map ? 'accesa' : 'spenta' ) . ' come nella source' );
+		$cards = substr_count( substr( $html, 0, (int) strpos( $html, '<template' ) ), 'data-wmwp="link"' );
+		$check( $cards > 0 && $cards <= 12, "griglia dei POI: una pagina nell'HTML, {$cards} card" );
+	}
 }
 
 // 5. Griglia fissata su un'area (oc:9120): i percorsi dell'area, 12 per pagina, senza le faccette del suo overlay

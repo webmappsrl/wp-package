@@ -96,7 +96,7 @@ nome.
 La source dei punti di interesse (`pois`, oc:9000) non scarica niente nel browser: chiede alla rotta REST
 `GET wmwp/v1/pois` del plugin (`includes/search-pois.php`, `assets/js/source-pois.js`), che cerca in una copia ridotta
 di `pois.geojson` e calcola pagine e faccette sul server (il file pesa 6 MB). Parametri: `q`, `page`,
-`per_page` (al massimo 48), `lang`, `poi_type[]`, `filter[<chiave>][]`. Risposta: `total`, `items` (nel formato delle
+`per_page` (al massimo 48), `lang`, `poi_type[]`, `filter[<chiave>][]`, `map` («Mappa dei punti di interesse», sotto). Risposta: `total`, `items` (nel formato delle
 card, vedi «JavaScript») e `facets` (la faccetta `poi-type`, i cui valori portano `lang`, poi quelle dei luoghi).
 Faccette dei luoghi: il tema le aggiunge alla source dopo quella dei tipi, con `type` `list`, `field`
 `taxonomyWheres` e le chiavi `include`, `include_pattern`, `exclude`, `exclude_pattern` delle faccette dei percorsi
@@ -131,7 +131,8 @@ La configurazione la dà il tema con il filter `wmwp_grid_config` (`apply_filter
   `from_overlays` e gli slider; la griglia dei POI usa quelle della source `pois` della ricerca. Una faccetta non può
   avere come chiave un parametro della rotta: `grid`, `grid_area`, `lang`, `pg`, `map`, `q`;
 - `per_page`, `nouns` (`one`/`other` con `%s`, per «27 sentieri»);
-- `map` (solo `tracks`, spenta di base): il selettore «Elenco | Mappa» della ricerca, vedi «Vista mappa».
+- `map` (solo `tracks`, spenta di base): il selettore «Elenco | Mappa» della ricerca, vedi «Vista mappa». La griglia dei
+  POI ha la mappa se ce l'ha la source `pois` della ricerca, che usa.
 
 **Griglia fissata su un'area** (oc:9120). `[wmwp_tracks_grid id="…" area="<layer id>"]` mostra i percorsi di un'area di
 un overlay: `layer` della configurazione diventa l'area, e la faccetta del suo overlay sparisce (filtrare per le aree
@@ -148,6 +149,14 @@ con il link. Selezione e scarico restano della ricerca: la source riceve `tracks
 ultime sei risposte restano in memoria: tornare a una vista già aperta non le richiede. `map=1` scritto a mano
 nell'indirizzo della pagina non cambia l'HTML, e la rotta lo ignora per una griglia senza `map`. Colori e spessore delle
 linee sono quelli della ricerca, compresa la chiave `map_style` della source `tracks`.
+
+**Mappa dei punti di interesse** (oc:9211). Con `'map' => true` nella source `pois` (`wp_package_search_sources`) il
+selettore c'è nella scheda dei POI della ricerca e nella griglia `[wmwp_pois_grid]`; spenta di base. Aperta la mappa, la
+rotta `wmwp/v1/pois` riceve `map=1` e dà tutti i punti trovati, senza pagine, ognuno con `point` (`[lon, lat]` o `null`);
+con la source spenta `map=1` non cambia niente. Quelli senza posizione sono contati nella nota sotto la
+mappa. L'ultima risposta per la mappa resta in memoria: tornarci con gli stessi filtri non la richiede; l'elenco si
+richiede, è una pagina sola. I punti vicini si raggruppano in un cerchio con il loro numero («Punti raggruppati», in
+«Mappa»). Colore dei punti: `map_style.color` della source, altrimenti rosso `#DE1B0D`.
 
 **Percorsi dal server.** La griglia dei percorsi non scarica l'indice nel browser (2,7 MB senza compressione né cache su
 Forestas): lavora su una **copia delle tracce** (`includes/tracks-copy.php`, option `wmwp_tracks_copy` senza autoload),
@@ -358,8 +367,8 @@ della famiglia che dà il tipo sulla card, es. `terms.route-type`; calcolato dal
 vuoto = nessun tipo) e `badge_exclude` (identifier del campo `badge_field` che non mostrano l'etichetta, es. lo stato
 «non lo sappiamo»).
 
-Chiavi della source `pois`: `endpoint` (la rotta `wmwp/v1/pois`, calcolata) e `type_label` (testo del tipo sulla card al
-posto di «Point of interest»; la faccetta di base `poi-type` ha `label` «Type»).
+Chiavi della source `pois`: `endpoint` (la rotta `wmwp/v1/pois`, calcolata), `map` (vista «Mappa», spenta di base) con
+`map_style.color`, e `type_label` (testo del tipo sulla card al posto di «Point of interest»; la faccetta di base `poi-type` ha `label` «Type»).
 
 Selezione e scarico di più percorsi, sempre della source `tracks`: `download_url` (calcolato dalle impostazioni:
 `<origin dello shard>/api/ec/track/multiple`; vuoto = niente caselle né barra), `download_name` (nome di base del
@@ -520,9 +529,11 @@ righe restano sempre):
 fuori).
 
 Una source mostra i risultati anche su una mappa (selettore «Elenco | Mappa» sopra i risultati, vista nell'indirizzo)
-se registra `map`: `collection( ids, lang, signal, onProgress( done, total ), selected )` →
+se registra `map` (con `points: true` se sulla mappa ci sono punti e non percorsi: cambiano le frasi sotto la mappa):
+`collection( ids, lang, signal, onProgress( done, total ), selected )` →
 `Promise<{ collection, missing }>`, con `collection` la FeatureCollection da disegnare (proprietà lette dalla mappa:
-`strokeColor`, `strokeWidth`, `lineLabel`, `tooltip`, `casing`, `context`, `id` per il riquadro al clic e `url`,
+`strokeColor`, `strokeWidth`, `lineLabel`, `tooltip`, `casing`, `context`, `pointFillColor` e `cluster` per i punti,
+`id` per il riquadro al clic e `url`,
 l'indirizzo della scheda, che la mappa non apre) e `selected` gli id scelti, e `card( id, lang )` → Card|null, la card che si apre in un riquadro al clic su un elemento della mappa
 (senza `card` il clic non fa niente). La mappa prende il posto di elenco e pagine; «Seleziona tutti» e la barra della
 selezione restano, e la mappa si ridisegna quando la selezione cambia. Il clic sulla mappa non apre il percorso: apre
@@ -628,7 +639,7 @@ commit più recente di wm-package: [map/README.md](map/README.md).
 
 Si usa in quattro modi:
 
-- **Ricerca e griglie dei percorsi:** la vista «Mappa» (sopra, e «Vista mappa» in «Griglie»). Il file della mappa si carica solo al primo passaggio alla vista.
+- **Ricerca e griglie:** la vista «Mappa» (sopra, e «Vista mappa» in «Griglie»). Il file della mappa si carica solo al primo passaggio alla vista.
 - **Shortcode `[wmwp_map]`:** `tracks="343,250"` (id delle tracce dello shard, lette da `api/ec/track/multiple`)
   oppure `geojson="https://…/api/ec/poi/12.geojson"` (un GeoJSON qualsiasi); `height` in pixel (420), `label` per
   gli screen reader («Map»). Senza dati, o con le tracce ma senza shard configurato, non stampa niente.
@@ -650,9 +661,10 @@ Si usa in quattro modi:
   `keepPopup: true` lascia aperto il riquadro. `options`: `geojson`
   (FeatureCollection) o `url`, `height` (420), `padding` (40, margine dell'inquadratura), `slopeChart` (profilo
   altimetrico al clic su una linea, `false`), `onFeatureClick( properties )`, `onReady( { map, features } )` (`map`
-  è la `Map` di OpenLayers), `fullScreen` (pulsante «schermo intero» sotto i +/−, `false`), `popup( properties )` →
+  è la `Map` di OpenLayers), `fullScreen` (pulsante «schermo intero» sotto i +/−, `false`), `popup( properties, list )` →
   elemento da mostrare in un riquadro sul punto cliccato di una feature con `id` (si chiude con il pulsante, con Esc, con
-  un clic fuori o a ogni `update()`), `labels: { zoomIn, zoomOut, fullScreen, exitFullScreen, closePopup, keyboard }`
+  un clic fuori o a ogni `update()`; `list` ha le properties di tutto ciò che sta sotto il clic, sotto «Punti
+  raggruppati»), `bounds` (`[ovest, sud, est, nord]`, il riquadro dell'app), `labels: { zoomIn, zoomOut, fullScreen, exitFullScreen, closePopup, keyboard }`
   (nomi dei pulsanti nella lingua della pagina; `keyboard` è il nome della mappa quando prende il focus, con i tasti),
   `tiles: { url, maxZoom, attributions, viewMaxZoom }` (carta di base al posto di OpenStreetMap). Ricerca e shortcode
   accendono lo schermo intero.
@@ -660,6 +672,15 @@ Si usa in quattro modi:
   focus con Tab (`tabindex="0"`, `role="application"`, attributo `data-wmwp-map-surface`), si sposta con le frecce e
   si ingrandisce con + e −; la tooltip al passaggio del mouse si chiude con Esc e resta mentre il puntatore ci passa
   sopra (`data-wmwp-map-tooltip`). Il colore del contorno del focus è la variabile CSS `--wmwp-focus`.
+
+**Punti raggruppati** (oc:9211). I Point con `cluster: true` nelle properties li disegna un layer del plugin e non il
+componente, che non li raggruppa: quelli entro 60 pixel, la distanza delle app, diventano un cerchio con il loro numero.
+Con `popup`, il clic su un cerchio avvicina la mappa ai suoi punti (senza animazione con `prefers-reduced-motion`); se i
+punti non si dividono nemmeno al massimo ingrandimento, `popup` riceve in `list` tutti i loro dati, e la ricerca mostra
+una card sotto l'altra. Linee e punti senza `cluster` (mappe dei percorsi e delle schede) restano al componente. La mappa
+si inquadra sui punti dentro `bounds`, che la ricerca prende da `MAP.bbox` del `config.json`, come le app: un punto con
+latitudine e longitudine scambiate resta sulla mappa, ma non la allarga a un altro continente. `update()` dà il numero dei
+punti rimasti fuori, e la ricerca lo scrive nella nota («Fuori dalla vista: 1 punto di interesse»).
 
 **Requisito per il tema:** la classe `screen-reader-text` (testo per gli screen reader, nascosto alla vista), che i
 temi WordPress definiscono di solito (Impreza in `common/css/base/_general.css`). Il plugin la usa per la `legend` dei
@@ -826,7 +847,7 @@ Testi di base in inglese, traduzione italiana in `languages/`. Per rigenerarle c
 
 `node --test tests/js/*.test.js` prova la logica pura della ricerca (slider compresi), la source `tracks`, la source delle griglie
 (`source-grid-tracks.test.js`) e la source `pois` (`source-pois.test.js`; in una finestra finta, con
-l'API finta), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa, la conversione in
+l'API finta), il calcolo dei punti raggruppati (`map-clusters.test.js`, su `map/src/clusters.js`), le tracce da `api/ec/track/multiple` (con un fetch finto), le tracce per la mappa, la conversione in
 GPX, KML e GeoJSON, il pulsante «Credits foto» e la card della mappa delle aree (`photo-credits.test.js` e
 `area-map.test.js`, sul DOM finto di `tests/js/fake-dom.js`) (Node 18 o successivo; con Node 22 `node --test tests/js/` senza `*.test.js` non trova i file).
 Con WP-CLI, dalla cartella di WordPress: `wp eval-file <plugin>/tests/php/shards-fallback.php` prova la

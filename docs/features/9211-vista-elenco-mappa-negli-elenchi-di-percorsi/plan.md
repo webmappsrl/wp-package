@@ -1,5 +1,5 @@
 > Ticket: oc:9211
-> Stato: seguito senza divergenze · approvato il 2026-12-22
+> Stato: Task 1-5 seguiti senza divergenze · approvato il 2026-12-22 · Task 6-10 approvati il 2026-12-23
 
 # Vista Elenco | Mappa nelle griglie: piano di wp-package
 
@@ -89,3 +89,65 @@ Dopo il piano di `wp-forestas`, con il plugin collegato al sito locale.
 - [x] Rete: in elenco nessuna richiesta di `wp-package-map.js` né di `track/multiple`.
 - [x] Ricerca unica: mappa, selezione dal riquadro, «Seleziona tutti», scarico GPX, KML e GeoJSON come prima.
 - [x] Tastiera, telefono (390px) e VoiceOver in Safari ([R8](overview.md#r8)).
+
+## Punti di interesse sulla mappa (2026-12-23)
+
+**Come:** la source `pois` registra `map` come quelle dei percorsi. I punti non vanno al componente di `wm-package`, che non
+raggruppa: `map/src/index.js` li disegna in un layer suo, con `Cluster` di OpenLayers, già fra le dipendenze di `map/`.
+Il componente condiviso non si tocca. Il file in `assets/dist` si ricostruisce con `npm run build`: provato il
+2026-12-23, senza modifiche esce identico a quello committato.
+
+**Da guardare nella review:**
+- Ricerca: dalla mappa dei percorsi alla scheda dei punti e ritorno, non restano linee o cerchi dell'altra scheda.
+- Due punti con le stesse coordinate: il clic apre le due card, non uno zoom senza fine.
+- Un solo risultato: la mappa non si avvicina oltre lo zoom 17.
+- Riquadro con molte card: scorre, si chiude con Esc e con la ×.
+- `?map=1` sulla rotta di un sito con la mappa spenta: una pagina sola.
+
+### Task 6: la rotta dà tutti i punti per la mappa
+
+**Files:** Modify `includes/search-pois.php`, `includes/search.php`; Test `tests/php/search-pois.php`, `tests/php/grid-render.php`
+
+**Interfaces:**
+- Chiave `map` (bool, predefinita `false`) nella source `pois`: vale per la ricerca e per la griglia, che usa la stessa source ([R10](overview.md#r10)).
+- Rotta `wmwp/v1/pois` con `map=1` e source accesa: `items` ha tutti i trovati, ognuno con `point` (`[lon, lat]` o `null`). Altrimenti la risposta è quella di prima, senza `point`.
+
+- [x] Test: con `map=1` e source accesa `count(items) === total`, anche con un filtro, e `point` è quello della copia; con la source spenta una pagina sola; senza `map` nessuna chiave `point`. La griglia passa `map` alla source.
+- [x] Vederli fallire, implementare ([R11](overview.md#r11), [R15](overview.md#r15)), rilanciarli: `PASS`.
+
+### Task 7: punti raggruppati nella mappa
+
+**Files:** Create `map/src/clusters.js`, `tests/js/map-clusters.test.js`; Modify `map/src/index.js`, `map/src/map.css`, `assets/dist/*` (build)
+
+**Interfaces:**
+- Una feature Point con `cluster: true` nelle properties va nel layer dei gruppi; le altre al componente, come prima ([R14](overview.md#r14)).
+- `map/src/clusters.js`, senza import di OpenLayers: `CLUSTER_DISTANCE = 60` (come `map-core`), `splitClustered(geojson)` → `{ clustered, rest }`, `staysTogether(extent, minResolution)` → `boolean`, `clusterRadius(size)` → `number`.
+- `popup(properties, list)`: `list` ha le properties di tutti i punti del gruppo, una sola voce per un punto o una linea.
+
+- [x] Test: `splitClustered` separa i punti e lascia intatte linee e punti delle schede; `staysTogether` è vero con coordinate uguali e falso quando al massimo ingrandimento distano più di 60 px; il raggio cresce col numero, fra 14 e 24.
+- [x] Vederli fallire, implementare: clic su un gruppo → `view.fit` sui suoi punti, o le card se `staysTogether`; inquadratura sui punti quando `keepView` è falso, zoom massimo 17; niente animazione con `prefers-reduced-motion` ([R12](overview.md#r12), [R13](overview.md#r13)).
+- [x] `npm run build` in `map/`, test JS tutti verdi.
+
+### Task 8: la source dei punti registra la mappa
+
+**Files:** Modify `assets/js/source-pois.js`, `assets/js/search.js`, `languages/*`; Test `tests/js/source-pois.test.js`
+
+**Interfaces:**
+- `source-pois.js` registra `map` se `source.map`: `{ points: true, collection(ids), card(id) }`; con `query.map` chiede `map=1`, senza pagina, e dà `ids`; il risultato iniziale del server non si usa con `query.map`.
+- `search.js`: con `map.points` la nota dice «Carico la mappa» e «Non sono sulla mappa perché senza posizione: %s.»; il riquadro disegna una card per ogni voce di `list`.
+
+- [x] Test: richiesta con `map=1`; `ids` e feature con `cluster`, nome e colore di `map_style`; punti senza posizione in `missing`; source spenta → nessuna `map`; `?view=map` all'apertura → richiesta alla rotta.
+- [x] Vederli fallire, implementare, traduzioni italiane delle due frasi nuove, test verdi.
+
+### Task 9: documenti
+
+**Files:** Modify `README.md`, `CHANGELOG.md` (stessa voce 0.14.0, non ancora rilasciata), `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md`, `map/README.md`
+
+- [x] Chiave `map` della source `pois`, raggruppamento, contratto di `popup` e perché il layer sta nel plugin.
+
+### Task 10: prova nel browser, in locale con i dati di UAT
+
+- [x] Pagina e scheda della ricerca, italiano e inglese, a 1440, 1024 e 390px: totali uguali, filtri, `?view=map`, Indietro, clic su cerchio, punto e gruppo che non si divide.
+- [x] Mappe dei percorsi e delle schede come prima; selezione e scarico della ricerca come prima.
+- [x] axe, tastiera e VoiceOver.
+- [x] Review con un agente senza contesto, in loop finché non ci sono bloccanti.
