@@ -1,5 +1,5 @@
 > Ticket: oc:9215
-> Stato: approvato il 2026-12-23
+> Stato: seguito, con divergenze nel Task 1 annotate in notes.md · approvato il 2026-12-23
 
 # Card della ricerca, parte della foto da tenere: piano di wp-package
 

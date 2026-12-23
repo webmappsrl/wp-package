@@ -1,5 +1,5 @@
 > Ticket: oc:9215
-> Stato: approvata il 2026-12-23
+> Stato: chiusa il 2026-12-23 · approvata il 2026-12-23
 
 # Card della ricerca: parte della foto da tenere
 
@@ -24,13 +24,17 @@ La foto di una card è `image: { src, alt } | null`. La riempiono `includes/grid
 - <a id="r1"></a>**R1** — La foto di una card accetta un campo facoltativo con il punto da tenere, orizzontale e verticale in
   percentuale, e l'ingrandimento. La card mostra quella parte, uguale nella griglia stampata dal server e nei risultati
   disegnati dal JavaScript.
+  - Verifica: [image-framing.php](../../../tests/php/image-framing.php) › `card con framing: style «`
+  - Verifica: [search-logic.test.js](../../../tests/js/search-logic.test.js) › `imageFramingStyle dà lo stile della foto`
 - <a id="r2"></a>**R2** — Senza il campo la card esce identica a prima, e un valore non valido vale come nessun valore.
+  - Verifica: [image-framing.php](../../../tests/php/image-framing.php) › `card senza framing: lo style non deve esserci`
+  - Verifica: [image-framing.php](../../../tests/php/image-framing.php) › `card con framing non valido: diversa da quella senza`
 - <a id="r3"></a>**R3** — Il campo è descritto nel README, nell'interfaccia pubblica.
+  - Verifica: [README.md](../../../README.md) › `Parte di una foto da tenere`
 
 ## Rischi
 
-- **Foto ingrandita fuori dal riquadro:** succede se il riquadro della card di un tema non nasconde ciò che esce. Va scritto
-  nel README, accanto al campo.
+Nessuno aperto. Il riquadro che non nasconde la foto ingrandita è spiegato nel README, accanto al campo.
 
 ## Out of scope
 
@@ -39,5 +43,7 @@ La foto di una card è `image: { src, alt } | null`. La riempiono `includes/grid
 
 ## Moduli toccati
 
-Previsti: `includes/grid.php`, `assets/js/search.js`, il CSS delle card, `README.md`, i test PHP e JavaScript, la versione
-del plugin.
+- `includes/image-framing.php`: lo stile della foto, usato anche dal tema;
+- `includes/grid.php`, `assets/js/search.js`, `assets/js/search-logic.js`: la foto delle card;
+- `index.php` (0.15.0), `README.md`, `CHANGELOG.md`;
+- `tests/php/image-framing.php`, `tests/js/search-logic.test.js`.
