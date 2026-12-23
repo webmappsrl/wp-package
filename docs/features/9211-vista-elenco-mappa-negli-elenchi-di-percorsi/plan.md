@@ -1,5 +1,5 @@
 > Ticket: oc:9211
-> Stato: Task 1-5 seguiti senza divergenze · approvato il 2026-12-22 · Task 6-10 approvati il 2026-12-23
+> Stato: seguito, con 2 divergenze annotate in notes.md · approvato il 2026-12-22, Task 6-10 il 2026-12-23
 
 # Vista Elenco | Mappa nelle griglie: piano di wp-package
 

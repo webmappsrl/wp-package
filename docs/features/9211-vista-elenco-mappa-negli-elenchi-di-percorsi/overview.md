@@ -78,7 +78,8 @@ non guasta più la mappa, ma va corretto in Nova ([follow-up](notes.md#follow-up
 - Perimetro dell'area sulla mappa.
 
 ## Moduli toccati
-`includes/grid.php`, `includes/search.php`, `includes/search-pois.php`, `includes/map.php`, `assets/js/search.js`, `assets/js/source-grid-tracks.js`,
-`assets/js/source-tracks.js`, `assets/js/source-pois.js`, `assets/js/track-map.js`, `map/src` e il compilato in
-`assets/dist`, `languages`, `index.php` (versione 0.14.0), test in `tests/js` e `tests/php`,
-`README.md`, `map/README.md`, `CHANGELOG.md`, `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md`.
+`includes/grid.php`, `includes/search.php`, `includes/search-pois.php`, `includes/map.php`, `assets/js/search.js`,
+`assets/js/source-grid-tracks.js`, `assets/js/source-tracks.js`, `assets/js/source-pois.js`, `assets/js/track-map.js`,
+`map/src` e il compilato in `assets/dist`, `languages`, `index.php` (versione 0.14.0), test in `tests/js` e `tests/php`,
+`README.md`, `map/README.md`, `CHANGELOG.md`, `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md` e il rimando nella
+pagina 9000.
