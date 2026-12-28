@@ -3,6 +3,16 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.16.0 — 2026-12-28
+
+### Aggiunto
+- Termini di una tassonomia del dettaglio con la loro icona (oc:9237): `wmwp_detail_terms()` legge `taxonomies.<famiglia>` e
+  `wmwp_term_list()` ne fa un elenco HTML accessibile, una riga per termine. Colori, misure e titolo restano al tema; le pagine
+  di chi non le usa non cambiano.
+
+### Corretto
+- `wmwp_detail_poi_types()`: un `identifier` che nel JSON è un elenco dà '' invece di «Array» con un avviso PHP (oc:9237).
+
 ## 0.15.0 — 2026-12-23
 
 ### Aggiunto

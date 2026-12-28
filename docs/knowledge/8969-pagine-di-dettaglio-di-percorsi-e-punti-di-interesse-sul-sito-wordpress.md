@@ -60,6 +60,10 @@ pubblica», «Mappa» e «Pagine di dettaglio». Qui c'è solo il perché delle 
   quale file viene: l'ETag di un file non va mandato a un altro.
 - **File su AWS e MinIO con la stessa logica**: in produzione il frontend legge i file su AWS; dev e UAT servono gli
   stessi file da MinIO, quindi il plugin non distingue gli ambienti e legge l'indirizzo `awsApi` di `environment.ts`.
+- **L'elenco dei termini con le icone sta nel plugin, l'aspetto nel tema** (oc:9237): le tassonomie e le icone le scrive wm-package,
+  quindi lettura (`wmwp_detail_terms()`) e HTML accessibile (`wmwp_term_list()`) servono a ogni shard; colori, misure, titoli e
+  maiuscole sono del sito. Un termine senza icona tiene lo spazio vuoto: un'icona scelta dal plugin direbbe una cosa che in Nova non
+  c'è. I template di base del plugin non lo usano.
 
 ## Come ci siamo arrivati
 
