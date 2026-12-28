@@ -232,6 +232,36 @@ function wmwp_detail_places( array $properties, string $lang, string $source = '
 }
 
 /**
+ * Termini di una tassonomia del contenuto (`DetailTaxonomiesService` di wm-package), nell'ordine del JSON: nome nella
+ * lingua della pagina, com'è nello shard, e lingua da cui viene; un termine senza nome si salta. L'elenco HTML con le
+ * icone lo fa wmwp_term_list() (oc:9237).
+ *
+ * @param array<string, mixed> $properties properties del JSON.
+ * @param string               $family     Chiave di `taxonomies`, per esempio `activity` o `warnings`.
+ * @return list<array{identifier: string, name: string, lang: ?string, icon_name: string}> `icon_name` è '' se in Nova
+ *         il termine non ha un'icona.
+ */
+function wmwp_detail_terms( array $properties, string $family, string $lang ): array {
+	$entries = $properties['taxonomies'][ $family ] ?? null;
+	$terms   = [];
+	foreach ( is_array( $entries ) ? $entries : [] as $entry ) {
+		$name = is_array( $entry ) ? wmwp_text( $entry['name'] ?? null, $lang ) : [ 'text' => '' ];
+		if ( '' === $name['text'] ) {
+			continue;
+		}
+		$identifier = $entry['identifier'] ?? '';
+		$icon       = $entry['icon_name'] ?? '';
+		$terms[]    = [
+			'identifier' => is_scalar( $identifier ) ? (string) $identifier : '',
+			'name'       => $name['text'],
+			'lang'       => $name['lang'],
+			'icon_name'  => is_string( $icon ) ? $icon : '',
+		];
+	}
+	return $terms;
+}
+
+/**
  * Tipi del POI (`poi-type`), nella lingua della pagina con la lingua da cui viene il nome; dal formato vecchio
  * (`taxonomy.poi_type`, un tipo solo senza identifier) se il nuovo manca.
  *
@@ -241,20 +271,14 @@ function wmwp_detail_places( array $properties, string $lang, string $source = '
 function wmwp_detail_poi_types( array $properties, string $lang ): array {
 	$terms = $properties['taxonomies']['poi-type'] ?? null;
 	if ( ! is_array( $terms ) || ! $terms ) {
-		$old   = $properties['taxonomy']['poi_type'] ?? null;
-		$terms = is_array( $old ) ? [ $old ] : [];
+		$old        = $properties['taxonomy']['poi_type'] ?? null;
+		$properties = [ 'taxonomies' => [ 'poi-type' => is_array( $old ) ? [ $old ] : [] ] ];
 	}
-	$types = [];
-	foreach ( $terms as $term ) {
-		$name = is_array( $term ) ? wmwp_text( $term['name'] ?? null, $lang ) : [ 'text' => '' ];
-		if ( '' === $name['text'] ) {
-			continue;
-		}
-		$types[] = [
-			'identifier' => (string) ( $term['identifier'] ?? '' ),
-			'name'       => $name['text'],
-			'lang'       => $name['lang'],
-		];
-	}
-	return $types;
+	return array_map(
+		function ( array $term ): array {
+			unset( $term['icon_name'] );
+			return $term;
+		},
+		wmwp_detail_terms( $properties, 'poi-type', $lang )
+	);
 }
