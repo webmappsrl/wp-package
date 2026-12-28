@@ -1,5 +1,5 @@
 > Ticket: oc:9237
-> Stato: approvato il 2026-12-28
+> Stato: seguito, con 1 divergenza annotata in notes.md
 
 # Termini con icona: piano di wp-package
 

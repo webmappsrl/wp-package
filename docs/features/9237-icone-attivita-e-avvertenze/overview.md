@@ -1,5 +1,5 @@
 > Ticket: oc:9237
-> Stato: approvata il 2026-12-28
+> Stato: chiusa il 2026-12-28 · approvata il 2026-12-28
 
 # Termini di una tassonomia del dettaglio, con la loro icona
 
@@ -27,15 +27,25 @@ tutti gli shard: li legge il plugin, così ogni tema ha lo stesso elenco accessi
 - <a id="r1"></a>**R1** — Il tema chiede i termini di una tassonomia di un percorso o di un punto di interesse e riceve, nell'ordine
   del JSON, il nome nella lingua della pagina, la lingua da cui viene il nome e il nome dell'icona. Un termine senza nome non
   compare; una tassonomia che manca dà un elenco vuoto. Il nome è quello del JSON, senza ritocchi.
+  - Verifica: [detail-data.php](../../../tests/php/detail-data.php) › `termini: nome, lingua e icona`
+  - Verifica: [detail-data.php](../../../tests/php/detail-data.php) › `termini: tassonomia che manca`
 - <a id="r2"></a>**R2** — Da un elenco di termini, che il tema può prima ritoccare (per esempio la maiuscola iniziale), il plugin dà l'HTML:
   una riga per termine, con lo spazio dell'icona e il nome. Un elenco vuoto non stampa niente.
+  - Verifica: [term-list.php](../../../tests/php/term-list.php) › `elenco vuoto: niente`
+  - Verifica: [term-list.php](../../../tests/php/term-list.php) › `nessuno stile nel markup`
 - <a id="r3"></a>**R3** — Un termine senza icona, o con un'icona che il set non ha, tiene la sua riga con lo spazio dell'icona vuoto. Il
   plugin non sceglie un'icona al suo posto.
+  - Verifica: [term-list.php](../../../tests/php/term-list.php) › `icona che il set non ha: spazio vuoto`
 - <a id="r4"></a>**R4** — L'elenco è accessibile (WCAG 2.2 AA): lo screen reader annuncia un elenco con il numero delle voci anche quando
   il tema toglie i punti, legge solo i nomi e non le icone, e pronuncia nella lingua giusta un nome che viene da un'altra
   lingua.
+  - Verifica: [term-list.php](../../../tests/php/term-list.php) › `prima voce con il disegno, senza classi né titolo del tema`
+  - Verifica: a mano — agente, 2026-12-28: VoiceOver in Safari sul sito che lo usa, in italiano e in inglese: elenco, numero delle voci e nomi, icone mute
 - <a id="r5"></a>**R5** — Il plugin non decide colori, misure né titoli, e le pagine di chi non usa l'elenco restano identiche.
+  - Verifica: [term-list.php](../../../tests/php/term-list.php) › `nessuno stile nel markup`
+  - Verifica: a mano — agente, 2026-12-28: i template di base del plugin non chiamano le funzioni nuove
 - <a id="r6"></a>**R6** — Le funzioni sono descritte nel README, nell'interfaccia pubblica.
+  - Verifica: [README.md](../../../README.md) › `wmwp_term_list`
 
 ## Rischi
 
@@ -51,6 +61,7 @@ tutti gli shard: li legge il plugin, così ogni tema ha lo stesso elenco accessi
 ## Moduli toccati
 
 - `includes/detail-data.php`: i termini di una tassonomia;
-- un file di `includes/` per l'HTML dell'elenco;
+- `includes/term-list.php`: l'HTML dell'elenco;
 - `index.php` (0.16.0), `README.md`, `CHANGELOG.md`;
-- `tests/php/`.
+- `tests/php/detail-data.php`, `tests/php/term-list.php`;
+- `docs/knowledge/8969-pagine-di-dettaglio-di-percorsi-e-punti-di-interesse-sul-sito-wordpress.md`.
