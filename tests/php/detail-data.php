@@ -171,6 +171,23 @@ $check( [] === wmwp_detail_places( [], 'it' ) && [] === wmwp_detail_poi_types( [
 $check( [ 'distance' => null, 'ascent' => null, 'descent' => null, 'ele_min' => null, 'ele_max' => null, 'duration_forward' => null ] === wmwp_detail_stats( [] ), 'vuoto: dati tecnici' );
 $check( [] === wmwp_detail_blocks( [ 'config_detail' => 'x' ], 'it' ) && [] === wmwp_detail_gallery( [ 'image_gallery' => 'x' ], 'it' ), 'valori di tipo sbagliato' );
 
+// Termini di una tassonomia con la loro icona (oc:9237): lingua della pagina con ripiego, icona vuota se manca o non è una
+// stringa; un termine senza nome o scritto male si salta
+$terms = [ 'taxonomies' => [ 'warnings' => [
+	[ 'identifier' => 'ticks', 'name' => [ 'it' => 'Zecche', 'en' => 'watch out for ticks' ], 'icon_name' => 'txn-warning-ticks' ],
+	[ 'identifier' => 'fog', 'name' => [ 'it' => 'Rischio nebbia' ], 'icon_name' => [ 'x' ] ],
+	[ 'identifier' => 'empty', 'name' => [ 'de' => null ] ],
+	'rotto',
+] ] ];
+$expected = [
+	[ 'identifier' => 'ticks', 'name' => 'watch out for ticks', 'lang' => 'en', 'icon_name' => 'txn-warning-ticks' ],
+	[ 'identifier' => 'fog', 'name' => 'Rischio nebbia', 'lang' => 'it', 'icon_name' => '' ],
+];
+$check( $expected === wmwp_detail_terms( $terms, 'warnings', 'en' ), 'termini: nome, lingua e icona' );
+$check( [] === wmwp_detail_terms( $terms, 'activity', 'en' ) && [] === wmwp_detail_terms( [], 'warnings', 'en' ), 'termini: tassonomia che manca' );
+$check( [] === wmwp_detail_terms( [ 'taxonomies' => [ 'warnings' => 'x' ] ], 'warnings', 'en' ), 'termini: valore di tipo sbagliato' );
+$check( [ '', '7' ] === array_column( wmwp_detail_terms( [ 'taxonomies' => [ 'warnings' => [ [ 'identifier' => [ 'x' ], 'name' => 'A' ], [ 'identifier' => 7, 'name' => 'B' ] ] ] ], 'warnings', 'it' ), 'identifier' ), 'termini: identifier che non è un testo' );
+
 restore_error_handler();
 if ( $failures ) {
 	echo 'FAIL: ' . implode( '; ', $failures ) . "\n";

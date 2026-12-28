@@ -596,6 +596,7 @@ mostrare) restano al tema. `$properties` sono le `properties` del JSON del detta
 | `wmwp_detail_stats( $properties )` | `distance` (km), `ascent`, `descent`, `ele_min`, `ele_max` (m), `duration_forward` (minuti); `null` se assente o non numerico |
 | `wmwp_detail_places( $properties, $lang, $source )` | zone `where`: `{ identifier, name, admin_level }` (8 comune, 6 provincia, 4 regione, null senza livello); `$source` è `taxonomies` (predefinito) o `taxonomy_where`; i nomi uguali all'identifier non contano |
 | `wmwp_detail_poi_types( $properties, $lang )` | tipi del POI: `{ identifier, name, lang }`, dal formato vecchio `taxonomy.poi_type` se il nuovo manca |
+| `wmwp_detail_terms( $properties, $family, $lang )` | termini di una tassonomia (`taxonomies.<famiglia>`, per esempio `activity` o `warnings`): `{ identifier, name, lang, icon_name }` nell'ordine del JSON, con il nome com'è nello shard; `icon_name` è '' se il termine non ha un'icona |
 | `wmwp_walkability( $properties, $lang )` | percorribilità: `identifier`, `name`, `name_lang`, `level`, `total`, `absent`, `note`, `note_lang`, `updated_at`; la data c'è solo se lo stato l'ha messo una persona (`walkability.user` non null), perché quello dell'import ha la data dell'import |
 | `wmwp_track_notice( $properties, $lang )` | avviso del sentiero `{ message, lang, updated_at }`, null se spento (`not_accessible` letto con `FILTER_VALIDATE_BOOLEAN`, come `EcTrack::isNotAccessibleOn()` dello shard) o senza messaggio |
 | `wmwp_status_families()`, `wmwp_walkability_taxonomy()`, `wmwp_status_name( $family, $identifier, $lang )` | registro degli stati (filtri sopra) e nome di uno stato nella lingua, `{ text, lang }` |
@@ -851,6 +852,23 @@ gli SVG vale dalla prima pagina; se il set non risponde il nome resta senza icon
   base rinominata arrivano ancora al plugin), rigenerate quando l'elenco delle basi cambia; una pagina vera con lo
   stesso percorso la serve WordPress.
 
+**Elenco di termini con le icone** (oc:9237). `wmwp_term_list( $termini, $lingua, $classe, $id_titolo )` dà l'HTML di un elenco, una
+riga per termine; '' senza termini. I termini sono quelli di `wmwp_detail_terms()`, e il tema può prima ritoccarne i nomi:
+
+```php
+$terms = wmwp_detail_terms( $properties, 'warnings', $lang );
+echo wmwp_term_list( $terms, $lang, 'my-warnings', 'my-warnings-title' );
+```
+
+- **Markup:** `ul.wmwp-terms`, `li.wmwp-terms__item`, `span.wmwp-terms__icon` con l'SVG e `span.wmwp-terms__name`.
+- **Icona:** se manca, o il set non ce l'ha, `wmwp-terms__icon` resta vuoto. Il plugin non ne sceglie un'altra.
+- **Accessibilità:** l'elenco si annuncia anche senza punti, le icone sono mute, un nome che viene da un'altra lingua ha il suo
+  `lang`. Il quarto argomento è l'id del titolo che dà il nome all'elenco.
+- **Al tema restano** colori, misure e titolo. L'SVG non ha una misura sua: senza CSS ogni icona occupa tutta la larghezza che
+  trova, quindi larghezza e altezza di `.wmwp-terms__icon svg` vanno date.
+- Le due funzioni ci sono dalla 0.16.0: un tema che può trovare un plugin più vecchio controlla
+  `function_exists( 'wmwp_term_list' )`.
+
 ## Traduzioni
 
 Testi di base in inglese, traduzione italiana in `languages/`. Per rigenerarle con WP-CLI:
@@ -870,7 +888,8 @@ dal `config.json` dell'app (risposte finte), `search-params.php` i nomi dei para
 non possono essere query var di WordPress, `detail-index.php`, `detail-base.php`, `detail-cache.php`, `detail-aws.php`, `icons.php`, `map-detail.php`, `webapp-url.php`,
 `detail-route.php`, `detail-render.php`, `detail-seo.php`, `detail-sitemap.php`, `detail-history.php` le pagine di
 dettaglio (slug, basi, cache dell'indice con lo shard finto, risoluzione e redirect, controllo dell'elemento, meta,
-sitemap e hreflang, storico dei percorsi); `detail-data.php` le letture dei dati del dettaglio, `detail-kind.php` il
+sitemap e hreflang, storico dei percorsi); `detail-data.php` le letture dei dati del dettaglio, `term-list.php`
+l'elenco HTML dei termini con le icone (oc:9237), `detail-kind.php` il
 tipo delle tracce dal filtro `wmwp_track_kind_taxonomy` (base e indice), `detail-status.php` percorribilità e avviso,
 `status.php` il registro degli stati e le tacche, `search-pois.php` la source dei POI (copia e rotta `wmwp/v1/pois`),
 `tracks-copy.php` la copia delle tracce delle griglie, `tracks-route.php` la ricerca sulla copia e la rotta
