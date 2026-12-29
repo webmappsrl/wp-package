@@ -14,8 +14,6 @@ Nessuna.
   un tag chiuso di troppo nel catasto uscirebbe dal blocco e cambierebbe il resto della pagina. Trovato in review.
 - **Task 3** — La meta description delle aree passa da `wmwp_detail_meta_cut()`, che taglia senza togliere di nuovo i tag: il
   testo è già semplice, e «quota <500 m» si fermava a «quota». I dettagli di percorsi e punti di interesse non cambiano.
-- **Task 2** — Accessibilità provata insieme al sito (axe, tastiera, VoiceOver in Safari), senza difetti: l'esito è nelle note di
-  `wp-forestas`.
 
 ## Bug trovati
 
@@ -25,6 +23,8 @@ Nessuna.
 
 ## Decisioni
 
+- 2026-12-29 — Accessibilità provata insieme al sito (axe, tastiera, VoiceOver in Safari), senza difetti: l'esito è nelle note di
+  `wp-forestas`.
 - 2026-12-29 — Percorsi, punti di interesse ed enti restano fuori dal lavoro (dev): il sito li mostra già bene e non devono
   cambiare. **Scartato:** farli passare dalla pulizia nuova per avere una regola sola.
 

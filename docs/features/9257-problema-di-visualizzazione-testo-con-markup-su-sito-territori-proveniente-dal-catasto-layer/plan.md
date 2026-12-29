@@ -1,5 +1,5 @@
 > Ticket: oc:9257
-> Stato: approvato il 2026-12-29
+> Stato: seguito, con 2 divergenze annotate in notes.md · approvato il 2026-12-29
 
 # Descrizione formattata delle aree: piano di wp-package
 
@@ -32,6 +32,8 @@ pagina dell'area lo usano; il JavaScript della card riceve l'anteprima già puli
 ---
 
 ### Task 1: funzioni del testo ricco
+
+> ⚠️ Fatto in modo diverso in qualche punto: vedi [notes.md](notes.md#divergenze-dal-piano-task-per-task).
 
 Realizza [R1](overview.md#r1), [R4](overview.md#r4), [R5](overview.md#r5), [R6](overview.md#r6).
 
@@ -96,6 +98,8 @@ JSON c'è `description_html` al posto di `description`.
 - [x] **Step 4:** stessi comandi → PASS.
 
 ### Task 3: pagina di un'area
+
+> ⚠️ Fatto in modo diverso in qualche punto: vedi [notes.md](notes.md#divergenze-dal-piano-task-per-task).
 
 Realizza [R3](overview.md#r3), [R4](overview.md#r4), [R5](overview.md#r5).
 
