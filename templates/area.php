@@ -3,7 +3,7 @@
  * Pagina di un'area di un overlay (oc:9120): template minimo del plugin, da sostituire copiandolo in
  * `wp-package/area.php` del tema. `$area` è wmwp_area_current(): type, id (layer id), lang, path, url, urls (lingua →
  * URL), name e description nella lingua con name_lang e description_lang (lingua del testo quando è di ripiego, se no
- * null), photo (url, large per una testata, thumbnail; null senza foto), count (percorsi, null senza copia delle
+ * null), description_html (la descrizione con la formattazione, già pulita), photo (url, large per una testata, thumbnail; null senza foto), count (percorsi, null senza copia delle
  * tracce), page e page_url (pagina base), overlay e overlay_label.
  */
 
@@ -24,8 +24,8 @@ wmwp_template_header();
 		<?php if ( null !== $area['photo'] ) : ?>
 			<img class="wmwp-area-page__photo" src="<?php echo esc_url( $area['photo']['large'] ); ?>" alt="">
 		<?php endif; ?>
-		<?php if ( '' !== $area['description'] ) : ?>
-			<p class="wmwp-detail-page__description"<?php echo $lang( $area['description_lang'] ); // phpcs:ignore WordPress.Security.EscapeOutput -- attributo già escapato ?>><?php echo esc_html( $area['description'] ); ?></p>
+		<?php if ( '' !== $area['description_html'] ) : ?>
+			<div class="wmwp-detail-page__description"<?php echo $lang( $area['description_lang'] ); // phpcs:ignore WordPress.Security.EscapeOutput -- attributo già escapato ?>><?php echo $area['description_html']; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- pulito da wmwp_rich_text() ?></div>
 		<?php endif; ?>
 		<?php if ( null !== $area['count'] && $area['count'] > 0 ) : ?>
 			<?php /* translators: %s: number of routes */ ?>

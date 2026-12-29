@@ -24,8 +24,8 @@
 
 ## Trappole
 
-- **Un override del tema di `area-map-card.php` va portato alla v3**: senza `data-wmwp-fallback` la card non torna
-  alla miniatura, e senza il contenitore del pulsante (`wmwp_photo_credits_html()` con `$always`) il JS non ha dove
+- **Un override del tema di `area-map-card.php` va portato alla versione del plugin (v4 da oc:9257)**: senza
+  `data-wmwp-fallback` la card non torna alla miniatura, e senza il contenitore del pulsante (`wmwp_photo_credits_html()` con `$always`) il JS non ha dove
   scrivere i crediti dell'area scelta.
 - **Nella card il contenitore del pulsante c'è sempre**, con `hidden` quando l'area non ha autore né crediti: lo
   script lo riempie e lo mostra quando si sceglie un'altra area. Fuori dalla card, senza valori la funzione non scrive

@@ -211,7 +211,9 @@ tema (oc:9120).
   nell'indirizzo di `feature_image`, se no il primo (`wmwp_layer_media()`): un layer può averne più di uno, e l'ordine
   di `media` cambia fra gli shard; un messaggio di stato annuncia l'area scelta; sotto, l'elenco delle
   aree in un `<details>`, che funziona senza JavaScript. I testi del layer escono come testo (anche dal JS, con
-  `textContent`), con `lang` quando sono nella lingua di ripiego. Il numero di percorsi sta anche dentro ogni area, in
+  `textContent`), con `lang` quando sono nella lingua di ripiego; solo la descrizione tiene la formattazione dell'editor,
+  già pulita dal server (`description_html`, vedi «Testi scritti con l'editor del catasto», oc:9257). Il numero di
+  percorsi sta anche dentro ogni area, in
   un gruppo `aria-hidden` (nome e numero li dice già il pulsante); la legenda ha la voce «area selezionata». Senza copia
   delle tracce niente numeri né legenda, e la card dice «nessun dato». Più mappe nella stessa pagina senza `id` hanno
   prefissi diversi (`wmwp-area-map`, `wmwp-area-map-2`…). L'elenco è in ordine alfabetico, senza badare a maiuscole e
@@ -224,9 +226,23 @@ tema (oc:9120).
   la riga dopo il numero di percorsi, per esempio « · di cui 87 sentieri del catasto») e `list_help` (testo d'aiuto
   sotto il titolo dell'elenco).
 - **Template.** `area-map.php`, `area-map-card.php`, `area-map-list.php` si sovrascrivono in `wp-package/` del tema.
-  Ognuno comincia con un commento di versione (`/* wp-package area-map v3 */`; `area-map-list` è alla v2): dopo un aggiornamento del plugin, un
+  Ognuno comincia con un commento di versione (`/* wp-package area-map v4 */`; `area-map-list` è alla v2): dopo un aggiornamento del plugin, un
   override con una versione diversa da quella del template del plugin va riallineato. Il JS cerca le classi
   `wmwp-area-map__*` e gli attributi `data-wmwp-area*`: un override li tiene.
+
+## Testi scritti con l'editor del catasto
+
+I testi dei layer si scrivono in Nova con un editor, e arrivano nel `config.json` come HTML, spesso con i colori della pagina da
+cui sono stati incollati. Quattro funzioni (`includes/rich-text.php`, oc:9257) li preparano:
+
+- `wmwp_rich_text_pick( $value, $lang )`: il testo nella lingua, come `wmwp_app_label()`; una lingua senza parole né immagini
+  (`<p></p>`) vale come mancante.
+- `wmwp_rich_text( $html )`: il testo completo, da stampare così com'è. Restano titoli, paragrafi, allineamento, elenchi, link,
+  immagini, citazioni e tabelle, in un elenco chiuso di tag; via colori, sfondi, caratteri, classi, id, video, moduli e
+  codice eseguibile. I tag lasciati aperti si chiudono. Un testo senza tag diventa un paragrafo.
+- `wmwp_rich_text_preview( $html )`: l'anteprima di una card. Paragrafi, elenchi, grassetto, corsivo e sottolineato; un titolo
+  diventa una riga in grassetto, un link solo testo; niente immagini, linee, tabelle e righe vuote.
+- `wmwp_rich_text_plain( $html )`: il testo semplice per i meta tag, con uno spazio fra un blocco e l'altro.
 
 ## Pulsante «Credits foto»
 
@@ -296,7 +312,8 @@ Ogni area di un overlay del `config.json` può avere una pagina, senza post in W
   WordPress. Le regole di rewrite si rigenerano da sole quando cambiano le basi.
 - **Template** `area.php`, sostituibile in `wp-package/` del tema, con `$area` (`wmwp_area_current()`): `type`
   (`area`), `id` (layer id), `lang`, `path`, `url`, `urls` (lingua → indirizzo), `name` e `description` (testo senza
-  tag) con `name_lang` e `description_lang` (lingua del testo quando è di ripiego, se no null), `photo` (`url`,
+  tag) con `name_lang` e `description_lang` (lingua del testo quando è di ripiego, se no null), `description_html` (la descrizione
+  con la formattazione, da stampare così com'è; c'è dalla 0.16.1), `photo` (`url`,
   `large` 1440×500 se lo shard l'ha generata, `thumbnail`, e `caption`, `caption_lang`, `author`, `credits` della
   foto, null se vuoti; senza `media` la miniatura `feature_image`, null senza l'una e l'altra), `count` (percorsi; null senza copia delle
   tracce), `page` e `page_url` (pagina base nella lingua), `overlay` e `overlay_label`. Quello del plugin mostra nome,
@@ -899,7 +916,7 @@ host, richieste in parallelo vere sui file di prova serviti dal sito; oc:9128),
 `app-config.php` il `config.json` letto dalla pagina con la richiesta condizionale e i box `horizontal_scroll` della
 `HOME`, `app-filters.php` i
 filtri dal `config.json`, `app-overlays.php`
-aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree, `photo-credits.php` il pulsante «Credits foto»,
+aree degli overlay e appartenenza dei POI, `area-map-paths.php` e `area-map-render.php` la mappa delle aree, `rich-text.php` i testi scritti con l'editor del catasto, `photo-credits.php` il pulsante «Credits foto»,
 `tracks-counts.php` i conteggi della copia, `poi-selections.php` i POI scelti dal tema (oc:9005), `detail-legacy.php` gli indirizzi vecchi nello storico, `detail-print.php`
 l'indirizzo della scheda PDF (oc:9018), `area-pages-rows.php`, `area-pages-route.php` e `area-pages-seo.php` le pagine
 delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9120), con i dati di prova di

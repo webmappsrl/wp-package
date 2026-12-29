@@ -15,13 +15,17 @@
   Option `wmwp_area_map_paths_v1`; sulle 39 aree di Forestas 70 kB, 16 kB compressi. Prima che una pagina abbia letto
   gli overlay la mappa non c'è.
 - **Aree come pulsanti**: link con `role="button"` e `aria-pressed`, all'inizio l'area con più percorsi; il JS aggiorna
-  la card con `textContent` e annuncia la scelta con un messaggio di stato («Area selezionata: Mejlogu, 15 percorsi»,
+  la card con `textContent`, tranne la descrizione (sotto), e annuncia la scelta con un messaggio di stato («Area selezionata: Mejlogu, 15 percorsi»,
   provato con VoiceOver in Safari). Senza copia delle tracce niente numeri né legenda, e la card e l'elenco dicono
   «nessun dato». Più mappe nella stessa pagina hanno prefissi diversi. Link e immagine passano da `esc_url_raw()` una
   volta, per il template e per i dati del JS.
 - **Template** `area-map.php`, `area-map-card.php`, `area-map-list.php` con il commento di versione
-  (`/* wp-package area-map v3 */`; `area-map.php` e `area-map-card.php` alla v3 da oc:9190, `area-map-list.php` alla
+  (`/* wp-package area-map v4 */`; `area-map.php` e `area-map-card.php` alla v4 da oc:9257, `area-map-list.php` alla
   v2): un override del tema con un'altra versione va riallineato; il JS controlla che gli elementi della card ci siano.
+- **Descrizione della card** (oc:9257): l'anteprima HTML di `wmwp_rich_text_preview()`, l'unico campo che il JS scrive con
+  `innerHTML`. È sicuro perché la pulizia la fa il server, prima di scrivere i dati nella pagina: un codice che aggiunge un campo
+  HTML ai dati della mappa deve passare dalla stessa funzione. Il blocco con il limite di righe e l'elemento con il testo sono due
+  `div` separati: `lang` e contenuto cambiano dentro, il limite resta fuori.
 - **Foto della card** (oc:9190): l'originale del media della miniatura, con la miniatura di riserva, la didascalia
   come `alt` e il pulsante «Credits foto»; motivi e trappole in [9190-foto-delle-aree-e-pulsante-credits-foto.md](9190-foto-delle-aree-e-pulsante-credits-foto.md).
 - **Conteggi della copia delle tracce** (`includes/tracks-copy.php`, `wmwp_tracks_counts()`): tracce per termine, per

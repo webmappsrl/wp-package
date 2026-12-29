@@ -352,7 +352,7 @@ function wmwp_area_map( array $args = [] ): string {
 		}
 		$layer       = $layers[ $id ] ?? [];
 		$title       = wmwp_app_label( $layer['title'] ?? $layer['name'] ?? [], $lang );
-		$description = wmwp_app_label( $layer['description'] ?? [], $lang );
+		$description = wmwp_rich_text_pick( $layer['description'] ?? [], $lang );
 		$count       = null === $counts ? null : (int) ( $counts['layers'][ $id ] ?? 0 );
 		$band        = null === $count ? null : wmwp_area_map_band( $count, $config['bands'] );
 		$link        = null;
@@ -388,7 +388,9 @@ function wmwp_area_map( array $args = [] ): string {
 			'band_class'       => null === $count ? 'wmwp-area-map__area--nodata' : (string) ( $band['class'] ?? '' ),
 			'title'            => $name,
 			'title_lang'       => '' !== $title['text'] ? $title['lang'] : $names[ $id ]['label_lang'],
-			'description'      => $description['text'],
+			// Testo semplice, e anteprima con la formattazione dell'editor già pulita (oc:9257)
+			'description'      => wmwp_rich_text_plain( $description['text'] ),
+			'description_html' => wmwp_rich_text_preview( $description['text'] ),
 			'description_lang' => $description['lang'],
 			'image'            => '' !== $original ? $original : ( '' !== $image ? $image : null ),
 			'fallback'         => '' !== $original ? $image : null,

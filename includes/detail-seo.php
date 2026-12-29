@@ -44,7 +44,12 @@ function wmwp_detail_meta( array $detail ): array {
 
 /** Testo della meta description: senza HTML, spazi uniti, tagliato sulla parola a WMWP_DETAIL_DESCRIPTION_LENGTH. */
 function wmwp_detail_meta_text( string $text ): string {
-	$text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $text ) ) );
+	return wmwp_detail_meta_cut( wp_strip_all_tags( $text ) );
+}
+
+/** Come wmwp_detail_meta_text(), per un testo già senza tag: un `<` scritto nel testo resta (oc:9257). */
+function wmwp_detail_meta_cut( string $text ): string {
+	$text = trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
 	if ( mb_strlen( $text ) > WMWP_DETAIL_DESCRIPTION_LENGTH ) {
 		$cut  = mb_substr( $text, 0, WMWP_DETAIL_DESCRIPTION_LENGTH );
 		$text = rtrim( mb_substr( $cut, 0, (int) mb_strrpos( $cut, ' ' ) ), " ,.;:" ) . '…';
@@ -61,7 +66,7 @@ function wmwp_detail_meta_text( string $text ): string {
 function wmwp_area_meta( array $area ): array {
 	$meta = [
 		'title'       => (string) $area['name'],
-		'description' => wmwp_detail_meta_text( (string) $area['description'] ),
+		'description' => wmwp_detail_meta_cut( (string) $area['description'] ),
 		'image'       => (string) ( $area['photo']['url'] ?? '' ),
 		'url'         => (string) $area['url'],
 		'locale'      => (string) get_locale(),

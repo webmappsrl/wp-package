@@ -14,6 +14,14 @@
   ne va un'area omonima, quindi l'indirizzo di un'area resta lo stesso.
 - **Lo slug viene dall'etichetta dell'overlay** (`name ?? title` del layer), il nome mostrato nella pagina da
   `title ?? name`, come la card della mappa delle aree: nei dati di Forestas coincidono.
+- **Descrizione in due forme** (oc:9257): `description` è testo semplice, per i meta tag e per i template che la scrivono con
+  `esc_html()`; `description_html` ha la formattazione dell'editor del catasto. Due chiavi e non una, così un tema scritto prima
+  della 0.16.1 non mostra tag.
+- **I colori incollati si tolgono sempre** (oc:9257): l'editor del catasto non ha un pulsante per i colori: quelli nei
+  testi arrivano di norma incollati da un'altra pagina. Due aree di Forestas avevano scritte bianche su fondo quasi nero.
+- **Elenco chiuso di tag, non `wp_kses_post()`** (oc:9257): quello lascia passare moduli, video e gli attributi `data-wmwp-*` con
+  cui il plugin riconosce i suoi elementi. Un pulsante nuovo nell'editor del catasto che scrive un altro tag non si vede sul sito
+  finché il tag non entra in `wmwp_rich_text()`, e nella card finché non entra in `wmwp_rich_text_preview()`.
 - **Foto per la testata**: il media della miniatura del layer (quello il cui id è nell'indirizzo di `feature_image`,
   se no il primo: [oc:9190](9190-foto-delle-aree-e-pulsante-credits-foto.md)), con didascalia, autore e crediti. `large` è la conversione 1440×500 se lo
   shard l'ha generata (stesso percorso dell'originale, cartella `conversions`, come la scrive Spatie Media Library),
@@ -26,6 +34,10 @@
 
 ## Trappole
 
+- **L'HTML di un testo si chiude sempre** (oc:9257): un `</div>` di troppo scritto nel catasto uscirebbe dal suo blocco e
+  cambierebbe il resto della pagina. `force_balance_tags()` va chiamata dopo `wp_kses()`, che può lasciare tag aperti.
+- **Un testo già semplice non si ripulisce dai tag** (oc:9257): `wmwp_detail_meta_text()` taglierebbe «quota <500 m» a «quota».
+  Per i meta di un testo semplice c'è `wmwp_detail_meta_cut()`.
 - **Rinominare un'area cambia l'indirizzo**: il nome viene da `MAP.layers` dello shard, e il vecchio indirizzo risponde
   404. Le aree non hanno lo storico dei percorsi dei dettagli, quindi niente 301.
 - **Un overlay tolto dal `config.json`** fa rispondere 404 a tutte le sue aree, anche se la riga resta nel pannello
