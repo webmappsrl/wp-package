@@ -38,6 +38,14 @@ $long  = str_repeat( 'Altopiano calcareo con boschi di leccio ', 8 );
 $fx['config']['config']['MAP']['layers'][0]['description'] = [ 'it' => '<p>' . $long . '</p>' ];
 update_option( WMWP_APP_CONFIG_OPTION, $fx['config'], false );
 
+// oc:9257: spazio fra un paragrafo e l'altro, e un `<` scritto nel testo non taglia la frase
+$fx['config']['config']['MAP']['layers'][0]['description'] = [ 'it' => '<p>Quota &lt;500 m</p><p>poi si sale</p>' ];
+update_option( WMWP_APP_CONFIG_OPTION, $fx['config'], false );
+$short_meta = wmwp_area_meta( wmwp_area_build( $fx['row'], 11, 'it' ) );
+$check( 'Quota <500 m poi si sale' === $short_meta['description'], 'meta description: ' . $short_meta['description'] );
+$fx['config']['config']['MAP']['layers'][0]['description'] = [ 'it' => '<p>' . $long . '</p>' ];
+update_option( WMWP_APP_CONFIG_OPTION, $fx['config'], false );
+
 // Meta della pagina dell'area
 $GLOBALS['wmwp_area'] = wmwp_area_build( $fx['row'], 11, 'it' );
 $area                 = wmwp_area_current();
