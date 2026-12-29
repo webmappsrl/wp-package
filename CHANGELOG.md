@@ -3,6 +3,17 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.17.0 — 2026-12-29
+
+### Aggiunto
+- Cache delle pagine (oc:9252): la prima visita calcola la pagina e la salva, le successive ricevono il file senza avviare WordPress.
+  La copia si rifà da sola quando cambia un contenuto, un'impostazione, un dato dello shard o un file del sito. Spenta di base: si
+  accende in Impostazioni → WP Package o con `wp wmwp page-cache on`, e chiede `WP_CACHE` in `wp-config.php`.
+- Filtro `wmwp_page_cache_config` e funzioni `wmwp_page_cache_source()`, `wmwp_page_cache_unread()`, `wmwp_page_cache_skip()`,
+  `wmwp_page_cache_source_state()`, `wmwp_page_cache_is_outdated()`, `wmwp_page_cache_depends_on_option()` e
+  `wmwp_page_cache_facet_params()`, con cui un tema dichiara i suoi parametri e i dati che legge dallo shard.
+- Intestazioni `X-WMWP-Cache` e `X-WMWP-Cache-Saved`: dicono se la pagina arriva dalla copia e, se non si salva, perché.
+
 ## 0.16.1 — 2026-12-29
 
 ### Corretto

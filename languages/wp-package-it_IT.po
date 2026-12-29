@@ -2,7 +2,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
 "Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
-"POT-Creation-Date: 2026-12-23T08:03:13+00:00\n"
+"POT-Creation-Date: 2026-12-29T16:18:30+00:00\n"
 "PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
@@ -27,8 +27,8 @@ msgstr ""
 #. Description of the plugin
 #: index.php
 msgid ""
-"Unified site search and detail pages for Webmapp shards: tracks and POIs "
-"from the shard APIs, sources added by the theme."
+"Unified site search and detail pages for Webmapp shards: tracks and POIs from "
+"the shard APIs, sources added by the theme."
 msgstr ""
 "Ricerca unica del sito e pagine di dettaglio per gli shard Webmapp: tracce e "
 "POI dalle API dello shard, source aggiunte dal tema."
@@ -58,7 +58,7 @@ msgstr[0] "percorso"
 msgstr[1] "percorsi"
 
 #. translators: %s: area name followed by its number of routes
-#: includes/area-map.php:408
+#: includes/area-map.php:410
 #, php-format
 msgid "Selected area: %s"
 msgstr "Area selezionata: %s"
@@ -91,8 +91,7 @@ msgid "Overlay"
 msgstr "Overlay"
 
 #: includes/area-pages.php:237
-msgid ""
-"This overlay is not in the app configuration: its area pages answer 404."
+msgid "This overlay is not in the app configuration: its area pages answer 404."
 msgstr ""
 "Questo overlay non è nella configurazione dell'app: le pagine delle sue aree "
 "rispondono 404."
@@ -129,8 +128,8 @@ msgstr "Un aggiornamento di questo dato è già in corso."
 
 #: includes/data-refresh.php:221
 msgid ""
-"Another rebuild of the tracks and points of interest is running: try again "
-"in a minute."
+"Another rebuild of the tracks and points of interest is running: try again in "
+"a minute."
 msgstr ""
 "È già in corso un'altra ricostruzione di percorsi e punti di interesse: "
 "riprova fra un minuto."
@@ -181,8 +180,8 @@ msgstr "Aggiornamento dei dati dello shard"
 #: includes/data-refresh.php:365
 msgid ""
 "The site keeps a copy of these data from the shard. «Update now» copies what "
-"the shard has already published: a change just saved in Nova may not be "
-"there yet, until the shard has processed it."
+"the shard has already published: a change just saved in Nova may not be there "
+"yet, until the shard has processed it."
 msgstr ""
 "Il sito tiene una copia di questi dati dello shard. «Aggiorna ora» copia "
 "quello che lo shard ha già pubblicato: una modifica appena salvata in Nova "
@@ -279,19 +278,19 @@ msgstr "Dettaglio non trovato"
 msgid "Detail not available"
 msgstr "Dettaglio non disponibile"
 
-#: includes/grid.php:754 includes/search-pois.php:495
+#: includes/grid.php:755 includes/search-pois.php:495
 msgid "Points of interest are not available right now."
 msgstr "I punti di interesse non sono disponibili in questo momento."
 
-#: includes/grid.php:754
+#: includes/grid.php:755
 msgid "Trails are not available at the moment."
 msgstr "I percorsi non sono disponibili in questo momento."
 
-#: includes/grid.php:851 assets/js/search.js:1429
+#: includes/grid.php:856 assets/js/search.js:1433
 msgid "Previous page"
 msgstr "Pagina precedente"
 
-#: includes/grid.php:861 assets/js/search.js:1438
+#: includes/grid.php:866 assets/js/search.js:1442
 msgid "Next page"
 msgstr "Pagina successiva"
 
@@ -306,6 +305,201 @@ msgstr "Partenza"
 #: includes/map.php:260
 msgid "Finish"
 msgstr "Arrivo"
+
+#. translators: %s: line of code to add to wp-config.php
+#: includes/page-cache.php:45
+#, php-format
+msgid ""
+"In wp-config.php this line is missing, before the one that loads wp-"
+"settings.php: %s"
+msgstr ""
+"In wp-config.php manca questa riga, prima di quella che carica wp-"
+"settings.php: %s"
+
+#: includes/page-cache.php:48
+msgid "Another plugin already uses the file wp-content/advanced-cache.php."
+msgstr "Un altro plugin usa già il file wp-content/advanced-cache.php."
+
+#: includes/page-cache.php:51
+msgid "WordPress cannot write in the wp-content folder."
+msgstr "WordPress non può scrivere nella cartella wp-content."
+
+#: includes/page-cache.php:54
+msgid "It does not work with a network of sites."
+msgstr "Non funziona con una rete di siti (multisito)."
+
+#: includes/page-cache.php:57
+msgid ""
+"It does not work together with a persistent object cache (wp-content/object-"
+"cache.php)."
+msgstr ""
+"Non funziona insieme a una cache degli oggetti persistente (wp-content/object-"
+"cache.php)."
+
+#. translators: %s: name of a PHP extension
+#: includes/page-cache.php:62
+#, php-format
+msgid "The PHP extension %s is missing."
+msgstr "Manca l'estensione PHP %s."
+
+#: includes/page-cache.php:317
+msgid "cache turned on"
+msgstr "cache accesa"
+
+#: includes/page-cache.php:318
+msgid "button «Clear the cache»"
+msgstr "pulsante «Svuota la cache»"
+
+#: includes/page-cache.php:319
+msgid "command line"
+msgstr "riga di comando"
+
+#: includes/page-cache.php:326 includes/page-cache.php:327
+msgid "a content changed"
+msgstr "un contenuto modificato"
+
+#: includes/page-cache.php:328
+msgid "a category or a tag changed"
+msgstr "una categoria o un tag modificati"
+
+#: includes/page-cache.php:329
+msgid "a translation changed"
+msgstr "una traduzione modificata"
+
+#: includes/page-cache.php:330
+msgid "a user name changed"
+msgstr "il nome di un utente modificato"
+
+#: includes/page-cache.php:331
+msgid "a setting changed"
+msgstr "un'impostazione modificata"
+
+#: includes/page-cache.php:332
+msgid "shared data changed"
+msgstr "un dato comune modificato"
+
+#: includes/page-cache.php:351
+msgid "The cache has not been cleared: WordPress cannot write in its folder."
+msgstr ""
+"La cache non è stata svuotata: WordPress non può scrivere nella sua cartella."
+
+#: includes/page-cache.php:356
+msgid "Cache cleared: every page is computed again at its next visit."
+msgstr "Cache svuotata: ogni pagina si ricalcola alla prossima visita."
+
+#: includes/page-cache.php:364
+msgid "The page cache cannot be turned on."
+msgstr "La cache delle pagine non si può accendere."
+
+#: includes/page-cache.php:370
+msgid "Page cache turned on."
+msgstr "Cache delle pagine accesa."
+
+#: includes/page-cache.php:370
+msgid "The page cache is on, but its files could not be written in wp-content."
+msgstr ""
+"La cache delle pagine è accesa, ma non è stato possibile scrivere i suoi file "
+"in wp-content."
+
+#: includes/page-cache.php:376
+msgid "Page cache turned off: the saved pages have been deleted."
+msgstr "Cache delle pagine spenta: le pagine salvate sono state cancellate."
+
+#: includes/page-cache.php:384
+msgid "You are not allowed to manage the page cache."
+msgstr "Non hai il permesso di gestire la cache delle pagine."
+
+#: includes/page-cache.php:418
+msgid "Page cache"
+msgstr "Cache delle pagine"
+
+#: includes/page-cache.php:423
+msgid ""
+"The first visit computes a page and saves it; the next ones receive the saved "
+"page, much faster. When something changes on the site or in the shard, the "
+"page is computed again. Logged-in users always see the page computed at that "
+"moment."
+msgstr ""
+"La prima visita calcola la pagina e la salva; le successive ricevono la "
+"pagina salvata, molto più in fretta. Quando qualcosa cambia nel sito o nello "
+"shard, la pagina si ricalcola. Chi è collegato vede sempre la pagina "
+"calcolata in quel momento."
+
+#: includes/page-cache.php:424
+msgid "On"
+msgstr "Accesa"
+
+#: includes/page-cache.php:424
+msgid "Off"
+msgstr "Spenta"
+
+#: includes/page-cache.php:426
+msgid "On, but it is not working:"
+msgstr "Accesa, ma non funziona:"
+
+#: includes/page-cache.php:428
+msgid "Off. It cannot be turned on:"
+msgstr "Spenta. Non si può accendere:"
+
+#. translators: %s: path of a file
+#: includes/page-cache.php:435
+#, php-format
+msgid "Stopped from the server: it starts again when this file is deleted: %s"
+msgstr "Fermata dal server: riparte quando si cancella questo file: %s"
+
+#: includes/page-cache.php:437
+msgid "State"
+msgstr "Stato"
+
+#. translators: 1: date of the last successful check, 2: date of the last failed check
+#: includes/page-cache.php:441
+#, php-format
+msgid "Last successful: %1$s. Last failed: %2$s."
+msgstr "Ultimo riuscito: %1$s. Ultimo fallito: %2$s."
+
+#. translators: %s: number of times
+#: includes/page-cache.php:447
+#, php-format
+msgid "Today: %s time."
+msgid_plural "Today: %s times."
+msgstr[0] "Oggi: %s volta."
+msgstr[1] "Oggi: %s volte."
+
+#: includes/page-cache.php:449
+msgid "Saved pages"
+msgstr "Pagine salvate"
+
+#: includes/page-cache.php:450
+msgid "Disk space"
+msgstr "Spazio su disco"
+
+#: includes/page-cache.php:451
+msgid "Last cleared"
+msgstr "Ultimo svuotamento"
+
+#: includes/page-cache.php:452
+msgid "Checks of the shard"
+msgstr "Controlli dello shard"
+
+#: includes/page-cache.php:453
+msgid "Checks of the database"
+msgstr "Controlli del database"
+
+#: includes/page-cache.php:454
+msgid "Checks of the site files"
+msgstr "Controlli dei file del sito"
+
+#: includes/page-cache.php:463
+msgid "Turn off the page cache"
+msgstr "Spegni la cache delle pagine"
+
+#: includes/page-cache.php:463
+msgid "Turn on the page cache"
+msgstr "Accendi la cache delle pagine"
+
+#: includes/page-cache.php:466
+msgid "Clear the cache"
+msgstr "Svuota la cache"
 
 #: includes/photo-credits.php:39
 msgid "Photo author"
@@ -344,8 +538,8 @@ msgid ""
 "The filter key «%1$s» is a WordPress query var or a search parameter: «%2$s» "
 "is used instead."
 msgstr ""
-"La chiave del filtro «%1$s» è una query var di WordPress o un parametro "
-"della ricerca: si usa «%2$s»."
+"La chiave del filtro «%1$s» è una query var di WordPress o un parametro della "
+"ricerca: si usa «%2$s»."
 
 #: includes/search.php:105
 msgid "Trails"
@@ -428,9 +622,8 @@ msgid ""
 "Leave empty to use the webapp of the shard and app above (a custom domain "
 "from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
 msgstr ""
-"Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un "
-"dominio proprio da environment.ts, oppure https://<ID app>."
-"<shard>.webmapp.it/)."
+"Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un dominio "
+"proprio da environment.ts, oppure https://<ID app>.<shard>.webmapp.it/)."
 
 #: includes/settings.php:312
 msgid "Detail pages"
@@ -457,11 +650,11 @@ msgstr "Tracce"
 msgid "Address under a page"
 msgstr "Indirizzo sotto una pagina"
 
-#: templates/area-map-card.php:23
+#: templates/area-map-card.php:24
 msgid "Image not available"
 msgstr "Immagine non disponibile"
 
-#: templates/area-map-card.php:33
+#: templates/area-map-card.php:34
 msgid "See the routes of the area"
 msgstr "Vedi i percorsi dell'area"
 
@@ -579,27 +772,27 @@ msgstr "Percorribilità: %s"
 msgid "(updated on %s)"
 msgstr "(aggiornato il %s)"
 
-#: assets/js/map-embed.js:16 assets/js/search.js:980
+#: assets/js/map-embed.js:16 assets/js/search.js:984
 msgid "The map is not available right now. Please try again later."
 msgstr "La mappa non è disponibile in questo momento. Riprova più tardi."
 
-#: assets/js/map-embed.js:34 assets/js/search.js:930
+#: assets/js/map-embed.js:34 assets/js/search.js:934
 msgid "Zoom in on the map"
 msgstr "Ingrandisci la mappa"
 
-#: assets/js/map-embed.js:35 assets/js/search.js:931
+#: assets/js/map-embed.js:35 assets/js/search.js:935
 msgid "Zoom out of the map"
 msgstr "Riduci la mappa"
 
-#: assets/js/map-embed.js:36 assets/js/search.js:932
+#: assets/js/map-embed.js:36 assets/js/search.js:936
 msgid "Show the map full screen"
 msgstr "Mappa a schermo intero"
 
-#: assets/js/map-embed.js:37 assets/js/search.js:933
+#: assets/js/map-embed.js:37 assets/js/search.js:937
 msgid "Exit full screen"
 msgstr "Esci dallo schermo intero"
 
-#: assets/js/map-embed.js:38 assets/js/search.js:935
+#: assets/js/map-embed.js:38 assets/js/search.js:939
 msgid "Map: arrow keys to move it, + and − to zoom in and out"
 msgstr "Mappa: frecce per spostarla, + e − per ingrandire e ridurre"
 
@@ -613,194 +806,194 @@ msgid "Select %s"
 msgstr "Seleziona %s"
 
 #. translators: %s: number and type of results (e.g. 1 trail)
-#: assets/js/search.js:557
+#: assets/js/search.js:561
 msgid "Select %s in this search"
 msgstr "Seleziona %s della ricerca"
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:560
+#: assets/js/search.js:564
 msgid "Select all %s in this search"
 msgstr "Seleziona tutti i %s della ricerca"
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:608
+#: assets/js/search.js:612
 msgid "Download %1$s as %2$s"
 msgstr "Scarica %1$s in %2$s"
 
 #. translators: 1: results ready, 2: number and type of results (e.g. 769 trails)
-#: assets/js/search.js:639
+#: assets/js/search.js:643
 msgid "Preparing the file: %1$s of %2$s"
 msgstr "Preparo il file: %1$s di %2$s"
 
-#: assets/js/search.js:648
+#: assets/js/search.js:652
 msgid "None of the selected results has a route."
 msgstr "Nessuno dei risultati scelti ha un tracciato."
 
 #. translators: 1: number and type of results (e.g. 3 trails), 2: file format (e.g. GPX)
-#: assets/js/search.js:653
+#: assets/js/search.js:657
 msgid "File ready: %1$s as %2$s."
 msgstr "File pronto: %1$s in %2$s."
 
 #. translators: %s: number and type of results (e.g. 2 trails)
-#: assets/js/search.js:656
+#: assets/js/search.js:660
 msgid "Not included because they have no route: %s."
 msgstr "Non inclusi perché senza tracciato: %s."
 
-#: assets/js/search.js:662
+#: assets/js/search.js:666
 msgid "The download did not work. Please try again."
 msgstr "Lo scarico non è riuscito. Riprova."
 
-#: assets/js/search.js:697 assets/js/search.js:1494
+#: assets/js/search.js:701 assets/js/search.js:1498
 msgid "Remove all filters"
 msgstr "Togli tutti i filtri"
 
-#: assets/js/search.js:706
+#: assets/js/search.js:710
 msgid "No results."
 msgstr "Nessun risultato."
 
 #. translators: %s: the searched text
-#: assets/js/search.js:709
+#: assets/js/search.js:713
 msgid "No results for “%s”. Check the spelling or try a shorter text."
 msgstr ""
 "Nessun risultato per «%s». Controlla come è scritto o prova con un testo più "
 "breve."
 
 #. translators: 1: result type (e.g. Trails), 2: number of results
-#: assets/js/search.js:719
+#: assets/js/search.js:723
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
-#: assets/js/search.js:722 assets/js/search.js:778 assets/js/search.js:1033
-#: assets/js/search.js:1037
+#: assets/js/search.js:726 assets/js/search.js:782 assets/js/search.js:1037
+#: assets/js/search.js:1041
 msgid "These results are not available right now. Please try again later."
 msgstr ""
 "Questi risultati non sono disponibili in questo momento. Riprova più tardi."
 
 #. translators: %s: number and type of results (e.g. 42 trails)
-#: assets/js/search.js:731
+#: assets/js/search.js:735
 msgid "See all: %s"
 msgstr "Vedi tutti: %s"
 
-#: assets/js/search.js:860
+#: assets/js/search.js:864
 msgid "Remove from selection"
 msgstr "Togli dalla selezione"
 
-#: assets/js/search.js:860
+#: assets/js/search.js:864
 msgid "Add to selection"
 msgstr "Aggiungi alla selezione"
 
-#: assets/js/search.js:908
+#: assets/js/search.js:912
 msgid "Loading the map"
 msgstr "Carico la mappa"
 
 #. translators: 1: routes loaded so far, 2: routes to load
-#: assets/js/search.js:911
+#: assets/js/search.js:915
 msgid "Loading the routes: %1$s of %2$s"
 msgstr "Carico i tracciati: %1$s di %2$s"
 
-#: assets/js/search.js:934
+#: assets/js/search.js:938
 msgid "Close"
 msgstr "Chiudi"
 
-#: assets/js/search.js:952
+#: assets/js/search.js:956
 msgid "Framed on the area that contains all the results"
 msgstr "Inquadratura sul riquadro che contiene tutti i risultati"
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:956
+#: assets/js/search.js:960
 msgid "%s. The other results are dashed."
 msgstr "%s. Gli altri risultati sono tratteggiati."
 
 #. translators: %s: selected results, e.g. 3 trails selected
-#: assets/js/search.js:959
+#: assets/js/search.js:963
 msgid "Framed on the selection: %s. The other results are dashed."
 msgstr ""
 "Inquadratura sulla selezione: %s. Gli altri risultati sono tratteggiati."
 
 #. translators: %s: number of results, e.g. 1 point of interest
-#: assets/js/search.js:963
+#: assets/js/search.js:967
 msgid "Framed on the results. Out of view: %s."
 msgstr "Inquadratura sui risultati. Fuori dalla vista: %s."
 
 #. translators: %s: number of results, e.g. 3 trails
-#: assets/js/search.js:967
+#: assets/js/search.js:971
 msgid "Not on the map because they have no route: %s."
 msgstr "Non sono sulla mappa perché senza tracciato: %s."
 
 #. translators: %s: number of results, e.g. 3 points of interest
-#: assets/js/search.js:970
+#: assets/js/search.js:974
 msgid "Not on the map because they have no position: %s."
 msgstr "Non sono sulla mappa perché senza posizione: %s."
 
 #. translators: %s: number of hours
-#: assets/js/search.js:1087
+#: assets/js/search.js:1091
 msgid "%s hour"
 msgid_plural "%s hours"
 msgstr[0] "%s ora"
 msgstr[1] "%s ore"
 
 #. translators: %s: number of minutes
-#: assets/js/search.js:1089
+#: assets/js/search.js:1093
 msgid "%s minute"
 msgid_plural "%s minutes"
 msgstr[0] "%s minuto"
 msgstr[1] "%s minuti"
 
 #. translators: 1: hours, 2: minutes (e.g. 1 hour and 30 minutes)
-#: assets/js/search.js:1091
+#: assets/js/search.js:1095
 msgid "%1$s and %2$s"
 msgstr "%1$s e %2$s"
 
 #. translators: 1: lower value, 2: upper value (e.g. 4 km, 10 km)
-#: assets/js/search.js:1101
+#: assets/js/search.js:1105
 msgid "from %1$s to %2$s"
 msgstr "da %1$s a %2$s"
 
 #. translators: %s: upper value (e.g. 10 km)
-#: assets/js/search.js:1105
+#: assets/js/search.js:1109
 msgid "up to %s"
 msgstr "fino a %s"
 
 #. translators: %s: lower value (e.g. 4 km)
-#: assets/js/search.js:1109
+#: assets/js/search.js:1113
 msgid "from %s"
 msgstr "da %s"
 
-#: assets/js/search.js:1173
+#: assets/js/search.js:1177
 msgid "Minimum"
 msgstr "Minimo"
 
-#: assets/js/search.js:1173
+#: assets/js/search.js:1177
 msgid "Maximum"
 msgstr "Massimo"
 
-#: assets/js/search.js:1198
+#: assets/js/search.js:1202
 msgid "No minimum"
 msgstr "Nessun minimo"
 
-#: assets/js/search.js:1200
+#: assets/js/search.js:1204
 msgid "No maximum"
 msgstr "Nessun massimo"
 
-#: assets/js/search.js:1376
+#: assets/js/search.js:1380
 msgid "Show less"
 msgstr "Mostra meno"
 
-#: assets/js/search.js:1376
+#: assets/js/search.js:1380
 msgid "Show more"
 msgstr "Mostra di più"
 
 #. translators: %s: page number
-#: assets/js/search.js:1435
+#: assets/js/search.js:1439
 msgid "Page %s"
 msgstr "Pagina %s"
 
-#: assets/js/search.js:1466
+#: assets/js/search.js:1470
 msgid "Active filters:"
 msgstr "Filtri attivi:"
 
 #. translators: 1: filter name (e.g. Activity), 2: filter value (e.g. Mountain bike)
-#: assets/js/search.js:1476
+#: assets/js/search.js:1480
 msgid "Remove filter %1$s: %2$s"
 msgstr "Togli il filtro %1$s: %2$s"
 

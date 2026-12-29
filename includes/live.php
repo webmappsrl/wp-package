@@ -74,6 +74,7 @@ function wmwp_live_get( string $url, ?array $copy, int $timeout = WMWP_LIVE_TIME
 	$error = '';
 	$wait  = wmwp_live_wait( $host, $timeout, $error );
 	if ( null === $wait ) {
+		wmwp_page_cache_unread( $url, (string) ( $copy['etag'] ?? '' ) );
 		return wmwp_live_response( null, $host, $error );
 	}
 	$start    = microtime( true );
@@ -138,6 +139,7 @@ function wmwp_live_get_many( array $copies, int $timeout = WMWP_LIVE_TIMEOUT ): 
 		$error = '';
 		$wait  = wmwp_live_wait( $host, $timeout, $error );
 		if ( null === $wait ) {
+			wmwp_page_cache_unread( $url, (string) ( $copy['etag'] ?? '' ) );
 			$results[ $url ] = wmwp_live_response( null, $host, $error );
 			continue;
 		}

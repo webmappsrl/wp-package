@@ -22,7 +22,11 @@
   tracce arrivano da `pois.geojson` sul bucket, con la richiesta condizionale e una copia compressa; quella lettura ha
   il timeout del giro delle tracce (10 secondi) anche quando la fa una pagina, fuori dai 3 secondi per host, perché un
   file di 5 MB non sta nel tempo che resta all'host dopo il dettaglio (review interna).
-- **WP-Cron gira solo con le visite.** Con poco traffico (dev, UAT) «ogni quanto» è un minimo, non un ritmo: il
+- **Con la cache delle pagine accesa** (oc:9252) una pagina pronta non legge niente: i suoi dati li controlla la cache, al massimo una
+  volta al minuto, e se uno è cambiato la pagina si ricalcola con le letture di sopra. Il `config.json` nuovo lo rinnova anche una pagina
+  che non lo mostra. Vedi [9252](9252-cache-delle-pagine.md).
+- **WP-Cron gira solo con le visite**, anche quelle a pagine pronte: la cache lo fa partire almeno una volta al minuto
+  (oc:9252). Con poco traffico (dev, UAT) «ogni quanto» è un minimo, non un ritmo: il
   pannello mostra il prossimo giro, e «Aggiorna ora» resta la strada diretta. Il pulsante copia quello che lo shard ha
   già pubblicato: file e indice li scrivono le code dello shard dopo il salvataggio in Nova.
 - **Percorsi da 1 minuto a 24 ore** (oc:9135). Lo scarto delle liste a metà conta i giri: una lista con un tipo sotto

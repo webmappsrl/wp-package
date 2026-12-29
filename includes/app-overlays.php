@@ -268,10 +268,25 @@ function wmwp_app_overlay_state( array $overlays ): array {
  * richiesta alla volta (lucchetto), wmwp_app_overlays_refresh(). Altrove non fa niente.
  */
 function wmwp_app_overlays_sync(): void {
-	if ( null === wmwp_app_config() || ! wmwp_live_allowed() || ! wmwp_live_once( 'overlays' ) ) {
+	$config = wmwp_app_config();
+	if ( null === $config || ! wmwp_live_allowed() ) {
 		return;
 	}
-	wmwp_live_lock( 'wmwp_app_overlays_refresh' );
+	if ( wmwp_live_once( 'overlays' ) ) {
+		wmwp_live_lock( 'wmwp_app_overlays_refresh' );
+	}
+	if ( wmwp_page_cache_is_computing() && wmwp_live_once( 'overlays_sources' ) ) {
+		// La pagina nasce dalle aree salvate, anche quando in questo momento le sta rinnovando un'altra richiesta (oc:9252)
+		$state = (array) get_option( WMWP_APP_OVERLAY_STATE_OPTION, [] );
+		foreach ( array_unique( wmwp_app_overlay_urls( $config ) ) as $url ) {
+			$etag = (string) ( $state[ $url ]['etag'] ?? '' );
+			if ( '' !== $etag ) {
+				wmwp_page_cache_source( wmwp_server_url( $url ), null, $etag );
+			} elseif ( ! isset( $GLOBALS['wmwp_page_cache']['sources'][ wmwp_server_url( $url ) ] ) ) {
+				wmwp_page_cache_unread( $url, '' );
+			}
+		}
+	}
 }
 
 /**

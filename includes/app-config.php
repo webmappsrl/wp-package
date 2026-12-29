@@ -51,10 +51,27 @@ function wmwp_app_config(): ?array {
 	$stored = get_option( WMWP_APP_CONFIG_OPTION, null );
 	$known  = [ $url, wmwp_app_config_legacy_url() ];
 	if ( is_array( $stored ) && in_array( (string) ( $stored['url'] ?? '' ), $known, true ) && is_array( $stored['config'] ?? null ) ) {
+		// La pagina nasce dalla copia, anche quando in questo momento la sta rinnovando un'altra richiesta (oc:9252)
+		wmwp_page_cache_source( wmwp_server_url( (string) $stored['url'] ), $stored['config'], (string) ( $stored['etag'] ?? '' ) );
 		return $stored['config'];
 	}
 	return null;
 }
+
+/**
+ * Ogni pagina legge il config.json all'avvio, per le basi degli indirizzi, ma lo rinnova solo se poi lo usa. Se il controllo della
+ * cache delle pagine ne ha visto uno nuovo lo rinnova anche una pagina che non lo mostra (oc:9252).
+ */
+function wmwp_app_config_follow(): void {
+	if ( ! wmwp_page_cache_is_computing() ) {
+		return;
+	}
+	$stored = get_option( WMWP_APP_CONFIG_OPTION, null );
+	if ( is_array( $stored ) && wmwp_page_cache_is_outdated( wmwp_server_url( (string) ( $stored['url'] ?? '' ) ) ) ) {
+		wmwp_app_config();
+	}
+}
+add_action( 'template_redirect', 'wmwp_app_config_follow', 0 );
 
 /**
  * Rinnovo dalla pagina, una richiesta alla volta: con un config.json nuovo si aggiornano overlay e aree e parte

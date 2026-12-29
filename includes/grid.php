@@ -751,6 +751,7 @@ function wmwp_grid_rendered( ?bool $set = null ): bool {
 
 /** Messaggio al posto della griglia (dati non disponibili): mai tutte le tracce. */
 function wmwp_grid_message( string $type ): string {
+	wmwp_page_cache_skip( 'missing-data' ); // La pagina non diventa una copia della cache (oc:9252)
 	$text = 'pois' === $type ? __( 'Points of interest are not available right now.', 'wp-package' ) : __( 'Trails are not available at the moment.', 'wp-package' );
 	return '<p class="wmwp-grid__message">' . esc_html( $text ) . '</p>';
 }

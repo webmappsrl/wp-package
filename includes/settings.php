@@ -358,6 +358,7 @@ function wmwp_render_settings_page(): void {
 			<?php submit_button(); ?>
 		</form>
 		<?php echo wmwp_data_refresh_forms_html(); // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato ?>
+		<?php echo function_exists( 'wmwp_page_cache_panel_html' ) ? wmwp_page_cache_panel_html() : ''; // phpcs:ignore WordPress.Security.EscapeOutput -- markup già escapato (oc:9252) ?>
 	</div>
 	<?php
 }

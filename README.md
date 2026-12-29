@@ -57,7 +57,8 @@ suo).
 
 - **`config.json`**: `<awsApi>/<app>/config.json`. Quando è nuovo, nella stessa richiesta si controllano gli overlay e
   il plugin lancia l'azione `wmwp_data_config_refreshed`: un tema che rinnova dati legati alla configurazione si
-  aggancia solo a quella. La copia della 0.11.0, presa dall'API dello shard, vale finché non arriva quella da AWS.
+  aggancia solo a quella. Con la cache delle pagine accesa, se il controllo ne vede uno nuovo lo rinnova anche una pagina che non lo
+  mostra (`wmwp_app_config_follow()`, oc:9252). La copia della 0.11.0, presa dall'API dello shard, vale finché non arriva quella da AWS.
 - **Overlay**: i geojson indicati nel `config.json`, chiesti tutti insieme in parallelo (`wmwp_live_get_many()`, con
   gli argomenti, i filtri e il blocco di `WP_HTTP_BLOCK_EXTERNAL` di `wp_remote_get()`): la pagina aspetta il più
   lento, non la somma. I validatori stanno in
@@ -78,6 +79,122 @@ suo).
 Come lo scarto delle liste a metà si comporta con i giri brevi e perché config, overlay, icone e dettagli non hanno più
 una riga:
 [docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md](docs/knowledge/9076-aggiornamento-dei-dati-dello-shard.md).
+
+## Cache delle pagine
+
+La prima visita calcola la pagina e la salva in un file; le successive ricevono il file, senza avviare WordPress (oc:9252). Quando
+qualcosa cambia nel sito o nello shard la pagina si ricalcola da sola. Nasce spenta: si accende in **Impostazioni → WP Package**,
+riquadro «Cache delle pagine», solo per chi ha `manage_options`.
+
+**Cosa serve.** `define( 'WP_CACHE', true );` in `wp-config.php`, prima della riga che carica `wp-settings.php`; le estensioni PHP
+`curl` e `zlib`; `wp-content` scrivibile. Non funziona con una rete di siti, con una object cache persistente o se un altro plugin
+usa già `wp-content/advanced-cache.php`: il pannello dice quale delle cose manca. Se uno di questi impedimenti arriva a cache accesa,
+la prima pagina calcolata da WordPress toglie le copie.
+
+**File.** Accesa, ci sono `wp-content/advanced-cache.php` e la cartella `wp-content/cache/wp-package-pages` (costante
+`WMWP_PAGE_CACHE_DIR` per cambiarla). Il plugin vi mette un `.htaccess` che la chiude al web; con un server che non legge i
+`.htaccess` va chiusa a mano. Spegnendo la cache o disattivando il plugin spariscono tutti e due. Se il plugin viene tolto o
+riportato a una versione senza cache, `advanced-cache.php` rimasto lì non fa niente. Se WordPress non carica il plugin anche se i suoi
+file ci sono (disattivato durante un aggiornamento o dal database), la prima pagina calcolata toglie la cache. Un errore nel codice
+della cache, o un suo file che manca, finisce nel log e il sito continua senza cache; fa eccezione `page-cache-api.php`, che è parte del
+plugin.
+
+**Dopo un rilascio.** PHP deve controllare la data dei file (`opcache.validate_timestamps`, acceso di base). Se è spento, dopo ogni
+rilascio si riavvia PHP e poi si svuota la cache.
+
+**Quando una copia non vale più.**
+
+- WordPress scrive nel database qualcosa da cui nascono le pagine: contenuti, termini, menu, traduzioni, impostazioni lette da una
+  pagina o caricate a ogni visita. Lo vede il filtro `query`, quindi vale da qualunque codice arrivi la modifica. Tutte le copie
+  si rifanno alla visita dopo. Non contano gli accessi, i dati temporanei, i salvataggi automatici e una bozza che resta bozza (se
+  ha già un indirizzo contano quello e il titolo, che possono stare nelle pagine figlie e nei menu).
+- Qualcuno scrive nel database senza passare da WordPress (client MySQL, dump): entro un minuto.
+- Cambia un dato dello shard usato da quella pagina: entro un minuto, con una richiesta condizionale. Se lo shard non risponde la
+  copia resta; una visita al minuto aspetta al massimo 2 secondi, le altre usano la copia. Con uno shard lento, e tante pagine diverse
+  chieste insieme, un controllo può slittare alla visita dopo.
+- Cambia un file del tema, di questo plugin o delle traduzioni: entro un minuto. Conta la data del file, non il numero di versione.
+  Degli altri plugin si guardano solo i file `.php` nella loro cartella principale, che un aggiornamento riscrive sempre: dopo aver
+  copiato a mano un file più interno si svuota la cache.
+- Passa la mezzanotte del sito, o scade un dato temporaneo di cui il plugin non conosce la fonte.
+
+**Cosa risponde.** Ogni pagina ha un'intestazione che dice com'è andata.
+
+| `X-WMWP-Cache` | Significato |
+|---|---|
+| `hit` | arriva dalla copia |
+| `miss` | calcolata adesso; `X-WMWP-Cache-Saved` vale `yes`, o `no` con il motivo |
+| `bypass; logged-in` | chi la chiede è collegato, ha scritto un commento o ha la password di un contenuto |
+| `bypass; parameter` | nell'indirizzo c'è un parametro che nessuno ha dichiarato |
+| `bypass; method`, `host`, `path`, `not-a-page`, `head`, `lock` | invio di un modulo, altro host, indirizzo strano, file o servizio di WordPress, richiesta `HEAD` senza copia, cartella non scrivibile |
+| `bypass; check-failed` | una cartella del sito o il database non si leggono: le copie non si usano finché dura, e si riprova ogni 5 secondi (ogni minuto se il controllo stesso è lento) |
+
+| `X-WMWP-Cache-Saved: no; …` | Perché la pagina non si salva |
+|---|---|
+| `missing-data` | lo shard non ha dato un dato e il sito non ne ha una copia |
+| `stale-copy` | scheda di una traccia o di un POI fatta con la copia vecchia |
+| `shard-write` | la pagina scrive nello shard |
+| `cookie`, `no-store`, `status-<n>` | la risposta mette un cookie, chiede di non essere conservata (`Cache-Control` o la costante `DONOTCACHEPAGE`), o non è un 200 |
+| `nonce`, `visitor-address`, `logged-in` | nell'HTML c'è un nonce o l'indirizzo di rete di chi visita, o la pagina è di chi è collegato |
+| `incomplete`, `too-short` | la pagina si è interrotta prima della fine |
+| `credentials` | la pagina chiede un dato con una chiave (`Authorization`): il controllo non potrebbe chiederlo |
+| `source-changed` | un dato dello shard è cambiato mentre la pagina si calcolava |
+| `new-code` | i file del sito sono cambiati da pochi secondi: PHP può usare ancora quelli di prima |
+| `option-changed` | un'impostazione è cambiata mentre la pagina la leggeva per la prima volta |
+| `check-failed`, `disk`, `off` | un controllo o la scrittura non riescono per un problema del server, o la cache è stata spenta nel frattempo |
+
+**Con cosa si calcola una pagina.** Con ciò che è uguale per tutti: l'indirizzo ripulito, nessun cookie, un solo user agent. Quindi in
+una pagina salvata `wp_is_mobile()` è sempre falso: un tema che dà ai telefoni un HTML diverso non può usarla, mentre CSS e JavaScript
+funzionano come sempre. Restano l'indirizzo di chi visita (`REMOTE_ADDR`, `X-Forwarded-For`, `X-Real-IP`, `CF-Connecting-IP`), per i
+plugin che limitano le visite; se finisce nell'HTML la pagina non si salva. I parametri delle campagne (`utm_…`, `fbclid`…) non
+arrivano alla pagina, ma un redirect del sito li porta con sé.
+
+**Vedere il sito come un visitatore.** Chi è collegato non riceve mai le copie: per controllare si usa una finestra in incognito.
+
+**Fermarla quando il pannello non si apre.** `wp wmwp page-cache off`, oppure un file vuoto `off` in
+`wp-content/cache/wp-package-pages`: vale dalla richiesta dopo, e toglierlo la fa ripartire. Prima di tornare a una versione del plugin
+senza cache conviene spegnerla.
+
+**Spazio.** Al massimo 1 GB, poi si tolgono le copie più vecchie; la pulizia gira ogni 5 minuti con WP-Cron. Le pagine pronte fanno
+partire WP-Cron almeno una volta al minuto, quindi i lavori programmati non si fermano.
+
+Perché è fatta così, e cosa va dichiarato quando il sito tiene una sua copia di un dato:
+[docs/knowledge/9252-cache-delle-pagine.md](docs/knowledge/9252-cache-delle-pagine.md).
+
+### Cosa dichiara il tema
+
+Il plugin conosce i parametri della ricerca e i filtri delle sue source. Il resto lo aggiunge il tema con il filtro
+**`wmwp_page_cache_config`** (`$config`). Con un parametro che nessuno dichiara la pagina si calcola sempre: funziona, ma senza cache.
+
+| Chiave | Valore |
+|---|---|
+| `list` | parametri con un elenco di valori separati da virgole: l'ordine non conta |
+| `text` | parametri con un testo o un intervallo: valgono come sono scritti |
+| `ignore` | parametri che il sito non legge più: la pagina è la stessa di quella senza |
+| `ignore_on` | parametri che solo alcune pagine non leggono più: nome del parametro => elenco dei percorsi con cui cominciano (`'tag' => [ '/news/' ]`); la home non si può indicare |
+| `ignored_options` | impostazioni di servizio che cambiano di continuo senza cambiare le pagine; ci sono già le date e gli esiti dei giri di aggiornamento del plugin |
+| `tracked_transients` | dati temporanei di cui il tema dichiara la fonte: la loro scadenza non conta |
+| `known_transients` | dati temporanei usati da tutte le pagine: svuotano solo se riscritti con un altro valore, e la prima volta dopo l'accensione |
+| `strip` | espressioni regolari delle righe da togliere dalla copia, perché valgono per una visita sola |
+| `hosts`, `shard_hosts`, `code_paths`, `cookies` | host del sito e dello shard, cartelle dei file da controllare, nomi dei cookie di accesso |
+| `max_bytes`, `check` | spazio massimo e secondi fra due controlli (60) |
+
+Funzioni per un tema che legge lo shard da sé:
+
+- `wmwp_page_cache_facet_params( $facets )`: parametri di un elenco di faccette, `{ list, text }` (i cursori sono testi).
+- `wmwp_page_cache_source( $url, $data, $etag = '' )`: la pagina nasce da questo dato. Le richieste allo shard fatte con le funzioni
+  di WordPress si dichiarano da sole: serve quando il dato viene da una copia del tema.
+- `wmwp_page_cache_unread( $url, $etag )`: lo shard non ha dato questo dato. Con l'ETag della copia usata al suo posto la pagina si
+  salva e si ricalcola appena il dato è diverso; senza copia non si salva.
+- `wmwp_page_cache_skip( $why )`: la pagina non si salva, per esempio perché manca un dato.
+- `wmwp_page_cache_depends_on_option( $name )`: la pagina dipende da un'impostazione che non legge. Serve quando il tema legge un
+  riassunto che sta fra le `ignored_options`: i conteggi delle tracce, per esempio, seguono la copia delle tracce.
+- `wmwp_page_cache_source_state( $url )`: ultima impronta vista dal controllo, da confrontare con
+  `wmwp_page_cache_data_print( $data )` per rileggere una copia che non è più attuale.
+- `wmwp_page_cache_is_outdated( $url )`: la pagina usa una copia di quel dato più vecchia di quella vista dal controllo. Chi tiene la
+  copia la rinnova, altrimenti la pagina si ricalcola a ogni visita.
+- `wmwp_page_cache_is_computing()`: vero mentre si calcola una pagina da salvare.
+
+Stanno in `includes/page-cache-api.php`, quindi ci sono anche a cache spenta o rotta: in quel caso le dichiarazioni non fanno niente.
 
 ## Ricerca
 
@@ -533,6 +650,8 @@ un gruppo), **`wmwp_poi_selections`** (selezioni di POI, con `pinned`), **`wmwp_
 `pois.geojson` che la copia conserva). Azione **`wmwp_app_overlays_saved`** (`$overlays`, `$changed`), dopo il
 salvataggio degli overlay del `config.json`.
 
+Cache delle pagine (oc:9252): **`wmwp_page_cache_config`**, vedi «Cosa dichiara il tema».
+
 ### JavaScript
 
 `window.wmWpSearch.registerSource( id, { search( query, signal ) } )`, da chiamare prima di
@@ -660,6 +779,9 @@ il suffisso (oc:8983).
 `wp wmwp tracks-copy load <file>` riempie la copia delle tracce delle griglie da una risposta salvata dell'API
 Elasticsearch (per provare in locale con i dati di un altro ambiente), `wp wmwp tracks-copy refresh` la ricarica dallo
 shard collegato con un rebuild dell'indice; il rebuild orario la riscrive comunque (oc:9003).
+
+`wp wmwp page-cache on|off|clear|status` accende, spegne, svuota la cache delle pagine e ne mostra lo stato (`--format=json` per uno
+script): gli stessi pulsanti del pannello, vedi «Cache delle pagine» (oc:9252).
 
 ## Mappa
 
@@ -923,6 +1045,11 @@ delle aree (righe e pannello, indirizzi e risposte, meta, lingue e sitemap; oc:9
 `area-pages-fixture.php`, che usa anche `grid-render.php` per la griglia fissata su un'area: girano sul sito vero,
 creano una pagina base di prova e scrivono le option di `config.json`, overlay e copia delle tracce, e alla fine (anche
 con un errore) cancellano la pagina e rimettono le option com'erano.
+`page-cache-request.php` (richiesta e chiave), `page-cache-store.php` (copie, scadenze, pulizia, controllo dei file e del database),
+`page-cache-watch.php` (cosa svuota), `page-cache-sources.php` (dati dello shard), `page-cache-http.php` (pagine vere e finte dalla
+copia) e `page-cache-panel.php` (interruttore, riquadro, comando) provano la cache delle pagine (oc:9252). Gli ultimi tre fanno richieste
+vere al sito e misurano dei tempi: vanno lanciati uno alla volta. `page-cache-http.php` e `page-cache-panel.php` chiedono `WP_CACHE` in
+`wp-config.php`.
 I test che toccano l'indice (`detail-aws`, `detail-base`, `detail-cache`, `detail-history`, `detail-index`, `detail-legacy`,
 `detail-render`, `detail-route`, `detail-seo`, `detail-sitemap` e `search-pois.php`) girano sul sito vero e includono
 `history-sandbox.php`, che fa usare allo storico una tabella di prova cancellata alla fine, anche se il test si

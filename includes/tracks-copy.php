@@ -226,6 +226,8 @@ function wmwp_tracks_counts_build( array $copy, array $rules ): array {
  * @return array<string, mixed>|null
  */
 function wmwp_tracks_counts(): ?array {
+	// Per la cache delle pagine conta la copia, non i conteggi: dentro hanno la data dell'ultimo giro (oc:9252)
+	wmwp_page_cache_depends_on_option( WMWP_TRACKS_COPY_OPTION );
 	// Prima l'option piccola: la copia (più di 1 MB) si legge solo se i conteggi mancano o non hanno una regola che il
 	// tema dichiara adesso (tema aggiornato dopo l'ultima copia)
 	$counts = get_option( WMWP_TRACKS_COUNTS_OPTION, null );
