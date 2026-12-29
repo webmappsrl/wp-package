@@ -13,6 +13,7 @@ class FakeElement {
     this.parentNode = null;
     this.listeners = {};
     this.textContent = '';
+    this.innerHTML = '';
     this.hidden = false;
     // Immagine già caricata senza errori, se il test non dice altro
     this.complete = true;

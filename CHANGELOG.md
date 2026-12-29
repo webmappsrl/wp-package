@@ -3,6 +3,23 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.16.1 — 2026-12-29
+
+### Corretto
+- Descrizione delle aree scritta con l'editor del catasto (oc:9257): la card della mappa mostrava i tag HTML come testo e la
+  pagina dell'area perdeva la formattazione. Ora grassetti, corsivi, elenchi e titoli si vedono; colori, sfondi e caratteri
+  incollati con il testo si tolgono, come ogni codice eseguibile.
+- Un testo vuoto dell'editor (`<p></p>`) vale come mancante: si vede l'italiano, con il suo `lang` (oc:9257).
+
+### Aggiunto
+- `wmwp_rich_text()`, `wmwp_rich_text_preview()`, `wmwp_rich_text_plain()` e `wmwp_rich_text_pick()` per i testi scritti con
+  l'editor del catasto, e `description_html` nei dati delle aree (oc:9257). `description` resta testo semplice.
+
+### Cambiato
+- Template `area-map.php` e `area-map-card.php` alla v4: la descrizione della card è un `div` con dentro l'HTML. Un
+  override del tema alla v3 va riallineato: con il solo `area-map.php` vecchio la descrizione è formattata all'apertura e
+  diventa testo semplice quando si sceglie un'area (oc:9257).
+
 ## 0.16.0 — 2026-12-28
 
 ### Aggiunto

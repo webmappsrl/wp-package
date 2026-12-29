@@ -1,7 +1,7 @@
 /**
  * Mappa delle aree di un overlay (oc:9005): scelta di un'area con clic, Invio o Spazio, mai al passaggio del mouse.
- * Aggiorna `aria-pressed` delle aree, la card e il messaggio di stato, sempre con `textContent`: i testi vengono dai
- * layer dello shard e non sono HTML fidato. I testi tradotti (numero di percorsi, messaggio di stato) arrivano già
+ * Aggiorna `aria-pressed` delle aree, la card e il messaggio di stato, con `textContent`: i testi vengono dai layer dello
+ * shard e non sono HTML fidato. Solo la descrizione è HTML, già pulito dal server (`description_html`, oc:9257). I testi tradotti (numero di percorsi, messaggio di stato) arrivano già
  * pronti dal server, nei dati JSON della mappa.
  */
 ( function () {
@@ -42,6 +42,16 @@
 				}
 			}
 		}
+		// Un template del tema più vecchio mette nei dati la sola `description`, che resta testo
+		function setDescription( item ) {
+			var el = field( 'description' );
+			if ( 'string' !== typeof item.description_html ) {
+				setText( 'description', item.description || '', item.description_lang );
+			} else if ( el ) {
+				el.innerHTML = item.description_html;
+				setLang( el, item.description_lang );
+			}
+		}
 		var image = field( 'image' );
 		var credits = card.querySelector( '.wmwp-credits' );
 		// L'originale non si carica (oc:9190): la card torna alla miniatura 400×200 di `data-wmwp-fallback`
@@ -72,7 +82,7 @@
 			setText( 'number', item.number );
 			setText( 'word', item.word );
 			setText( 'detail', item.detail );
-			setText( 'description', item.description, item.description_lang );
+			setDescription( item );
 			if ( image ) {
 				// La riserva prima di `src`: se l'originale fallisce subito, l'errore trova già quella giusta
 				if ( item.image && item.fallback ) {

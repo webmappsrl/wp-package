@@ -14,10 +14,10 @@ const DATA = {
   3: { title: 'Ovest', number: '5', word: 'percorsi', detail: '', description: 'Costa', status: 'Ovest, 5 percorsi', link: '/carte/ovest/', image: THUMB, fallback: null, alt: '', alt_lang: null, author: null, credits: 'Solo ente' },
 };
 
-function page(imageState = {}) {
+function page(imageState = {}, areaData = DATA) {
   const document = new FakeDocument();
   const data = el({ class: 'wmwp-area-map__data' });
-  data.textContent = JSON.stringify(DATA);
+  data.textContent = JSON.stringify(areaData);
   const image = el({ class: 'wmwp-area-map__card-image', 'data-wmwp-area-card': 'image', src: ORIGINAL, 'data-wmwp-fallback': THUMB, alt: 'Il lago' });
   Object.assign(image, imageState);
   const field = (name) => el({ 'data-wmwp-area-card': name });
@@ -105,4 +105,29 @@ test('Spazio sceglie l\'area, un altro tasto no', () => {
   assert.equal(event.defaultPrevented, true);
   assert.equal(areas[2].getAttribute('aria-pressed'), 'true');
   assert.equal(status.textContent, 'Ovest, 5 percorsi');
+});
+
+// oc:9257: la descrizione arriva già pulita dal server, con la formattazione dell'editor
+test('la descrizione di un\'area tiene grassetti ed elenchi, e sparisce con un\'area che non ne ha', () => {
+  const html = '<p>Monti <strong>alti</strong></p><ul><li>uno</li></ul>';
+  const { areas, card } = page({}, {
+    1: { ...DATA[1], description: undefined, description_html: html, description_lang: 'it' },
+    2: { ...DATA[2], description: undefined, description_html: '', description_lang: null },
+    3: DATA[3],
+  });
+  const field = card.querySelector('[data-wmwp-area-card="description"]');
+  areas[0].dispatch('click');
+  assert.equal(field.innerHTML, html);
+  assert.equal(field.getAttribute('lang'), 'it');
+  areas[1].dispatch('click');
+  assert.equal(field.innerHTML, '');
+  assert.equal(field.hasAttribute('lang'), false);
+});
+
+test('dati di un template del tema più vecchio, con la sola `description`: esce come testo', () => {
+  const { areas, card } = page({}, { ...DATA, 1: { ...DATA[1], description: 'Monti <b>alti</b>' } });
+  const field = card.querySelector('[data-wmwp-area-card="description"]');
+  areas[0].dispatch('click');
+  assert.equal(field.textContent, 'Monti <b>alti</b>');
+  assert.equal(field.innerHTML, '');
 });

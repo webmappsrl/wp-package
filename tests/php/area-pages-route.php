@@ -66,6 +66,19 @@ $check( $area_url === wmwp_area_url_for( $url, 11, 'it' ) && '' === wmwp_area_ur
 $area = wmwp_area_build( $row, 11, 'it' );
 $check( 'area' === $area['type'] && 11 === $area['id'] && 'Sarcidano' === $area['name'] && 13 === $area['count'], 'dati dell\'area: ' . wp_json_encode( $area ) );
 $check( 'Altopiani calcarei...' === $area['description'] && null === $area['description_lang'], 'descrizione senza tag' );
+$check( '<p>Altopiani <b>calcarei</b>...</p>' === ( $area['description_html'] ?? null ), 'descrizione formattata (oc:9257): ' . wp_json_encode( $area['description_html'] ?? null ) );
+// oc:9257: testo inglese cancellato in Nova (`<p></p>`) → italiano con la sua lingua; colori incollati via, titoli e link restano
+$rich_config = $config_before = get_option( WMWP_APP_CONFIG_OPTION );
+$rich_config['config']['MAP']['layers'][0]['description'] = [ 'en' => '<p></p>', 'it' => '<h2>Storia</h2><p><span style="color: #fff">Vai <a href="https://x.test">qui</a></span></p>' ];
+update_option( WMWP_APP_CONFIG_OPTION, $rich_config, false );
+$rich_area = wmwp_area_build( $row, 11, 'en' );
+$rich_config['config']['MAP']['layers'][0]['description'] = [ 'it' => '<p></p>' ];
+update_option( WMWP_APP_CONFIG_OPTION, $rich_config, false );
+$none_area = wmwp_area_build( $row, 11, 'it' );
+update_option( WMWP_APP_CONFIG_OPTION, $config_before, false );
+$check( 'it' === $rich_area['description_lang'] && 'Storia Vai qui' === $rich_area['description'], 'inglese vuoto: testo italiano semplice, con gli spazi fra i blocchi: ' . $rich_area['description'] );
+$check( '<h2>Storia</h2><p><span>Vai <a href="https://x.test">qui</a></span></p>' === ( $rich_area['description_html'] ?? null ), 'descrizione completa senza colori: ' . wp_json_encode( $rich_area['description_html'] ?? null ) );
+$check( '' === $none_area['description'] && '' === ( $none_area['description_html'] ?? null ) && null === $none_area['description_lang'], 'nessuna descrizione: vuota nelle due forme' );
 $check( 'https://shard.test/media/9/conversions/feature-image-11-ab-thumbnail_1440_500.jpg' === ( $area['photo']['large'] ?? '' ), 'foto per la testata: ' . wp_json_encode( $area['photo'] ) );
 $check( $media['original_url'] === ( $area['photo']['url'] ?? '' ) && str_ends_with( (string) ( $area['photo']['thumbnail'] ?? '' ), 'thumbnail_400_200.jpg' ), 'foto intera e miniatura' );
 $check( get_permalink( $pages['base'] ) === $area['page_url'] && $pages['base'] === $area['page'] && $url === $area['overlay'] && 'Aree geografiche' === $area['overlay_label'], 'pagina base e overlay' );

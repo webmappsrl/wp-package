@@ -3,7 +3,8 @@
  * Test (oc:9005): mappa delle aree di un overlay. wmwp_area_map() disegna le aree dai path preparati al rinnovo, in
  * ordine geografico, come pulsanti con lo stato «premuto» (la prima premuta), con la card dell'area scelta, la legenda
  * delle fasce del tema (filter `wmwp_area_map_config`) e l'elenco in un <details>; un'area con 0 percorsi non ha link;
- * i testi del layer escono come testo, con `lang` quando sono nella lingua di ripiego; senza copia delle tracce niente
+ * i testi del layer escono come testo, tranne la descrizione, che tiene la formattazione dell'editor (oc:9257), con
+ * `lang` quando sono nella lingua di ripiego; senza copia delle tracce niente
  * numeri; un overlay chiesto che non c'è più lascia il posto al primo con aree, con una riga di log.
  * Fixture: tests/fixtures/overlay-shared-border.geojson.
  * Si lancia con: wp eval-file tests/php/area-map-render.php
@@ -86,7 +87,8 @@ update_option(
 					[
 						'id'            => 1,
 						'title'         => [ 'it' => 'Nord', 'en' => 'North' ],
-						'description'   => [ 'it' => 'Monti <b>alti</b>' ],
+						// oc:9257: il testo inglese cancellato in Nova resta `<p></p>`: vale come mancante
+						'description'   => [ 'it' => '<p><span style="color: #fff">Monti <b>alti</b> &amp; <a href="https://site.test">laghi</a></span></p>', 'en' => '<p></p>' ],
 						'feature_image' => 'https://img.test/media/305741/conversions/Fiume-presso-località-Esempio,-Area_Autore-thumbnail_400_200.jpg',
 						'media'         => [
 							[
@@ -161,8 +163,10 @@ $check( false !== strpos( $html, 'Skip the areas map' ), 'link per saltare la ma
 $check( false !== strpos( $html, 'role="status"' ), 'messaggio di stato' );
 $check( false !== strpos( $html, '1 or more' ), 'legenda delle fasce' );
 $check( false !== strpos( $html, 'https://site.test/search/?layer=1' ), 'link ai percorsi della prima area' );
-$check( false !== strpos( $html, 'Monti &lt;b&gt;alti&lt;/b&gt;' ) && false === strpos( $html, 'Monti <b>' ), 'descrizione come testo' );
-$check( 1 === preg_match( '/lang="it"[^>]*>Monti/', $html ), 'descrizione italiana su pagina inglese con lang="it"' );
+// oc:9257: descrizione con la formattazione dell'editor, senza colori né link, all'apertura e nei dati del JS
+$check( 1 === preg_match( '#<div class="wmwp-area-map__card-description"><div data-wmwp-area-card="description" lang="it"><p>Monti <b>alti</b> &amp; laghi</p></div></div>#', $html ), 'descrizione formattata, italiana su pagina inglese con lang="it"' );
+$check( '<p>Monti <b>alti</b> &amp; laghi</p>' === ( $data_json[1]['description_html'] ?? '' ) && 'it' === ( $data_json[1]['description_lang'] ?? '' ) && ! array_key_exists( 'description', $data_json[1] ?? [] ), 'descrizione formattata nei dati del JS: ' . wp_json_encode( $data_json[1]['description_html'] ?? null ) );
+$check( '<p>Pianura</p>' === ( $data_json[2]['description_html'] ?? '' ), 'descrizione senza tag: un paragrafo' );
 
 // Numeri dentro le aree (decorativi: nome e numero sono nel pulsante), legenda con l'area scelta
 $check( false !== strpos( $html, '<g class="wmwp-area-map__numbers" aria-hidden="true">' ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">2</text>#', $html ) && 1 === preg_match( '#<text x="-?\d+" y="-?\d+">0</text>#', $html ), 'numero di percorsi dentro ogni area' );

@@ -496,7 +496,8 @@ function wmwp_area_photo( array $layer, string $lang = '' ): ?array {
 /**
  * Dati della pagina di un'area per il template: `type` ('area'), `id` (layer id), `lang`, `path`, `url`, `urls`
  * (lingua → URL), `name` e `description` nella lingua (testo senza tag) con `name_lang` e `description_lang` (lingua
- * del testo quando è di ripiego, se no null), `photo` (wmwp_area_photo()), `count` (percorsi, null senza copia delle
+ * del testo quando è di ripiego, se no null), `description_html` (la descrizione con la formattazione dell'editor, già
+ * pulita da wmwp_rich_text(), oc:9257), `photo` (wmwp_area_photo()), `count` (percorsi, null senza copia delle
  * tracce), `page` e `page_url` (pagina base nella lingua), `overlay` e `overlay_label`.
  *
  * @return array<string, mixed>
@@ -506,7 +507,7 @@ function wmwp_area_build( array $row, int $layer_id, string $lang ): array {
 	$labels      = array_column( (array) ( $overlay['areas'] ?? [] ), null, 'layer_id' );
 	$layer       = wmwp_app_layers_by_id( (array) wmwp_app_config() )[ $layer_id ] ?? [];
 	$title       = wmwp_app_label( $layer['title'] ?? $layer['name'] ?? [], $lang );
-	$description = wmwp_app_label( $layer['description'] ?? [], $lang );
+	$description = wmwp_rich_text_pick( $layer['description'] ?? [], $lang );
 	$counts      = wmwp_tracks_counts();
 	$page        = wmwp_area_page_in( $row, $lang );
 	$url         = wmwp_area_url( $row, $layer_id, $lang );
@@ -519,7 +520,8 @@ function wmwp_area_build( array $row, int $layer_id, string $lang ): array {
 		'urls'             => wmwp_area_urls( $row, $layer_id ),
 		'name'             => '' !== $title['text'] ? $title['text'] : (string) ( $labels[ $layer_id ]['label'] ?? $layer_id ),
 		'name_lang'        => '' !== $title['text'] ? $title['lang'] : ( $labels[ $layer_id ]['label_lang'] ?? null ),
-		'description'      => trim( wp_strip_all_tags( $description['text'] ) ),
+		'description'      => wmwp_rich_text_plain( $description['text'] ),
+		'description_html' => wmwp_rich_text( $description['text'] ),
 		'description_lang' => $description['lang'],
 		'photo'            => wmwp_area_photo( $layer, $lang ),
 		'count'            => null === $counts ? null : (int) ( $counts['layers'][ $layer_id ] ?? 0 ),
