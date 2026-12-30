@@ -3,6 +3,13 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.17.1 — 2026-12-30
+
+### Corretto
+- Filtri della ricerca e delle griglie (oc:9266): aprire un filtro, «Mostra di più», scegliere una voce o muovere un cursore
+  non ridisegna più il filtro in uso, che si aggiorna sul posto. Prima l'elemento premuto veniva sostituito e VoiceOver
+  ripartiva dalla cima della pagina. L'aspetto non cambia.
+
 ## 0.17.0 — 2026-12-30
 
 ### Aggiunto
