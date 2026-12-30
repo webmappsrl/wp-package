@@ -243,25 +243,78 @@ function wmwp_page_cache_renew(): bool {
 	return wmwp_page_cache_write( $file, bin2hex( random_bytes( 8 ) ) ) || @unlink( $file ) || ! file_exists( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 }
 
-/** Svuota la cache e ricorda quando e perché, per il riquadro del pannello. Falso se non ci riesce. */
+// Svuotamenti dopo i quali non si mostra più nessuna copia di prima: chiesti da qualcuno, o dopo un tempo in cui nessuno seguiva le modifiche
+const WMWP_PAGE_CACHE_HIDING = [ 'start', 'button', 'command' ];
+// Quanti svuotamenti si ricordano
+const WMWP_PAGE_CACHE_CLEARS_MAX = 100;
+
+/** Segno che ogni copia porta con sé: quando cambia, le copie di prima non si mostrano più a nessuno. '' se non si è potuto scrivere. */
+function wmwp_page_cache_hide_mark(): string {
+	return (string) @file_get_contents( wmwp_page_cache_dir() . '/hide' ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+}
+
+/** Le copie di prima non si mostrano più, nemmeno mentre si calcolano quelle nuove. */
+function wmwp_page_cache_hide(): void {
+	$file = wmwp_page_cache_dir() . '/hide';
+	wmwp_page_cache_write( $file, bin2hex( random_bytes( 8 ) ) ) || @unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+}
+
+/** Svuota la cache e ricorda quando e perché, con gli svuotamenti di prima, per il riquadro del pannello. Falso se non ci riesce. */
 function wmwp_page_cache_clear( string $why ): bool {
-	$done  = wmwp_page_cache_renew();
+	if ( in_array( $why, WMWP_PAGE_CACHE_HIDING, true ) ) {
+		wmwp_page_cache_hide();
+	}
+	if ( isset( $GLOBALS['wmwp_page_cache'] ) ) {
+		$GLOBALS['wmwp_page_cache']['cleared'] = true;
+	}
+	$done = wmwp_page_cache_renew();
+	// Il lucchetto serve solo a non perdere voci quando due richieste svuotano insieme: senza, lo storico si scrive lo stesso
+	$lock = wmwp_page_cache_lock( 'cleared' );
+	if ( null !== $lock ) {
+		flock( $lock, LOCK_EX );
+	}
 	$file  = wmwp_page_cache_dir() . '/cleared.json';
 	$last  = wmwp_page_cache_read_json( $file );
 	$day   = wmwp_page_cache_day();
 	$today = ( $last['day'] ?? '' ) === $day ? (int) ( $last['today'] ?? 0 ) : 0;
+	$now   = time();
+	$older = array_map( fn( array $clear ): array => [ $clear['at'], $clear['why'] ], array_slice( wmwp_page_cache_clears(), 0, WMWP_PAGE_CACHE_CLEARS_MAX - 1 ) );
 	wmwp_page_cache_write(
 		$file,
 		(string) json_encode(
 			[
-				'at'    => time(),
-				'why'   => $why,
-				'day'   => $day,
-				'today' => $today + 1,
-			]
+				'at'     => $now,
+				'why'    => $why,
+				'day'    => $day,
+				'today'  => $today + 1,
+				'recent' => array_merge( [ [ $now, $why ] ], $older ),
+			],
+			JSON_INVALID_UTF8_SUBSTITUTE
 		)
 	);
+	if ( null !== $lock ) {
+		flock( $lock, LOCK_UN );
+	}
 	return $done;
+}
+
+/**
+ * Ultimi svuotamenti dal più recente, WMWP_PAGE_CACHE_CLEARS_MAX al massimo.
+ *
+ * @return list<array{at: int, why: string}>
+ */
+function wmwp_page_cache_clears(): array {
+	$clears = [];
+	$recent = wmwp_page_cache_read_json( wmwp_page_cache_dir() . '/cleared.json' )['recent'] ?? [];
+	foreach ( is_array( $recent ) ? $recent : [] as $clear ) {
+		if ( is_array( $clear ) && isset( $clear[0], $clear[1] ) && is_int( $clear[0] ) && is_string( $clear[1] ) ) {
+			$clears[] = [
+				'at'  => $clear[0],
+				'why' => $clear[1],
+			];
+		}
+	}
+	return $clears;
 }
 
 /** Giorno di oggi nel fuso del sito. */
@@ -457,19 +510,27 @@ function wmwp_page_cache_cutoff(): int {
 /**
  * Salva una copia: una riga JSON con i dati per controllarla, poi l'HTML compresso.
  *
- * @param array<string, mixed> $meta `gen`, `db`, `code`, `saved_at`, `day`, `expires_at` (0 = nessuna), `sources`, `uri`,
+ * @param array<string, mixed> $meta `gen`, `hide`, `db`, `code`, `saved_at`, `day`, `expires_at` (0 = nessuna), `sources`, `uri`,
  *                                   `headers`, `refused` (perché la pagina non si può salvare, '' se si può).
  */
 function wmwp_page_cache_save( string $key, array $meta, string $html ): bool {
+	$file = wmwp_page_cache_file( $key );
 	if ( '' !== ( $meta['refused'] ?? '' ) ) {
-		return wmwp_page_cache_write( wmwp_page_cache_file( $key ) . WMWP_PAGE_CACHE_REFUSED_SUFFIX, json_encode( $meta ) . "\n" );
+		// La copia resta solo se vale ancora per intero, per esempio se il motivo riguarda questa visita sola
+		$copy = wmwp_page_cache_load_file( $file );
+		if ( null === $copy || ( $copy['db'] ?? null ) !== wmwp_page_cache_db_state() || ! wmwp_page_cache_sources_match( (array) ( $copy['sources'] ?? [] ) ) ) {
+			@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+		}
+		return wmwp_page_cache_write( $file . WMWP_PAGE_CACHE_REFUSED_SUFFIX, json_encode( $meta ) . "\n" );
 	}
-	$body = gzencode( $html, 6 );
-	return false !== $body && wmwp_page_cache_write( wmwp_page_cache_file( $key ), json_encode( $meta ) . "\n" . $body );
+	// Impronta per il browser: la stessa pagina ricalcolata uguale ha la stessa
+	$meta['etag'] = md5( json_encode( $meta['headers'] ?? [] ) . $html );
+	$body         = gzencode( $html, 6 );
+	return false !== $body && wmwp_page_cache_write( $file, json_encode( $meta ) . "\n" . $body );
 }
 
 /**
- * Copia valida di una pagina: gli stessi dati di wmwp_page_cache_save(), più `body` (HTML compresso). Null se non c'è, è scaduta
+ * Copia valida di una pagina: gli stessi dati di wmwp_page_cache_save(), più `etag` e `body` (HTML compresso). Null se non c'è, è scaduta
  * o non si è potuta controllare. Senza una copia valida, il motivo per cui la pagina non si è potuta salvare poco fa.
  *
  * @return array<string, mixed>|null
@@ -479,16 +540,34 @@ function wmwp_page_cache_load( string $key ): ?array {
 	return wmwp_page_cache_load_file( $file ) ?? wmwp_page_cache_load_file( $file . WMWP_PAGE_CACHE_REFUSED_SUFFIX );
 }
 
-/** @return array<string, mixed>|null */
-function wmwp_page_cache_load_file( string $file ): ?array {
-	$raw = @file_get_contents( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
-	$cut = false === $raw ? false : strpos( $raw, "\n" );
-	if ( false === $cut ) {
+/**
+ * Copia superata, da dare a chi arriva mentre si calcola quella nuova. Null se non c'è o se non si deve più vedere: dopo uno
+ * svuotamento che nasconde (wmwp_page_cache_hide()), di un altro giorno o fatta con altri file del sito.
+ *
+ * @return array<string, mixed>|null
+ */
+function wmwp_page_cache_previous( string $key ): ?array {
+	$copy = wmwp_page_cache_read_file( wmwp_page_cache_file( $key ) );
+	$mark = wmwp_page_cache_hide_mark();
+	if ( null === $copy || '' === $mark || ( $copy['hide'] ?? null ) !== $mark || ( $copy['day'] ?? null ) !== wmwp_page_cache_day() ) {
 		return null;
 	}
-	$meta       = json_decode( substr( $raw, 0, $cut ), true );
+	return ( $copy['code'] ?? null ) === wmwp_page_cache_code_state() ? $copy : null;
+}
+
+/** @return array<string, mixed>|null Contenuto di una copia, valida o no; null se manca, è rovinata o non ha l'impronta per il browser. */
+function wmwp_page_cache_read_file( string $file ): ?array {
+	$raw  = @file_get_contents( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+	$cut  = false === $raw ? false : strpos( $raw, "\n" );
+	$meta = false === $cut ? null : json_decode( substr( $raw, 0, $cut ), true );
+	return is_array( $meta ) && isset( $meta[ '' === ( $meta['refused'] ?? '' ) ? 'etag' : 'refused' ] ) ? [ 'body' => substr( $raw, $cut + 1 ) ] + $meta : null;
+}
+
+/** @return array<string, mixed>|null */
+function wmwp_page_cache_load_file( string $file ): ?array {
+	$meta       = wmwp_page_cache_read_file( $file );
 	$generation = wmwp_page_cache_generation();
-	if ( ! is_array( $meta ) || '' === $generation || ( $meta['gen'] ?? null ) !== $generation || ( $meta['day'] ?? null ) !== wmwp_page_cache_day() ) {
+	if ( null === $meta || '' === $generation || ( $meta['gen'] ?? null ) !== $generation || ( $meta['day'] ?? null ) !== wmwp_page_cache_day() ) {
 		return null;
 	}
 	$expires = (int) ( $meta['expires_at'] ?? 0 );
@@ -499,7 +578,6 @@ function wmwp_page_cache_load_file( string $file ): ?array {
 	if ( '?' === $code || ( $meta['code'] ?? null ) !== $code ) {
 		return null;
 	}
-	$meta['body'] = substr( $raw, $cut + 1 );
 	return $meta;
 }
 
@@ -514,13 +592,15 @@ function wmwp_page_cache_files_in( string $dir ): array {
 }
 
 /**
- * Pulizia: via le copie che non valgono più (di prima dell'ultimo svuotamento o di ieri), poi le più vecchie finché si torna sotto lo spazio massimo (con un
- * decimo di margine, per non rifarla a ogni copia nuova). Gli stati dei controlli non usati da una settimana si tolgono.
+ * Pulizia: via le copie che non valevano già più alla pulizia prima (di prima di uno svuotamento o di ieri), poi le più vecchie finché
+ * si torna sotto lo spazio massimo (con un decimo di margine, per non rifarla a ogni copia nuova). Una copia appena superata resta un
+ * giro: la riceve chi arriva mentre si calcola quella nuova. Gli stati dei controlli non usati da una settimana si tolgono.
  *
  * @return array{seen: int, removed: int, bytes: int}
  */
 function wmwp_page_cache_sweep( int $max_bytes ): array {
-	$cutoff  = wmwp_page_cache_cutoff();
+	$swept   = wmwp_page_cache_dir() . '/swept';
+	$cutoff  = (int) @file_get_contents( $swept ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 	$seen    = 0;
 	$removed = 0;
 	$bytes   = 0;
@@ -555,8 +635,10 @@ function wmwp_page_cache_sweep( int $max_bytes ): array {
 	foreach ( glob( wmwp_page_cache_dir() . '/src/*' ) ?: [] as $file ) {
 		if ( time() - (int) @filemtime( $file ) > 7 * 86400 ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
 			@unlink( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+			@unlink( wmwp_page_cache_dir() . '/lock/source-' . basename( $file ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 		}
 	}
+	wmwp_page_cache_write( $swept, (string) wmwp_page_cache_cutoff() );
 	return [
 		'seen'    => $seen,
 		'removed' => $removed,
@@ -695,13 +777,21 @@ function wmwp_page_cache_db_connect(): ?mysqli {
 	mysqli_report( MYSQLI_REPORT_OFF ); // Come fa WordPress: un errore è una risposta, non un'eccezione
 	$db = mysqli_init();
 	$db->options( MYSQLI_OPT_CONNECT_TIMEOUT, WMWP_PAGE_CACHE_DB_TIMEOUT );
-	$db->options( MYSQLI_OPT_READ_TIMEOUT, WMWP_PAGE_CACHE_DB_READ_TIMEOUT );
+	if ( defined( 'MYSQLI_OPT_READ_TIMEOUT' ) ) { // Manca nei PHP senza mysqlnd
+		$db->options( MYSQLI_OPT_READ_TIMEOUT, WMWP_PAGE_CACHE_DB_READ_TIMEOUT );
+	}
 	$flags = defined( 'MYSQL_CLIENT_FLAGS' ) ? MYSQL_CLIENT_FLAGS : 0;
 	if ( ! @$db->real_connect( $host, DB_USER, DB_PASSWORD, DB_NAME, $port, $socket, $flags ) ) { // phpcs:ignore WordPress.PHP.NoSilencedErrors
 		return null;
 	}
 	$db->set_charset( defined( 'DB_CHARSET' ) && 'utf8' !== DB_CHARSET && DB_CHARSET ? DB_CHARSET : 'utf8mb4' );
 	return $db;
+}
+
+/** Scrive nel log perché il controllo del database non è riuscito: il riquadro dice solo quando. */
+function wmwp_page_cache_db_failed( string $error ): ?array {
+	error_log( 'WP Package, cache delle pagine: controllo del database non riuscito, ' . $error ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions
+	return null;
 }
 
 /**
@@ -713,7 +803,7 @@ function wmwp_page_cache_db_connect(): ?mysqli {
 function wmwp_page_cache_db_parts(): ?array {
 	$db = wmwp_page_cache_db_connect();
 	if ( null === $db ) {
-		return null;
+		return wmwp_page_cache_db_failed( (string) mysqli_connect_error() );
 	}
 	$conf   = wmwp_page_cache_conf();
 	$prefix = (string) ( $conf['prefix'] ?? 'wp_' );
@@ -723,7 +813,7 @@ function wmwp_page_cache_db_parts(): ?array {
 		if ( in_array( $table, $tables, true ) ) {
 			$result = $db->query( $sql );
 			if ( ! $result ) {
-				return null;
+				return wmwp_page_cache_db_failed( $db->error );
 			}
 			$parts[ $table ] = implode( ',', $result->fetch_row() );
 		}
@@ -732,18 +822,18 @@ function wmwp_page_cache_db_parts(): ?array {
 	if ( $whole ) {
 		$result = $db->query( 'CHECKSUM TABLE ' . implode( ', ', array_map( fn( $table ): string => "`{$prefix}{$table}`", $whole ) ) );
 		if ( ! $result ) {
-			return null;
+			return wmwp_page_cache_db_failed( $db->error );
 		}
 		while ( $row = $result->fetch_row() ) {
 			if ( null === $row[1] ) {
-				return null; // Tabella che non c'è o che non si legge
+				return wmwp_page_cache_db_failed( "la tabella {$row[0]} non c'è o non si legge" );
 			}
 			$parts[ $row[0] ] = $row[1];
 		}
 	}
 	$result = $db->query( "SELECT option_name, CRC32(option_value) FROM `{$prefix}options` WHERE autoload IN ('" . implode( "','", WMWP_PAGE_CACHE_AUTOLOAD ) . "')" );
 	if ( ! $result ) {
-		return null;
+		return wmwp_page_cache_db_failed( $db->error );
 	}
 	while ( $row = $result->fetch_row() ) {
 		if ( ! wmwp_page_cache_ignores_option( $row[0] ) ) {
@@ -755,7 +845,7 @@ function wmwp_page_cache_db_parts(): ?array {
 		$names  = array_map( fn( $name ): string => "'" . $db->real_escape_string( $name ) . "'", $read );
 		$result = $db->query( "SELECT option_name, CRC32(option_value) FROM `{$prefix}options` WHERE option_name IN (" . implode( ',', $names ) . ')' );
 		if ( ! $result ) {
-			return null;
+			return wmwp_page_cache_db_failed( $db->error );
 		}
 		$found = [];
 		while ( $row = $result->fetch_row() ) {

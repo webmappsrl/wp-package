@@ -3,8 +3,9 @@
  * Cache delle pagine (oc:9252): la parte che gira a ogni visita, chiamata da `wp-content/advanced-cache.php` prima che WordPress
  * parta. Se c'è una copia valida la serve e finisce qui; altrimenti lascia calcolare la pagina, una visita per volta, e la salva.
  *
- * Ogni risposta dice com'è andata: `X-WMWP-Cache: hit` (dalla copia), `miss` (calcolata) o `bypass; <motivo>` (non passa dalla
- * cache); con `miss`, `X-WMWP-Cache-Saved: yes` o `no; <motivo>`.
+ * Ogni risposta dice com'è andata: `X-WMWP-Cache: hit` (dalla copia), `stale` (dalla copia di prima, mentre un'altra visita calcola
+ * quella nuova), `miss` (calcolata) o `bypass; <motivo>` (non passa dalla cache); con `miss`, `X-WMWP-Cache-Saved: yes` o
+ * `no; <motivo>`.
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -16,6 +17,8 @@ require_once __DIR__ . '/page-cache-watch.php';
 
 // Secondi di attesa per una pagina che sta calcolando un'altra visita; poi si calcola lo stesso
 const WMWP_PAGE_CACHE_WAIT = 15;
+// Secondi dall'inizio di un calcolo in cui chi arriva riceve la copia di prima; poi aspetta
+const WMWP_PAGE_CACHE_PREVIOUS_FOR = 10;
 // Secondi dopo i quali non si aspetta più il turno, se la copia arrivata è già superata
 const WMWP_PAGE_CACHE_STALE_WAIT = 2;
 // Secondi in cui una pagina che non si può salvare si calcola senza mettere in fila le visite
@@ -68,6 +71,7 @@ function wmwp_page_cache_serve(): void {
 		$copy   = wmwp_page_cache_wait( $lock, $request['key'], $waited );
 		if ( null !== $copy ) {
 			flock( $lock, LOCK_UN );
+			$lock = null;
 			if ( '' === $copy['refused'] ) {
 				wmwp_page_cache_send( $copy );
 			}
@@ -75,6 +79,7 @@ function wmwp_page_cache_serve(): void {
 			// Chi l'aveva prima non ha potuto scrivere niente, o ha scritto una copia già superata e si aspetta da un po', per
 			// esempio durante un'importazione: in fila aspetterebbero tutti per niente
 			flock( $lock, LOCK_UN );
+			$lock = null;
 		}
 		// Il lucchetto si lascia da solo alla fine della richiesta
 		$GLOBALS['wmwp_page_cache']['lock'] = $lock;
@@ -107,22 +112,44 @@ function wmwp_page_cache_find( string $key ): ?array {
 }
 
 /**
- * Aspetta il turno per calcolare una pagina. Se nel frattempo un'altra visita l'ha salvata, la restituisce.
+ * Aspetta il turno per calcolare una pagina. Se nel frattempo un'altra visita l'ha salvata la restituisce; se la sta calcolando da
+ * poco restituisce subito la copia di prima, con `is_previous`.
  *
  * @param resource $lock
  * @param bool     $waited Diventa vero se c'era già un'altra visita.
  */
 function wmwp_page_cache_wait( $lock, string $key, bool &$waited ): ?array {
 	$end = microtime( true ) + WMWP_PAGE_CACHE_WAIT;
-	while ( ! flock( $lock, LOCK_EX | LOCK_NB ) && microtime( true ) < $end ) {
+	while ( ! flock( $lock, LOCK_EX | LOCK_NB ) ) {
 		$waited = true;
+		$copy   = time() - wmwp_page_cache_started( $key ) <= WMWP_PAGE_CACHE_PREVIOUS_FOR ? wmwp_page_cache_previous( $key ) : null;
+		if ( null !== $copy ) {
+			return [
+				'is_previous' => true,
+				'refused'     => '',
+			] + $copy;
+		}
 		usleep( 25000 );
 		$copy = wmwp_page_cache_find( $key );
-		if ( null !== $copy ) {
+		if ( null !== $copy || microtime( true ) >= $end ) {
 			return $copy;
 		}
 	}
-	return $waited ? wmwp_page_cache_find( $key ) : null;
+	$copy = $waited ? wmwp_page_cache_find( $key ) : null;
+	if ( null === $copy && 0 === wmwp_page_cache_started( $key ) ) {
+		ftruncate( $lock, 0 );
+		fwrite( $lock, $key . ' ' . time() ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+	return $copy;
+}
+
+/**
+ * Quando è cominciato il calcolo di una pagina; 0 se chi ha il lucchetto ne sta calcolando un'altra. Lo toglie chi arriva in fondo: dopo
+ * un calcolo interrotto resta l'ora del primo, e la copia di prima non si mostra più a lungo del dovuto.
+ */
+function wmwp_page_cache_started( string $key ): int {
+	$mark = explode( ' ', (string) @file_get_contents( wmwp_page_cache_dir() . '/lock/page-' . substr( $key, 0, 3 ) ) ); // phpcs:ignore WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
+	return $key === $mark[0] ? (int) ( $mark[1] ?? 0 ) : 0;
 }
 
 /** Dal momento dato qualcuno ha scritto la copia di questa pagina, o il motivo per cui non si salva; può già non valere più. */
@@ -132,16 +159,29 @@ function wmwp_page_cache_is_written( string $key, int $since ): bool {
 	return max( (int) @filemtime( $file ), (int) @filemtime( $file . WMWP_PAGE_CACHE_REFUSED_SUFFIX ) ) >= $since; // phpcs:ignore WordPress.PHP.NoSilencedErrors
 }
 
-/** Manda una copia e finisce la richiesta. */
+/** Chi chiede la pagina ha già quella con questa impronta. */
+function wmwp_page_cache_is_known( string $etag ): bool {
+	$known = array_map( 'trim', explode( ',', (string) ( $_SERVER['HTTP_IF_NONE_MATCH'] ?? '' ) ) );
+	return in_array( '"' . $etag . '"', array_map( 'wmwp_page_cache_etag_print', $known ), true );
+}
+
+/** Manda una copia e finisce la richiesta. A chi ha già la stessa pagina manda solo la conferma (304). */
 function wmwp_page_cache_send( array $copy ): void {
-	http_response_code( 200 );
+	$is_known = wmwp_page_cache_is_known( $copy['etag'] );
+	http_response_code( $is_known ? 304 : 200 );
 	foreach ( (array) $copy['headers'] as $header ) {
 		header( $header, false );
 	}
-	header( 'X-WMWP-Cache: hit' );
+	header( 'X-WMWP-Cache: ' . ( isset( $copy['is_previous'] ) ? 'stale' : 'hit' ) );
 	header( 'Vary: Accept-Encoding', false );
+	header( 'ETag: W/"' . $copy['etag'] . '"' );
+	if ( ! preg_grep( '/^cache-control:/i', (array) $copy['headers'] ) ) {
+		header( 'Cache-Control: no-cache' ); // Il browser tiene la pagina, ma ogni volta chiede se vale ancora
+	}
 	$body = $copy['body'];
-	if ( preg_match( '/\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/i', (string) ( $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '' ) ) ) {
+	if ( $is_known ) {
+		$body = '';
+	} elseif ( preg_match( '/\bgzip\b(?!\s*;\s*q=0(?:\.0*)?\s*(?:,|$))/i', (string) ( $_SERVER['HTTP_ACCEPT_ENCODING'] ?? '' ) ) ) {
 		@ini_set( 'zlib.output_compression', '0' ); // phpcs:ignore WordPress.PHP -- già compressa
 		header( 'Content-Encoding: gzip' );
 		header( 'Content-Length: ' . strlen( $body ) );
@@ -158,7 +198,7 @@ function wmwp_page_cache_send( array $copy ): void {
 
 /**
  * Fa partire WP-Cron, che di solito parte con le pagine calcolate: con tutte le pagine pronte i lavori programmati si
- * fermerebbero. Una richiesta al server stesso, senza aspettare la risposta.
+ * fermerebbero. Non si aspetta la risposta.
  */
 function wmwp_page_cache_start_cron(): void {
 	$path = (string) ( wmwp_page_cache_conf()['cron_path'] ?? '' );
@@ -176,6 +216,18 @@ function wmwp_page_cache_start_cron(): void {
 	if ( null === $lock || ! flock( $lock, LOCK_EX | LOCK_NB ) || ! wmwp_page_cache_write( $dir . '/cron-last', '' ) ) {
 		return;
 	}
+	$socket = wmwp_page_cache_call_self( $path );
+	if ( null !== $socket ) {
+		fclose( $socket ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	}
+}
+
+/**
+ * Chiede un indirizzo del sito al server stesso, con lo stesso host e lo stesso protocollo della richiesta in corso.
+ *
+ * @return resource|null Connessione da cui arriva la risposta; null se il server non risponde.
+ */
+function wmwp_page_cache_call_self( string $path ) {
 	$address = false !== strpos( $_SERVER['SERVER_ADDR'], ':' ) ? '[' . $_SERVER['SERVER_ADDR'] . ']' : $_SERVER['SERVER_ADDR'];
 	$context = stream_context_create( [ 'ssl' => wmwp_page_cache_own_ssl( $_SERVER['HTTP_HOST'] ) ] );
 	// phpcs:disable WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
@@ -183,13 +235,15 @@ function wmwp_page_cache_start_cron(): void {
 	foreach ( array_unique( [ (int) ( $_SERVER['SERVER_PORT'] ?? 80 ), 80 ] ) as $port ) {
 		$socket = @stream_socket_client( ( 443 === $port ? 'tls://' : 'tcp://' ) . $address . ':' . $port, $code, $error, 0.5, STREAM_CLIENT_CONNECT, $context );
 		if ( $socket ) {
-			$proto = 'https' === ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '' ) ? "X-Forwarded-Proto: https\r\n" : '';
+			// Come l'ha scritto il proxy: il sito può trattare `HTTPS` in modo diverso, e la copia deve essere quella di chi visita
+			$proto = (string) ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '' );
+			$proto = 'https' === strtolower( $proto ) ? "X-Forwarded-Proto: {$proto}\r\n" : '';
 			fwrite( $socket, "GET {$path} HTTP/1.1\r\nHost: {$_SERVER['HTTP_HOST']}\r\n{$proto}User-Agent: WP Package page cache\r\nConnection: close\r\n\r\n" );
-			fclose( $socket );
-			return;
+			return $socket;
 		}
 	}
 	// phpcs:enable
+	return null;
 }
 
 /** Il server chiama sé stesso per indirizzo: il certificato, fatto per il nome del sito, non si controlla ma si chiede con quel nome. */
@@ -251,6 +305,12 @@ function wmwp_page_cache_compute( array $request ): void {
 			unset( $_SERVER[ $name ] );
 		}
 	}
+	// La pagina legge solo il protocollo che sta nella chiave
+	if ( 'https' === strtolower( (string) ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '' ) ) ) {
+		$_SERVER['HTTP_X_FORWARDED_PROTO'] = 'https';
+	} else {
+		unset( $_SERVER['HTTP_X_FORWARDED_PROTO'] );
+	}
 	foreach ( [ 'PHP_AUTH_USER', 'PHP_AUTH_PW', 'PHP_AUTH_DIGEST', 'AUTH_TYPE', 'REMOTE_USER', 'REDIRECT_HTTP_AUTHORIZATION', 'REDIRECT_REMOTE_USER', 'REDIRECT_QUERY_STRING', 'argv', 'argc' ] as $name ) {
 		unset( $_SERVER[ $name ] );
 	}
@@ -269,6 +329,7 @@ function wmwp_page_cache_compute( array $request ): void {
 	// Tutto ciò che può cambiare mentre la pagina si calcola si legge adesso: se cambia, la copia nasce già non valida
 	$start = [
 		'gen'     => wmwp_page_cache_generation(),
+		'hide'    => wmwp_page_cache_hide_mark(),
 		'db'      => wmwp_page_cache_db_state(),
 		'code'    => wmwp_page_cache_code_state(),
 		'is_new'  => wmwp_page_cache_code_is_new(),
@@ -334,6 +395,7 @@ function wmwp_page_cache_store( array $request, array $start, string $html ): st
 		$request['key'],
 		[
 			'gen'        => $start['gen'],
+			'hide'       => $start['hide'],
 			'db'         => $start['db'],
 			'code'       => $start['code'],
 			'saved_at'   => time(),
@@ -346,6 +408,9 @@ function wmwp_page_cache_store( array $request, array $start, string $html ): st
 		],
 		'' !== $kept ? $kept : $html
 	);
+	if ( $saved && is_resource( $state['lock'] ?? null ) ) {
+		ftruncate( $state['lock'], 0 ); // Il calcolo è arrivato in fondo e il risultato è scritto: il prossimo ricomincia a contare
+	}
 	return '' !== $refused || $saved ? $refused : 'disk';
 }
 
@@ -393,7 +458,8 @@ function wmwp_page_cache_refusal( string $html, array $headers, int $status, arr
 		return 'too-short';
 	}
 	foreach ( $state['visitor'] as $address ) {
-		if ( preg_match( '/(?<!\d|\d\.)' . preg_quote( $address, '/' ) . '(?!\d|\.\d)/', $html ) ) {
+		// Un indirizzo più corto non può essere di chi visita, e si trova per caso nel CSS: `a::b` è un IPv6 valido
+		if ( strlen( $address ) >= 7 && preg_match( '/(?<!\d|\d\.)' . preg_quote( $address, '/' ) . '(?!\d|\.\d)/', $html ) ) {
 			return 'visitor-address';
 		}
 	}

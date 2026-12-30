@@ -128,6 +128,22 @@ $check( false !== strpos( $why(), 'wmwp_test_read' ), 'il motivo dice quale impo
 $check( $clears( fn() => delete_option( 'wmwp_test_read' ) ), 'impostazione tolta' );
 $check( $clears( fn() => $wpdb->update( $wpdb->users, [ 'display_name' => 'Prova' ], [ 'ID' => $admin ] ) ), 'nome di un autore' );
 
+// Una modifica normale lascia mostrare la copia di prima mentre si calcola quella nuova; togliere qualcosa dal sito no
+$hides = function ( callable $change ): bool {
+	$before = wmwp_page_cache_hide_mark();
+	$change();
+	return $before !== wmwp_page_cache_hide_mark();
+};
+$shown = wp_insert_post( [ 'post_title' => 'Prova cache nascosta', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
+$check( ! $hides( fn() => wp_update_post( [ 'ID' => $shown, 'post_title' => 'Prova', 'post_content' => "`post_status` = 'draft', `post_password` = 'x'" ] ) ), 'contenuto modificato' ); // phpcs:ignore WordPress.Arrays
+$check( ! $hides( fn() => update_option( 'blogname', 'Prova hide' ) ), 'impostazione modificata' );
+$check( $hides( fn() => wp_update_post( [ 'ID' => $shown, 'post_password' => 'x' ] ) ), 'password aggiunta' ); // phpcs:ignore WordPress.Arrays
+$check( ! $hides( fn() => wp_update_post( [ 'ID' => $shown, 'post_password' => '' ] ) ), 'password tolta' ); // phpcs:ignore WordPress.Arrays
+$check( $hides( fn() => wp_update_post( [ 'ID' => $shown, 'post_status' => 'private' ] ) ), 'contenuto privato' ); // phpcs:ignore WordPress.Arrays
+$check( ! $hides( fn() => wp_publish_post( $shown ) ), 'contenuto pubblicato' );
+$check( $hides( fn() => wp_trash_post( $shown ) ), 'contenuto nel cestino' );
+$check( $hides( fn() => wp_delete_post( $shown, true ) ), 'contenuto cancellato' );
+
 // Non contano
 $check( ! $clears( fn() => update_option( 'wmwp_test_unread', 'b', false ) ), 'impostazione che nessuna pagina legge' );
 $check( ! $clears( fn() => update_option( 'wmwp_test_state', 'b' ) ), 'impostazione di stato dichiarata dal sito' );
@@ -206,8 +222,12 @@ $sees = function ( string $sql ) use ( $other ): bool {
 	return $before !== wmwp_page_cache_db_state();
 };
 wmwp_page_cache_read_options( [ 'wmwp_test_late' ] );
-wmwp_page_cache_db_state();
+for ( $i = 0; $i < 3 && '?' === wmwp_page_cache_db_state( true ); $i++ ) {
+	sleep( 1 ); // Il database non ha risposto: senza la prima impronta tutti i confronti qui sotto non valgono
+}
 $check( ! $sees( '' ), 'nessuna modifica, stessa impronta' );
+$state = wmwp_page_cache_state( 'database' );
+$check( ! in_array( $state['print'] ?? '', [ '', '?' ], true ) && 0 === wmwp_page_cache_conf()['check'], 'il controllo del database riesce: ' . wp_json_encode( [ $state, wmwp_page_cache_conf()['check'] ?? null, count( wmwp_page_cache_db_parts() ?? [] ) ] ) );
 $check( $sees( "UPDATE {$wpdb->posts} SET post_title = 'Da fuori' WHERE ID = {$post}" ), 'titolo cambiato da fuori' );
 $check( $sees( "INSERT INTO {$wpdb->postmeta} (post_id, meta_key, meta_value) VALUES ({$post}, '_test_out', 'x')" ), 'dato aggiunto da fuori' );
 $check( $sees( "UPDATE {$wpdb->terms} SET name = 'Da fuori' WHERE term_id = {$term}" ), 'nome di un termine cambiato da fuori' );
@@ -235,6 +255,26 @@ $check( ! empty( $GLOBALS['wmwp_page_cache']['dirty'] ), 'alla fine della richie
 $generation = wmwp_page_cache_generation();
 wmwp_page_cache_settle();
 $check( $generation !== wmwp_page_cache_generation(), 'la generazione cambia anche alla fine' );
+// Una pagina calcolata fra il segno e la cancellazione ha ancora il contenuto: alla fine il segno cambia di nuovo
+// Le revisioni e le bozze automatiche si riconoscono dalla colonna, non da un titolo o da un indirizzo uguale
+foreach ( [ 'revision', 'auto-draft' ] as $word ) {
+	$sql = "UPDATE `{$wpdb->posts}` SET `post_title` = '{$word}', `post_name` = '{$word}', `post_password` = 'x' WHERE `ID` = {$post}";
+	$why = wmwp_page_cache_query_clears( $sql );
+	$check( 'posts' === $why && wmwp_page_cache_query_hides( $why, $sql ), "pagina con indirizzo «{$word}» e una password nuova: " . wp_json_encode( $why ) );
+}
+$check( '' === wmwp_page_cache_query_clears( "UPDATE `{$wpdb->posts}` SET `post_content` = 'x', `post_type` = 'revision' WHERE `ID` = 5" ), 'revisione riscritta' );
+$check( '' === wmwp_page_cache_query_clears( "UPDATE `{$wpdb->posts}` SET `post_content` = 'x', `post_status` = 'auto-draft', `post_type` = 'post' WHERE `ID` = 5" ), 'bozza automatica riscritta' );
+$check( '' === wmwp_page_cache_query_clears( "INSERT INTO `{$wpdb->posts}` (`post_title`, `post_status`, `post_type`) VALUES ('x', 'inherit', 'revision')" ), 'revisione nuova' );
+
+$gone = wp_insert_post( [ 'post_title' => 'Prova cache tolta', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
+wmwp_page_cache_settle();
+$mark = wmwp_page_cache_hide_mark();
+wmwp_page_cache_settle();
+$check( $mark === wmwp_page_cache_hide_mark(), 'una fine senza scritture non cambia il segno' );
+wp_delete_post( $gone, true );
+$mark = wmwp_page_cache_hide_mark();
+wmwp_page_cache_settle();
+$check( $mark !== wmwp_page_cache_hide_mark(), 'contenuto cancellato: il segno cambia anche alla fine' );
 $before = wmwp_page_cache_db_state();
 $check( $before === wmwp_page_cache_db_state(), 'controllo dopo una modifica di WordPress' );
 

@@ -37,8 +37,8 @@ require_once WMWP_PATH . 'includes/app-overlays.php';
 require_once WMWP_PATH . 'includes/data-refresh.php';
 require_once WMWP_PATH . 'includes/page-cache-api.php';
 // Un errore nel codice della cache, o un suo file che manca, non ferma il sito (oc:9252)
-$wmwp_page_cache_files = [ WMWP_PATH . 'includes/page-cache-engine.php', WMWP_PATH . 'includes/page-cache-watch.php', WMWP_PATH . 'includes/page-cache.php' ];
-if ( ! defined( 'WMWP_PAGE_CACHE_BROKEN' ) && 3 === count( array_filter( $wmwp_page_cache_files, 'is_file' ) ) ) {
+$wmwp_page_cache_files = [ WMWP_PATH . 'includes/page-cache-engine.php', WMWP_PATH . 'includes/page-cache-watch.php', WMWP_PATH . 'includes/page-cache-prepare.php', WMWP_PATH . 'includes/page-cache.php' ];
+if ( ! defined( 'WMWP_PAGE_CACHE_BROKEN' ) && $wmwp_page_cache_files === array_filter( $wmwp_page_cache_files, 'is_file' ) ) {
 	try {
 		foreach ( $wmwp_page_cache_files as $wmwp_page_cache_file ) {
 			require_once $wmwp_page_cache_file;

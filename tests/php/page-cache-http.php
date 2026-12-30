@@ -85,6 +85,7 @@ if ( is_file( '%BASE%/plugin' ) ) {
 	// Il nostro plugin sparisce dall'elenco, o al suo posto c'è una copia
 	add_filter( 'option_active_plugins', fn( $list ) => array_filter( array_map( fn( $file ) => '%PLUGIN%' === $file ? (string) file_get_contents( '%BASE%/plugin' ) : $file, (array) $list ) ) );
 }
+add_filter( 'wp_headers', fn( $headers ) => false === strpos( $_SERVER['REQUEST_URI'], 'old-wordpress' ) ? $headers : array_diff_key( $headers, [ 'Cache-Control' => 1 ] ) );
 add_action( 'wmwp_test_cron', function () { touch( '%BASE%/cron-ran' ); } );
 add_action( 'template_redirect', function () {
 	if ( ! preg_match( '#^/wmwp-test-([a-z-]+)/#', $_SERVER['REQUEST_URI'], $match ) ) {
@@ -118,6 +119,28 @@ add_action( 'template_redirect', function () {
 		case 'transient': echo get_transient( 'wmwp_test_unknown' ); break;
 		case 'slow': usleep( 700000 ); break;
 		case 'slow-edit': usleep( 700000 ); wmwp_page_cache_clear( 'test' ); break;
+		case 'slow-version': usleep( 700000 ); echo 'version:' . file_get_contents( '%BASE%/version' ); break;
+		case 'version': if ( 'cookie' === file_get_contents( '%BASE%/version' ) ) { setcookie( 'zz', '1' ); } echo 'version:' . file_get_contents( '%BASE%/version' ); break;
+		case 'gone':
+			usleep( 700000 );
+			wmwp_page_cache_source( 'http://shard.test/gone', file_get_contents( '%BASE%/version' ) );
+			status_header( 'gone' === file_get_contents( '%BASE%/version' ) ? 404 : 200 );
+			header_remove( 'Cache-Control' );
+			echo 'version:' . file_get_contents( '%BASE%/version' );
+			break;
+		case 'lost':
+			if ( 'lost' === file_get_contents( '%BASE%/version' ) ) {
+				while ( ob_get_level() ) {
+					ob_end_clean();
+				}
+				exit( 'lost' ); // La pagina finisce senza passare dal salvataggio, come se il processo fosse stato interrotto
+			}
+			usleep( 700000 );
+			echo 'version:' . file_get_contents( '%BASE%/version' );
+			break;
+		case 'css': echo '<style>a::before{color:red}.title::after{color:red}li::marker{color:red}.a:b{}</style>'; break;
+		case 'proto': echo 'proto:' . ( $_SERVER['HTTP_X_FORWARDED_PROTO'] ?? 'none' ) . '.'; break;
+		case 'max-age': header( 'Cache-Control: max-age=60' ); break;
 		case 'slow-cookie': usleep( 700000 ); setcookie( 'zz', '1' ); break;
 		case 'flush': ob_flush(); echo 'after-flush'; break;
 		case 'code': touch( '%BASE%/code/a.php', time() - 900 ); break;
@@ -221,7 +244,7 @@ $second = $get( '/' );
 $check( 'miss' === $first['cache'] && 'yes' === $first['saved'], "prima visita: {$first['cache']} {$first['saved']}" );
 $check( 'hit' === $second['cache'] && '' === $second['saved'], 'seconda visita: ' . $second['cache'] );
 $check( '' !== $first['body'] && $first['body'] === $second['body'], 'stesso HTML' );
-$own = fn( array $answer ): array => array_diff_key( $answer['headers'], array_flip( [ 'date', 'x-wmwp-cache', 'x-wmwp-cache-saved', 'x-powered-by', 'content-length', 'transfer-encoding', 'vary' ] ) );
+$own = fn( array $answer ): array => array_diff_key( $answer['headers'], array_flip( [ 'date', 'x-wmwp-cache', 'x-wmwp-cache-saved', 'x-powered-by', 'content-length', 'transfer-encoding', 'vary', 'etag', 'cache-control' ] ) );
 $check( $own( $first ) === $own( $second ), 'stesse intestazioni: ' . wp_json_encode( [ $own( $first ), $own( $second ) ] ) );
 $gzip = $get( '/', [ 'Accept-Encoding: gzip' ] );
 $check( 'gzip' === ( $gzip['headers']['content-encoding'][0] ?? '' ) && $first['body'] === gzdecode( $gzip['body'] ), 'compressa per chi la accetta' );
@@ -303,6 +326,146 @@ $check( 'hit' === $get( '/wmwp-test-page/' )['cache'], 'il database torna a risp
 // Tante visite insieme: una sola calcola
 $answers = $many( '/wmwp-test-slow/', 20 );
 $check( 1 === $counted( 'slow' ) && 20 === count( array_filter( $answers, fn( $answer ) => 200 === $answer['status'] && $answer['body'] === $answers[0]['body'] ) ), '20 visite insieme, calcoli: ' . $counted( 'slow' ) );
+// Mentre una visita ricalcola la pagina, le altre ricevono subito quella di prima, e dopo quella nuova
+$version = fn( string $value ) => file_put_contents( $base . '/version', $value );
+$group   = function ( array $answers ): array {
+	$found = [];
+	foreach ( $answers as $answer ) {
+		preg_match( '/version:(\w+)/', $answer['body'], $match );
+		$name           = $answer['cache'] . ' ' . ( $match[1] ?? '' );
+		$found[ $name ] = ( $found[ $name ] ?? 0 ) + 1;
+	}
+	ksort( $found );
+	return $found;
+};
+$version( 'one' );
+$get( '/wmwp-test-slow-version/' );
+$version( 'two' );
+wmwp_page_cache_clear( 'posts' );
+$answers = $many( '/wmwp-test-slow-version/', 10 );
+$check( [ 'miss two' => 1, 'stale one' => 9 ] === $group( $answers ), 'pagina di prima a chi arriva durante il calcolo: ' . wp_json_encode( $group( $answers ) ) );
+$old_times = array_column( array_filter( $answers, fn( $answer ) => 'stale' === $answer['cache'] ), 'time' );
+$check( $old_times && max( $old_times ) < 0.5, 'senza aspettare: ' . round( max( $old_times ?: [ 9 ] ), 2 ) . ' s' );
+$check( [ 'hit two' => 1 ] === $group( [ $get( '/wmwp-test-slow-version/' ) ] ), 'poi arriva quella nuova' );
+$version( 'three' );
+wmwp_page_cache_clear( 'button' );
+$answers = $many( '/wmwp-test-slow-version/', 10 );
+$check( [ 'hit three' => 9, 'miss three' => 1 ] === $group( $answers ), 'dopo il pulsante nessuno riceve la pagina di prima: ' . wp_json_encode( $group( $answers ) ) );
+
+// Per 10 secondi dall'inizio del calcolo; poi si aspetta
+$version( 'four' );
+wmwp_page_cache_clear( 'posts' );
+$request = wmwp_page_cache_request( [ 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => $host, 'REQUEST_URI' => '/wmwp-test-slow-version/' ], [], wmwp_page_cache_conf() ); // phpcs:ignore WordPress.Arrays
+$name    = 'page-' . substr( $request['key'], 0, 3 );
+$turn    = wmwp_page_cache_lock( $name );
+flock( $turn, LOCK_EX );
+file_put_contents( $cache . '/lock/' . $name, $request['key'] . ' ' . time() );
+$check( [ 'stale three' => 1 ] === $group( [ $get( '/wmwp-test-slow-version/' ) ] ), 'calcolo cominciato adesso: la pagina di prima' );
+file_put_contents( $cache . '/lock/' . $name, $request['key'] . ' ' . ( time() - 12 ) );
+$multi = curl_multi_init();
+$late  = $handle( '/wmwp-test-slow-version/' );
+curl_multi_add_handle( $multi, $late );
+$until = microtime( true ) + 0.6;
+do {
+	curl_multi_exec( $multi, $running );
+	curl_multi_select( $multi, 0.05 );
+} while ( $running && microtime( true ) < $until );
+$check( $running > 0, 'calcolo che dura da più di 10 secondi: si aspetta' );
+flock( $turn, LOCK_UN );
+fclose( $turn );
+do {
+	curl_multi_exec( $multi, $running );
+	curl_multi_select( $multi, 0.1 );
+} while ( $running );
+$answer = $parse( $late, (string) curl_multi_getcontent( $late ) );
+$check( [ 'miss four' => 1 ] === $group( [ $answer ] ), 'e poi arriva la pagina nuova: ' . wp_json_encode( $group( [ $answer ] ) ) );
+
+// Una pagina che non si può più salvare perde la copia di prima
+$version( 'one' );
+$get( '/wmwp-test-version/' );
+$key = wmwp_page_cache_request( [ 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => $host, 'REQUEST_URI' => '/wmwp-test-version/' ], [], wmwp_page_cache_conf() )['key']; // phpcs:ignore WordPress.Arrays
+$check( is_file( wmwp_page_cache_file( $key ) ), 'pagina salvata' );
+$version( 'cookie' );
+wmwp_page_cache_clear( 'posts' );
+$check( 'no; cookie' === $get( '/wmwp-test-version/' )['saved'] && ! is_file( wmwp_page_cache_file( $key ) ), 'adesso mette un cookie: la copia di prima non c\'è più' );
+
+// Un dato tolto dallo shard, senza uno svuotamento: appena si sa che la pagina non c'è più, nessuno rivede quella di prima
+$key_of = fn( string $uri ): string => wmwp_page_cache_request( [ 'REQUEST_METHOD' => 'GET', 'HTTP_HOST' => $host, 'REQUEST_URI' => $uri ], [], wmwp_page_cache_conf() )['key']; // phpcs:ignore WordPress.Arrays
+$shard  = fn( string $value ) => wmwp_page_cache_state( 'http://shard.test/gone', [ 'tried' => time(), 'ok' => time(), 'print' => wmwp_page_cache_data_print( $value ) ] ); // phpcs:ignore WordPress.Arrays
+$version( 'here' );
+$shard( 'here' );
+$get( '/wmwp-test-gone/' );
+$check( 'hit' === $get( '/wmwp-test-gone/' )['cache'], 'scheda di un dato dello shard' );
+$version( 'gone' );
+$shard( 'gone' );
+$before = $group( $many( '/wmwp-test-gone/', 8 ) );
+$check( [ 'miss gone' => 1, 'stale here' => 7 ] === $before, 'dato tolto, primo calcolo: ' . wp_json_encode( $before ) );
+$answers = array_merge( $many( '/wmwp-test-gone/', 8 ), $many( '/wmwp-test-gone/', 4 ) );
+$check( [ 404 ] === array_values( array_unique( array_column( $answers, 'status' ) ) ) && ! is_file( wmwp_page_cache_file( $key_of( '/wmwp-test-gone/' ) ) ), 'dato tolto, poi: ' . wp_json_encode( $group( $answers ) ) );
+
+// Calcoli che non arrivano mai in fondo: i 10 secondi contano dal primo, non ripartono ogni volta
+$version( 'one' );
+$get( '/wmwp-test-lost/' );
+$version( 'lost' );
+wmwp_page_cache_clear( 'posts' );
+$get( '/wmwp-test-lost/' );
+$turn_file = $cache . '/lock/page-' . substr( $key_of( '/wmwp-test-lost/' ), 0, 3 );
+$started   = explode( ' ', (string) file_get_contents( $turn_file ) );
+$check( $key_of( '/wmwp-test-lost/' ) === $started[0] && isset( $started[1] ), 'calcolo interrotto: resta scritto quando era cominciato' );
+file_put_contents( $turn_file, $started[0] . ' ' . ( time() - 12 ) );
+$version( 'two' );
+$found = $group( $many( '/wmwp-test-lost/', 4 ) );
+$check( [ 'hit two' => 3, 'miss two' => 1 ] === $found, 'cominciato da più di 10 secondi, anche se da un altro calcolo: ' . wp_json_encode( $found ) );
+$check( '' === file_get_contents( $turn_file ), 'calcolo finito: si ricomincia a contare' );
+
+// La copia nuova non si può scrivere e quella di prima resta sul disco: nemmeno qui i 10 secondi ripartono
+$kept_file = wmwp_page_cache_file( $key_of( '/wmwp-test-slow-version/' ) );
+$turn_file = $cache . '/lock/page-' . substr( basename( $kept_file ), 0, 3 );
+$version( 'one' );
+wmwp_page_cache_clear( 'posts' );
+$get( '/wmwp-test-slow-version/' );
+$owner = fileowner( dirname( $kept_file ) );
+chown( dirname( $kept_file ), 0 );
+chmod( dirname( $kept_file ), 0755 );
+$version( 'two' );
+wmwp_page_cache_clear( 'posts' );
+file_put_contents( $turn_file, basename( $kept_file ) . ' ' . ( time() - 12 ) );
+$get( '/wmwp-test-slow-version/' );
+$found = $group( $many( '/wmwp-test-slow-version/', 4 ) );
+$check( is_file( $kept_file ) && [ 'miss two' => 4 ] === $found, 'copia che non si può scrivere, dopo 10 secondi: ' . wp_json_encode( $found ) );
+chown( dirname( $kept_file ), $owner );
+
+// Chi ha già la pagina riceve solo la conferma che non è cambiata
+$get( '/wmwp-test-page/' );
+$known = $get( '/wmwp-test-page/' );
+$etag  = $known['headers']['etag'][0] ?? '';
+$check( 'hit' === $known['cache'] && 1 === preg_match( '/^W\/"\w{32}"$/', $etag ), 'impronta della pagina: ' . $etag );
+$check( [ 'no-cache' ] === ( $known['headers']['cache-control'] ?? [] ), 'il browser chiede conferma ogni volta: ' . wp_json_encode( $known['headers']['cache-control'] ?? [] ) );
+foreach ( [ 'uguale' => $etag, 'in un elenco' => '"x", ' . $etag, 'dopo un server che comprime' => str_replace( '"', '', $etag ) === $etag ? '' : substr( $etag, 0, -1 ) . '-gzip"' ] as $what => $value ) { // phpcs:ignore WordPress.Arrays
+	$answer = $get( '/wmwp-test-page/', [ 'If-None-Match: ' . $value, 'Accept-Encoding: gzip' ] );
+	$check( 304 === $answer['status'] && '' === $answer['body'] && 'hit' === $answer['cache'] && ! isset( $answer['headers']['content-encoding'] ), "304, impronta {$what}: {$answer['status']}, " . strlen( $answer['body'] ) . ' byte' );
+	$check( [ $etag ] === ( $answer['headers']['etag'] ?? [] ), "304, impronta {$what}: la ripete" );
+}
+$check( 304 === $get( '/wmwp-test-page/', [ 'If-None-Match: ' . $etag ], 'HEAD' )['status'], '304 anche con HEAD' );
+$answer = $get( '/wmwp-test-page/', [ 'If-None-Match: W/"zzz"' ] );
+$check( 200 === $answer['status'] && $known['body'] === $answer['body'], 'con un\'altra impronta arriva la pagina' );
+$answer = $get( '/wmwp-test-page/', [ 'If-None-Match: ' . $etag, 'Cookie: wordpress_logged_in_x=1' ] );
+$check( 200 === $answer['status'] && 'bypass; logged-in' === $answer['cache'], 'da collegati arriva la pagina: ' . $answer['status'] );
+wmwp_page_cache_clear( 'posts' );
+$answer = $get( '/wmwp-test-page/', [ 'If-None-Match: ' . $etag ] );
+$check( 200 === $answer['status'] && 'miss' === $answer['cache'], 'pagina da ricalcolare: ' . $answer['status'] );
+$check( 304 === $get( '/wmwp-test-page/', [ 'If-None-Match: ' . $etag ] )['status'], 'ricalcolata uguale: vale l\'impronta di prima' );
+$version( 'five' );
+$get( '/wmwp-test-version/?q=etag' );
+$etag = $get( '/wmwp-test-version/?q=etag' )['headers']['etag'][0] ?? '';
+$version( 'six' );
+wmwp_page_cache_clear( 'posts' );
+$get( '/wmwp-test-version/?q=etag' );
+$answer = $get( '/wmwp-test-version/?q=etag', [ 'If-None-Match: ' . $etag ] );
+$check( '' !== $etag && 200 === $answer['status'] && [ 'hit six' => 1 ] === $group( [ $answer ] ), 'pagina cambiata: arriva intera' );
+$get( '/wmwp-test-max-age/' );
+$check( [ 'max-age=60' ] === ( $get( '/wmwp-test-max-age/' )['headers']['cache-control'] ?? [] ), 'una pagina che dice quanto dura resta com\'è' );
+
 // Una pagina che non si può salvare non mette in fila le visite
 $get( '/wmwp-test-slow-cookie/' );
 $start = microtime( true );
@@ -321,6 +484,22 @@ $check( [] === $found[0], 'dati del visitatore nella copia: ' . implode( ', ', $
 $check( 'hit' === $get( '/wmwp-test-server/?q=ok' )['cache'], 'stessa pagina senza i parametri ignorati' );
 $check( 'no; visitor-address' === $get( '/wmwp-test-address/', [ 'X-Forwarded-For: 203.0.113.77' ] )['saved'], 'indirizzo del visitatore' );
 $check( 'no; visitor-address' === $get( '/wmwp-test-address-real/', [ 'X-Real-IP: 203.0.113.78' ] )['saved'], 'indirizzo del visitatore, scritto da un proxy in X-Real-IP' );
+$check( 'no; visitor-address' === $get( '/wmwp-test-address/?q=6', [ 'X-Forwarded-For: 2001:db8::77' ] )['saved'], 'indirizzo IPv6 del visitatore' );
+foreach ( [ '::', 'e::a', 'a::b' ] as $i => $address ) {
+	$answer = $get( '/wmwp-test-css/?q=' . $i, [ 'X-Forwarded-For: ' . $address ] );
+	$check( 'yes' === $answer['saved'], "indirizzo finto {$address}, uguale a un pezzo di CSS: la pagina si salva, " . $answer['saved'] );
+}
+foreach ( [ 'ZZMARK' => 'none', 'http' => 'none', 'https' => 'https' ] as $sent => $read ) { // phpcs:ignore WordPress.Arrays
+	$answer = $get( '/wmwp-test-proto/?q=' . $sent, [ 'X-Forwarded-Proto: ' . $sent ] );
+	$check( false !== strpos( $answer['body'], "proto:{$read}." ), "protocollo del proxy «{$sent}»: la pagina legge solo quello che sta nella chiave" );
+}
+$locked = wp_insert_post( [ 'post_title' => 'Prova cache con password', 'post_status' => 'publish', 'post_password' => 'x' ] ); // phpcs:ignore WordPress.Arrays
+$path = (string) wp_parse_url( get_permalink( $locked ), PHP_URL_PATH );
+$answer = $get( $path );
+$check( 200 === $answer['status'] && 0 === strpos( $answer['saved'], 'no; ' ), "contenuto protetto da password: {$answer['status']} {$answer['saved']}" );
+$answer = $get( $path . '?q=old-wordpress' );
+$check( 200 === $answer['status'] && 'no; password' === $answer['saved'], "lo stesso con WordPress prima della 6.8, che non chiede di non conservarlo: {$answer['status']} {$answer['saved']}" );
+wp_delete_post( $locked, true );
 $answer = $get( '/wmwp-test-address/?q=2', [ 'X-Forwarded-For: ZZMARK, 203.0.113.77' ] );
 $check( false === strpos( $answer['body'], 'ZZMARK' ) && false !== strpos( $answer['body'], '203.0.113.77' ), 'in X-Forwarded-For restano solo indirizzi' );
 $answer = $get( '/wmwp-test-nonce-unused/?q=2', [ 'X-Forwarded-For: x' ] );

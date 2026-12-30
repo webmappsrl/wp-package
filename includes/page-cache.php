@@ -2,7 +2,8 @@
 /**
  * Cache delle pagine (oc:9252): le pagine già calcolate si servono da file, prima che WordPress parta. Qui ci sono l'interruttore e
  * il riquadro del pannello; il motore è in page-cache-engine.php, le reti che svuotano la cache in page-cache-watch.php, la parte
- * che serve le pagine in page-cache-serve.php, le funzioni per il resto del plugin e per il tema in page-cache-api.php.
+ * che serve le pagine in page-cache-serve.php, le pagine pronte in anticipo in page-cache-prepare.php, le funzioni per il resto del
+ * plugin e per il tema in page-cache-api.php.
  *
  * @package wp-package
  */
@@ -111,6 +112,8 @@ function wmwp_page_cache_config(): array {
 		'known_transients'   => [ WMWP_SHARDS_CACHE_KEY, WMWP_WEBAPP_REDIRECTS_KEY, WMWP_DETAIL_INDEX_KEY ],
 		// Espressioni regolari delle righe da togliere dalla copia
 		'strip'              => WMWP_PAGE_CACHE_STRIP,
+		// Percorsi delle pagine da tenere pronte senza aspettare una visita, poche: page-cache-prepare.php
+		'prepare'            => [ trailingslashit( (string) wp_parse_url( (string) get_option( 'home' ), PHP_URL_PATH ) ) ],
 		'code_paths'         => array_values( array_unique( [ get_stylesheet_directory(), get_template_directory(), untrailingslashit( WMWP_PATH ), WP_LANG_DIR ] ) ),
 		'max_bytes'          => GB_IN_BYTES,
 		'check'              => WMWP_PAGE_CACHE_CHECK,
@@ -134,6 +137,7 @@ function wmwp_page_cache_config(): array {
 			$config[ $name ] = max( 1, (int) $config[ $name ] );
 		}
 	}
+	$config['prepare'] = array_slice( array_values( preg_grep( '#^/#', $config['prepare'] ) ), 0, WMWP_PAGE_CACHE_PREPARE_MAX );
 	// Nel dubbio un parametro è un testo, che non si riordina, e uno letto non si ignora
 	$config['list']   = array_values( array_diff( $config['list'], $config['text'] ) );
 	$config['ignore'] = array_values( array_diff( $config['ignore'], $config['list'], $config['text'] ) );
@@ -196,8 +200,19 @@ function wmwp_page_cache_sync(): void {
 		wp_schedule_event( time() + WMWP_PAGE_CACHE_SWEEP_EVERY, wmwp_data_schedule_name( WMWP_PAGE_CACHE_SWEEP_EVERY ), WMWP_PAGE_CACHE_SWEEP_HOOK );
 	}
 	wmwp_page_cache_watch();
+	if ( $is_new ) {
+		wmwp_page_cache_plan_prepare();
+	}
 }
 add_action( 'wp_loaded', 'wmwp_page_cache_sync' );
+
+/** Un contenuto protetto da una password non si salva, nemmeno la pagina che la chiede. WordPress lo chiede da sé solo dalla 6.8. */
+function wmwp_page_cache_skip_protected(): void {
+	if ( is_singular() && post_password_required( get_queried_object_id() ) ) {
+		wmwp_page_cache_skip( 'password' );
+	}
+}
+add_action( 'template_redirect', 'wmwp_page_cache_skip_protected', 0 );
 
 /** Crea la cartella delle copie, che il server web non deve servire. */
 function wmwp_page_cache_make_home(): bool {
@@ -250,6 +265,7 @@ add_action(
 	function () {
 		if ( wmwp_page_cache_is_enabled() ) {
 			wmwp_page_cache_sweep( (int) ( wmwp_page_cache_conf()['max_bytes'] ?? GB_IN_BYTES ) );
+			wmwp_page_cache_prepare();
 		}
 	}
 );
@@ -266,7 +282,7 @@ if ( wmwp_page_cache_is_enabled() && wmwp_page_cache_conf() ) {
 /**
  * Stato della cache. Le date sono null se quel controllo non è mai riuscito o non è mai fallito.
  *
- * @return array{pages: int, bytes: int, cleared_at: ?int, cleared_why: string, clears_today: int, shard_ok: ?int, shard_failed: ?int, db_ok: ?int, db_failed: ?int, code_ok: ?int, code_failed: ?int}
+ * @return array{pages: int, bytes: int, cleared_at: ?int, cleared_why: string, clears_today: int, clears_hour: int, shard_ok: ?int, shard_failed: ?int, db_ok: ?int, db_failed: ?int, db_changed: ?int, code_ok: ?int, code_failed: ?int, code_changed: ?int}
  */
 function wmwp_page_cache_status(): array {
 	$dir    = wmwp_page_cache_dir();
@@ -302,13 +318,54 @@ function wmwp_page_cache_status(): array {
 		'cleared_at'   => (int) ( $cleared['at'] ?? 0 ) ?: null,
 		'cleared_why'  => (string) ( $cleared['why'] ?? '' ),
 		'clears_today' => ( $cleared['day'] ?? '' ) === wmwp_page_cache_day() ? (int) ( $cleared['today'] ?? 0 ) : 0,
+		'clears_hour'  => count( wmwp_page_cache_clears_since( time() - HOUR_IN_SECONDS ) ),
 		'shard_ok'     => $shard['ok'] ?: null,
 		'shard_failed' => $shard['failed'] ?: null,
 		'db_ok'        => (int) ( $database['ok'] ?? 0 ) ?: null,
 		'db_failed'    => (int) ( $database['failed'] ?? 0 ) ?: null,
+		'db_changed'   => (int) ( $database['changed'] ?? 0 ) ?: null,
 		'code_ok'      => (int) ( $code['ok'] ?? 0 ) ?: null,
 		'code_failed'  => (int) ( $code['failed'] ?? 0 ) ?: null,
+		'code_changed' => (int) ( $code['changed'] ?? 0 ) ?: null,
 	];
+}
+
+/**
+ * Svuotamenti dopo un certo momento, dal più recente.
+ *
+ * @return list<array{at: int, why: string}>
+ */
+function wmwp_page_cache_clears_since( int $time ): array {
+	return array_values( array_filter( wmwp_page_cache_clears(), fn( array $clear ): bool => $clear['at'] > $time ) );
+}
+
+/** Quante volte la cache si è svuotata nell'ultima ora e per quali motivi, dal più frequente: fa trovare chi scrive di continuo. */
+function wmwp_page_cache_hour_html(): string {
+	$whys = array_count_values( array_column( wmwp_page_cache_clears_since( time() - HOUR_IN_SECONDS ), 'why' ) );
+	arsort( $whys );
+	$count = array_sum( $whys );
+	// Lo storico ne tiene un certo numero: se sono tutti dell'ultima ora, potevano essere di più
+	$html  = esc_html( number_format_i18n( $count ) . ( $count >= WMWP_PAGE_CACHE_CLEARS_MAX ? '+' : '' ) );
+	$items = '';
+	foreach ( array_slice( $whys, 0, 5, true ) as $why => $times ) {
+		$items .= '<li>' . esc_html( number_format_i18n( $times ) . ' × ' . wmwp_page_cache_why_label( (string) $why ) ) . '</li>';
+	}
+	return $html . ( '' !== $items ? '<ul class="ul-disc">' . $items . '</ul>' : '' );
+}
+
+/** Gli ultimi 20 svuotamenti con ora e motivo, chiusi finché non si aprono. Se ce n'è uno solo è quello già scritto nella riga. */
+function wmwp_page_cache_history_html(): string {
+	$clears = array_slice( wmwp_page_cache_clears(), 0, 20 );
+	if ( count( $clears ) < 2 ) {
+		return '';
+	}
+	$html = '';
+	foreach ( $clears as $clear ) {
+		$html .= '<li>' . esc_html( wmwp_data_format_time( $clear['at'] ) . ', ' . wmwp_page_cache_why_label( $clear['why'] ) ) . '</li>';
+	}
+	/* translators: %s: how many times are listed */
+	$title = sprintf( __( 'Show the latest times, with the reason (%s)', 'wp-package' ), number_format_i18n( count( $clears ) ) );
+	return '<details><summary>' . esc_html( $title ) . '</summary><ol>' . $html . '</ol></details>';
 }
 
 /** Motivo di uno svuotamento in parole; quello tecnico (tabella, impostazione) resta fra parentesi, per chi deve capire chi scrive. */
@@ -438,7 +495,14 @@ function wmwp_page_cache_panel_html(): string {
 	if ( $enabled && ! $reasons ) {
 		$status = wmwp_page_cache_status();
 		/* translators: 1: date of the last successful check, 2: date of the last failed check */
-		$checks  = __( 'Last successful: %1$s. Last failed: %2$s.', 'wp-package' );
+		$checks = __( 'Last successful: %1$s. Last failed: %2$s.', 'wp-package' );
+		/* translators: %s: date */
+		$changes = __( 'Last change found: %s.', 'wp-package' );
+		// Una modifica trovata da un controllo fa ricalcolare le pagine senza essere uno svuotamento
+		$check_text = function ( string $name ) use ( $status, $checks, $changes ): string {
+			$text = sprintf( $checks, wmwp_data_format_time( $status[ $name . '_ok' ] ), wmwp_data_format_time( $status[ $name . '_failed' ] ) );
+			return esc_html( 'shard' === $name ? $text : $text . ' ' . sprintf( $changes, wmwp_data_format_time( $status[ $name . '_changed' ] ) ) );
+		};
 		$cleared = wmwp_data_format_time( $status['cleared_at'] );
 		if ( '' !== $status['cleared_why'] ) {
 			$cleared .= ', ' . wmwp_page_cache_why_label( $status['cleared_why'] );
@@ -448,10 +512,11 @@ function wmwp_page_cache_panel_html(): string {
 		$rows    += [
 			__( 'Saved pages', 'wp-package' )           => esc_html( number_format_i18n( $status['pages'] ) ),
 			__( 'Disk space', 'wp-package' )            => esc_html( (string) size_format( $status['bytes'], $status['bytes'] >= MB_IN_BYTES ? 1 : 0 ) ),
-			__( 'Last cleared', 'wp-package' )          => esc_html( $cleared ),
-			__( 'Checks of the shard', 'wp-package' )   => esc_html( sprintf( $checks, wmwp_data_format_time( $status['shard_ok'] ), wmwp_data_format_time( $status['shard_failed'] ) ) ),
-			__( 'Checks of the database', 'wp-package' ) => esc_html( sprintf( $checks, wmwp_data_format_time( $status['db_ok'] ), wmwp_data_format_time( $status['db_failed'] ) ) ),
-			__( 'Checks of the site files', 'wp-package' ) => esc_html( sprintf( $checks, wmwp_data_format_time( $status['code_ok'] ), wmwp_data_format_time( $status['code_failed'] ) ) ),
+			__( 'Last cleared', 'wp-package' )          => esc_html( $cleared ) . wmwp_page_cache_history_html(),
+			__( 'Times cleared in the last hour', 'wp-package' ) => wmwp_page_cache_hour_html(),
+			__( 'Checks of the shard', 'wp-package' )   => $check_text( 'shard' ),
+			__( 'Checks of the database', 'wp-package' ) => $check_text( 'db' ),
+			__( 'Checks of the site files', 'wp-package' ) => $check_text( 'code' ),
 		];
 	}
 	$html .= '<table class="form-table">';

@@ -104,7 +104,7 @@ $check( $key( '/a/', [], [], [ 'text' => [ 'q' ] ] ) !== $key( '/a/' ), 'elenco 
   in ordine alfabetico. Sempre ignorati: `utm_*`, `fbclid`, `gclid`, `gbraid`, `wbraid`, `msclkid`, `mc_cid`, `mc_eid`,
   `igshid`. Cookie che escludono: `wordpress_*`, `wp-postpass*`, `comment_author*`, `wp-settings*`, `PHPSESSID`.
 - [x] **Step 4:** stesso comando → PASS.
-- [ ] **Step 5: Commit** `feat(oc:9252): chiave della cache delle pagine dalla richiesta`
+- [x] **Step 5: Commit** `feat(oc:9252): chiave della cache delle pagine dalla richiesta`
 
 ### Task 2: Copie, validità, lucchetti e pulizia
 
@@ -140,7 +140,7 @@ Requisiti: [R7](overview.md#r7), [R11](overview.md#r11), [R12](overview.md#r12),
   `wp-content/languages`, senza `.git`, `node_modules`, `docs`, `tests`), più i file principali degli altri plugin, gli
   `style.css` dei temi, `mu-plugins/*.php`, `wp-includes/version.php` e `wp-config.php`: nome, data e dimensione.
 - [x] **Step 4:** PASS; le prove con i permessi si ripetono come `www-data`.
-- [ ] **Step 5: Commit** `feat(oc:9252): copie delle pagine su file, validità e pulizia`
+- [x] **Step 5: Commit** `feat(oc:9252): copie delle pagine su file, validità e pulizia`
 
 ### Task 3: Le modifiche al database
 
@@ -196,7 +196,7 @@ $check( ! $clears( fn() => update_option( 'cron', $cron ) ), 'lavori programmati
   con righe da escludere: conteggio, somma e XOR dei CRC32 delle colonne che finiscono nelle pagine; le altre: `CHECKSUM
   TABLE`. Il confronto è voce per voce (`parts.json`): una voce nuova non è una modifica.
 - [x] **Step 5:** PASS.
-- [ ] **Step 6: Commit** `feat(oc:9252): la cache delle pagine si svuota quando cambia il database`
+- [x] **Step 6: Commit** `feat(oc:9252): la cache delle pagine si svuota quando cambia il database`
 
 ### Task 4: I dati dello shard
 
@@ -232,7 +232,7 @@ Requisiti: [R5](overview.md#r5), [R6](overview.md#r6), [R17](overview.md#r17).
   che legge la copia, `wmwp_app_config()` e `wmwp_app_overlays()`. Transient conosciuti: `wmwp_shards_config`,
   `wmwp_webapp_redirects`; seguito: `wmwp_detail_index`.
 - [x] **Step 4:** PASS, e `tests/php/live.php`, `app-config.php`, `app-overlays.php`, `detail-cache.php` restano PASS.
-- [ ] **Step 5: Commit** `feat(oc:9252): le copie delle pagine seguono i dati dello shard`
+- [x] **Step 5: Commit** `feat(oc:9252): le copie delle pagine seguono i dati dello shard`
 
 ### Task 5: Servire e salvare
 
@@ -304,7 +304,7 @@ try {
      secondi) e comunque una al minuto; mai con `DISABLE_WP_CRON`.
 - [x] **Step 5:** `includes/grid.php`: le griglie senza dati (`wmwp_grid_message()`) chiamano `wmwp_page_cache_skip( 'missing-data' )`.
 - [x] **Step 6:** PASS; una pagina pronta sotto 0,05 secondi, mediana di 50 richieste.
-- [ ] **Step 7: Commit** `feat(oc:9252): le pagine già calcolate si servono da file`
+- [x] **Step 7: Commit** `feat(oc:9252): le pagine già calcolate si servono da file`
 
 ### Task 6: Interruttore, configurazione e riquadro
 
@@ -348,7 +348,7 @@ Requisiti: [R3](overview.md#r3), [R9](overview.md#r9), [R10](overview.md#r10), [
 - [x] **Step 4:** traduzione italiana dei testi nuovi, con i comandi del README, sezione «Traduzioni».
 - [x] **Step 5:** PASS.
 - [x] **Step 6:** riquadro provato da tastiera e con VoiceOver in Safari, contrasto WCAG 2.2 AA, a 1280 e 390 px.
-- [ ] **Step 7: Commit** `feat(oc:9252): interruttore e riquadro della cache delle pagine`
+- [x] **Step 7: Commit** `feat(oc:9252): interruttore e riquadro della cache delle pagine`
 
 ### Task 7: Documenti e versione
 
@@ -361,7 +361,7 @@ Requisito: [R15](overview.md#r15).
 - [x] **Step 2:** versione 0.17.0 in `index.php` (intestazione e `WMWP_VERSION`) e voce del `CHANGELOG.md`.
 - [x] **Step 3:** `grep -rniE 'forestas|sardegna' includes/page-cache* includes/class-wmwp-page-cache* tests/php/page-cache*` →
   nessuna riga.
-- [ ] **Step 4: Commit** `docs(oc:9252): cache delle pagine nel README, versione 0.17.0`
+- [x] **Step 4: Commit** `docs(oc:9252): cache delle pagine nel README, versione 0.17.0`
 
 ### Task 8: Prova completa sulla copia uguale alla produzione
 
@@ -376,6 +376,88 @@ Verifica di tutti i requisiti, insieme al child: [R1](overview.md#r1), [R4](over
 - [x] **Step 3:** 4 giri di aggiornamento, 160 visite e una news aperta nel pannello: nessuno svuotamento.
 - [x] **Step 4:** tutti i test PHP e JS del plugin (JS con Node 22): PASS.
 - [x] **Step 5:** esiti in `notes.md`. Un requisito che non passa si corregge e si riprova qui, prima della PR.
+
+## Aggiunte del 30/12/2026
+
+I requisiti sono in [notes.md](notes.md#modifiche-ai-requisiti). Ogni task comincia dal test che fallisce.
+
+### Task 9: La copia di prima mentre si calcola quella nuova
+
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-9).
+
+Requisiti: [R22](overview.md#r22), [R4](overview.md#r4) e [R18](overview.md#r18) come sono scritti in [notes.md](notes.md#modifiche-ai-requisiti).
+
+**Files:** Modify `includes/page-cache-engine.php`, `includes/page-cache-serve.php`, `includes/page-cache-watch.php`; Test
+`tests/php/page-cache-store.php`, `page-cache-watch.php`, `page-cache-http.php`.
+
+**Interfaces — Produces:**
+
+- `wmwp_page_cache_hide(): void` e `wmwp_page_cache_hide_mark(): string`: file `hide`, un segno che ogni copia porta con sé (`hide`
+  nei suoi dati). Quando cambia, le copie di prima non si mostrano più. Lo cambiano gli svuotamenti `start`, `button` e `command`.
+- `wmwp_page_cache_query_hides( string $table, string $sql ): bool`: contenuto cancellato, non più pubblico o con una password.
+- `wmwp_page_cache_previous( string $key ): ?array`: copia superata che si può mostrare: stesso segno, stesso giorno, stessi file.
+- `WMWP_PAGE_CACHE_PREVIOUS_FOR = 10`: secondi dall'inizio del calcolo, scritto nel lucchetto da chi calcola.
+- `X-WMWP-Cache: stale`.
+
+- [x] **Step 1: test che fallisce.** Dieci visite insieme dopo una modifica: una calcola, nove ricevono subito la pagina di prima; la
+  visita dopo riceve quella nuova. Dopo il pulsante nessuna riceve quella di prima. Oltre i 10 secondi si aspetta. Una pagina che non
+  si può più salvare perde la copia di prima. Una copia superata resta su disco fino alla pulizia successiva.
+- [x] **Step 2: implementare**, poi PASS.
+
+### Task 10: La pagina non cambiata non si riscarica
+
+Requisito: [R23](overview.md#r23), in [notes.md](notes.md#modifiche-ai-requisiti).
+
+**Files:** Modify `includes/page-cache-engine.php`, `includes/page-cache-serve.php`; Test `tests/php/page-cache-http.php`.
+
+**Interfaces — Produces:** `etag` nei dati della copia (impronta di intestazioni e HTML), `ETag: W/"…"` e, se la pagina non dice altro,
+`Cache-Control: no-cache` nelle risposte `hit` e `stale`; `304` se `If-None-Match` contiene quell'impronta.
+
+- [x] **Step 1: test che fallisce.** 304 senza corpo con l'impronta giusta, anche in un elenco o con `-gzip`; 200 con un'altra, dopo una
+  modifica o da collegati; stessa impronta per una pagina ricalcolata uguale; il `Cache-Control` della pagina resta il suo.
+- [x] **Step 2: implementare**, poi PASS.
+
+### Task 11: Le pagine principali pronte da sole
+
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-11).
+
+Requisito: [R24](overview.md#r24), in [notes.md](notes.md#modifiche-ai-requisiti).
+
+**Files:** Create `includes/page-cache-prepare.php`; Modify `includes/page-cache.php`, `includes/page-cache-watch.php`,
+`includes/page-cache-serve.php`, `index.php`; Test `tests/php/page-cache-panel.php`.
+
+**Interfaces — Produces:**
+
+- Chiave `prepare` di `wmwp_page_cache_config`: percorsi, 10 al massimo; di base la home.
+- Evento `wmwp_page_cache_prepare`, programmato alla fine di una richiesta che ha svuotato: dopo 5 secondi, e non prima di un minuto
+  dall'ultima preparazione. La preparazione gira anche dopo la pulizia, ogni 5 minuti.
+- `wmwp_page_cache_prepare_each( array $paths, callable $ask ): int`: una alla volta, pausa lunga quanto il calcolo e mai meno di mezzo
+  secondo, stop se una pagina ci mette più di 5 secondi o se ne sono passati 30.
+
+- [x] **Step 1: test che fallisce.** La configurazione ha la home; un sito ne dichiara altre, al massimo 10; uno svuotamento programma un
+  evento solo; dopo l'evento la prima visita è `hit`; una pagina valida non si rifà; con il server lento ci si ferma; spenta la cache
+  l'evento sparisce.
+- [x] **Step 2: implementare**, poi PASS.
+
+### Task 13: Lo storico degli svuotamenti
+
+Requisito: [R25](overview.md#r25), in [notes.md](notes.md#modifiche-ai-requisiti).
+
+**Files:** Modify `includes/page-cache-engine.php`, `includes/page-cache.php`; Test `tests/php/page-cache-store.php`,
+`tests/php/page-cache-panel.php`.
+
+**Interfaces — Produces:** `recent` in `cleared.json` (`[ora, motivo]`, dal più recente, 100 al massimo);
+`wmwp_page_cache_clears(): list<array{at: int, why: string}>`; `clears_hour` in `wmwp_page_cache_status()`.
+
+- [x] **Step 1: test che fallisce.** Ordine, ora e motivo; non oltre 100; un file di prima o rovinato non rompe niente; nel riquadro i
+  motivi dell'ultima ora dal più frequente e gli ultimi 20 chiusi; il motivo non porta HTML; con uno solo niente elenco.
+- [x] **Step 2: implementare**, poi PASS.
+
+### Task 12: Documenti e prova completa
+
+- [x] **Step 1:** `README.md`, `CHANGELOG.md` e `docs/knowledge/9252-cache-delle-pagine.md`.
+- [ ] **Step 2:** tutti i test PHP e JS del plugin; prova con il child sulla copia uguale alla produzione.
+- [x] **Step 3:** review con un agente che non conosce il lavoro, finché non restano bloccanti.
 
 ## Dopo il codice
 

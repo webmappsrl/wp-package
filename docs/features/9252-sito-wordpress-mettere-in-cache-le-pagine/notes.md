@@ -5,9 +5,79 @@
 
 ## Modifiche ai requisiti
 
-Nessuna.
+Il dev, il 30/12/2026, ha chiesto di riprendere tre idee dai plugin di cache più diffusi prima di aprire la PR. Le idee sono state
+riscritte da zero: nessuna riga viene dal loro codice.
+
+### 2026-12-30 — la copia di prima mentre si calcola quella nuova
+
+- **Requisito:** [R22](overview.md#r22)
+- **Effetto:** aggiunto
+- **Decide:** dev
+- **Testo nuovo:**
+  > Mentre una visita ricalcola una pagina, le altre ricevono subito la copia di prima, per 10 secondi al massimo
+  > dall'inizio del calcolo; poi aspettano come in [R18](overview.md#r18). Non succede quando la copia di prima non si deve
+  > più vedere: contenuto cancellato, non più pubblico o protetto da una password, «Svuota la cache», cache appena accesa,
+  > file del sito cambiati, copia di un altro giorno, pagina che non si può più salvare. L'intestazione di
+  > [R1](overview.md#r1) lo dice.
+
+### 2026-12-30 — una pagina non cambiata non si riscarica
+
+- **Requisito:** [R23](overview.md#r23)
+- **Effetto:** aggiunto
+- **Decide:** dev
+- **Testo nuovo:**
+  > Chi riapre una pagina che ha già scaricato riceve solo la conferma che non è cambiata (304), senza la pagina. Il browser
+  > chiede conferma a ogni apertura: non mostra mai da solo una pagina vecchia.
+
+### 2026-12-30 — le pagine principali si preparano da sole
+
+- **Requisito:** [R24](overview.md#r24)
+- **Effetto:** aggiunto
+- **Decide:** dev
+- **Testo nuovo:**
+  > Il sito dichiara poche pagine, 10 al massimo, che il plugin tiene pronte senza aspettare che qualcuno le apra: poco dopo
+  > uno svuotamento, al massimo una volta al minuto, e comunque ogni 5 minuti, quindi anche dopo la mezzanotte. Le fa
+  > WP-Cron, che parte con una visita qualunque. Si calcolano una alla volta, con una pausa, e ci si ferma se il
+  > server è lento. Una pagina ancora valida non si ricalcola. Se il sito non dichiara niente si prepara solo la home.
+
+### 2026-12-30 — quante volte si svuota, e perché
+
+- **Requisito:** [R25](overview.md#r25)
+- **Effetto:** aggiunto
+- **Decide:** dev
+- **Testo nuovo:**
+  > Il riquadro di [R10](overview.md#r10) dice quante volte la cache si è svuotata nell'ultima ora, contate per motivo, e
+  > a richiesta elenca le ultime 20 con ora e motivo. Così si vede subito se qualcosa la svuota di continuo, e che cosa.
+
+### 2026-12-30 — eccezione durante il ricalcolo
+
+- **Requisito:** [R4](overview.md#r4)
+- **Effetto:** modificato
+- **Decide:** dev
+- **Testo nuovo:**
+  > Quando in WordPress cambia un contenuto, un termine, un menu, una traduzione o un'impostazione, la visita successiva di
+  > chiunque mostra la modifica. Fa eccezione, per pochi secondi, chi arriva mentre la pagina nuova si sta calcolando
+  > ([R22](overview.md#r22)). Lo decide la scrittura nel database, da qualunque codice arrivi, e non un elenco di salvataggi
+  > da tenere aggiornato. Ciò che non cambia le pagine non svuota la cache: aprire un contenuto e restarci, i salvataggi
+  > automatici, gli accessi degli utenti, i dati temporanei, gli appunti interni di WordPress e WPML, le date e gli esiti
+  > dei controlli dello shard. Un'impostazione conta se almeno una pagina la legge, e il plugin lo impara da solo, o se
+  > WordPress la carica a ogni visita, perché un tema può leggerla senza chiederla per nome. Le impostazioni di servizio che
+  > cambiano di continuo si escludono per nome, in un elenco che un sito può allungare. Per tutto il resto, nel dubbio la
+  > cache si svuota, e il riquadro di [R10](overview.md#r10) dice per quale scrittura.
+
+### 2026-12-30 — chi aspetta il calcolo riceve la copia di prima, se c'è
+
+- **Requisito:** [R18](overview.md#r18)
+- **Effetto:** modificato
+- **Decide:** dev
+- **Testo nuovo:**
+  > Per una pagina senza copia parte un calcolo per volta e le altre richieste aspettano quel risultato, per un tempo
+  > massimo. Se c'è una copia di prima ricevono quella ([R22](overview.md#r22)). Se la pagina non si può salvare, o il
+  > calcolo si interrompe, le altre non si mettono in fila.
 
 ## Divergenze dal piano, task per task
+
+I passi «Commit» dei singoli task sono diventati un commit solo, fatto quando l'ha chiesto il dev.
 
 ### Task 3
 
@@ -50,6 +120,18 @@ La configurazione ha una chiave in più, `tables`: le tabelle dell'elenco che es
 
 Tre test del plugin non passano: `detail-aws`, `detail-print` e `detail-render`. Danno gli stessi errori anche con il codice di
 `develop` sulla stessa copia di prova, quindi non dipendono dalla cache. Tutti gli altri test PHP e i 157 JavaScript passano.
+
+### Task 9
+
+- **Chi arriva durante il calcolo prova prima la copia di prima, poi aspetta:** aspettare anche solo 25 ms non serviva.
+- **Il segno `hide` vale per tutte le copie insieme**, non per la pagina del contenuto tolto: quel contenuto può comparire in elenchi, home e
+  menu, e quali pagine lo mostrano non si sa.
+
+### Task 11
+
+- **`index.php` carica la cache se ci sono tutti i suoi file, senza contarli:** il numero scritto a mano era rimasto tre.
+- **Prova nella copia locale:** lì l'indirizzo pubblico del sito non risponde dall'interno del contenitore, quindi WP-Cron va mandato al
+  server stesso. Su dev, UAT e in produzione WP-Cron parte già da solo (visto nei log del 30/12/2026).
 
 ## Bug trovati
 
@@ -105,7 +187,48 @@ Trovati dalla review del 29/12/2026, tutti riprodotti con un test prima di corre
   risponde allo stesso modo.
 - **Il titolo di una pagina tornata in bozza** può restare in un menu o nel percorso delle pagine figlie: cambiarlo non svuotava la cache.
 
+Trovato rileggendo le aggiunte del 30/12/2026:
+
+- **Pagina calcolata nell'istante in cui un contenuto si cancella:** nasceva con il contenuto ancora dentro e con il segno già nuovo, quindi
+  poteva essere mostrata come copia di prima per qualche secondo. Ora il segno cambia anche alla fine della richiesta che cancella.
+
+Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli:
+
+- **Scheda di un dato tolto dallo shard:** la pagina diventava 404, ma chi arrivava durante un calcolo riceveva ancora quella di prima, per
+  tutto il tempo in cui c'erano visite: 10 su 12 nella prova. La copia si toglieva solo se la cache era stata svuotata, e i 10
+  secondi ripartivano a ogni calcolo. Ora la copia si toglie appena la pagina risulta non salvabile, e i 10 secondi contano dal primo
+  calcolo, anche se quello non arriva in fondo.
+- **Cache ferma con il file `off`:** WP-Cron continuava a calcolare le pagine principali senza poterle salvare. Ora non lo fa.
+- **Dopo l'accensione** le pagine principali aspettavano la prima pulizia, 5 minuti. Ora si preparano subito.
+- **Una pagina da preparare con caratteri da codificare** non si preparava mai: si chiedeva l'indirizzo com'era scritto.
+- **Una copia senza l'impronta per il browser** (scritta da una versione precedente) dava un errore. Ora non vale.
+- **Il motivo di un controllo del database fallito si perdeva.** Ora è nel log di PHP.
+- **Una copia nuova che non si può scrivere** (cartella non scrivibile) lasciava sul disco quella di prima e i 10 secondi ripartivano a
+  ogni calcolo. Ora il conteggio riparte solo quando la copia, o il motivo per cui non si salva, è scritta davvero.
+- **Pagina con titolo o indirizzo «revision» o «auto-draft»:** metterle una password o toglierla dal sito non svuotava la cache, e la
+  copia si vedeva ancora fino a un minuto. Ora conta la colonna, non il testo.
+- **Contenuto protetto da una password:** WordPress chiede di non conservarne la pagina solo dalla versione 6.8. Con quelle prima il plugin
+  salvava la pagina che chiede la password: senza danni, ma [R8](overview.md#r8) dice che non si salva. Ora non si salva mai.
+- **`X-Forwarded-Proto` scritto in modo strano** arrivava alla pagina. Ora la pagina legge solo il valore che sta nella chiave.
+- **Un indirizzo IPv6 finto e cortissimo in `X-Forwarded-For`** (`a::b`) si trovava per caso nel CSS, e la pagina non si salvava.
+- **I lucchetti dei dati dello shard non si toglievano mai.** Ora se ne vanno con lo stato del dato, dopo una settimana senza usarlo.
+- **Una modifica trovata dai controlli non si vedeva nel riquadro.** Ora c'è la data dell'ultima, per il database e per i file.
+- **Proxy che scrive `X-Forwarded-Proto: HTTPS` in maiuscolo:** le pagine pronte in anticipo finivano sotto una chiave che nessun
+  visitatore chiede. Ora la richiesta che il server fa a sé stesso porta il valore com'è arrivato.
+- **Due richieste che svuotano insieme** perdevano voci dello storico e del conto di oggi: 58 su 80 con quattro processi. Ora un
+  lucchetto le mette in fila.
+- **`wp wmwp page-cache status`** mostrava come numeri le date delle modifiche trovate dai controlli.
+- **`page-cache-panel` falliva a volte:** leggeva un elenco dei lavori programmati già cambiato da una richiesta vera.
+
 ## Decisioni
+
+- **Una modifica normale lascia vedere la copia di prima per pochi secondi, togliere un contenuto no:** è l'unico caso in cui una pagina
+  vecchia può fare un danno. Vale per le scritture di WordPress; un contenuto tolto nello shard può restare visibile, a chi arriva
+  durante il calcolo, per quei 10 secondi.
+- **Le intestazioni per il browser ci sono solo sulle copie**, non sulle pagine appena calcolate: se la pagina non si salva, non c'è
+  un'impronta con cui confrontarla.
+- **Una pagina che dice già quanto dura (`Cache-Control`) resta com'è.**
+- **La preparazione conta come una visita qualunque:** se trova la pagina già in calcolo riceve la copia di prima e non insiste.
 
 - **Il protocollo fa parte della chiave**, con `HTTPS` e `X-Forwarded-Proto` separati: un'intestazione scritta in modo strano non sporca
   la copia buona.
@@ -145,6 +268,13 @@ delle prove è una copia dei dati veri, che si può fermare, rallentare o modifi
 - **Riavvio del server web con la cache accesa:** le 16 copie si usano ancora. Nessuna pagina chiede file di `/wp-content/cache/`, e dal
   browser quella cartella risponde 403.
 - **Alla fine** 16 copie su 16 sono uguali alla pagina calcolata in quel momento.
+- **Modifica con 12 visite insieme alla home** (30/12/2026): una la calcola in 0,5 secondi, le altre 11 ricevono la copia di prima in meno
+  di 0,08 secondi.
+- **Pagina già vista:** la home scarica 0 byte invece di 64 KB.
+- **Pagine pronte in anticipo:** dopo una modifica home, news e sentieri, in italiano e in inglese, tornano pronte da sole in 30-70
+  secondi, e la prima visita le riceve dalla copia in circa 0,04 secondi.
+- **Storico degli svuotamenti:** con un'impostazione riscritta cinque volte il riquadro dice «6 nell'ultima ora», 5 per quell'impostazione, e
+  la nomina. Con quattro processi che svuotano insieme non manca nessuna voce.
 - **Con uno shard di sviluppo vero**, modificato dal suo pannello: un avviso, un punto di interesse, un ente e il `config.json` si vedono da
   soli in 25-79 secondi, e dopo ogni modifica le pagine tornano dalla copia. Senza modifiche, un minuto di visite non svuota niente. Le
   pagine uscite incomplete perché lo shard non ha risposto per qualche secondo non si sono salvate.
@@ -153,5 +283,8 @@ delle prove è una copia dei dati veri, che si può fermare, rallentare o modifi
 
 - **Titolo di una pagina madre mai pubblicata**, mostrato nel percorso di una figlia pubblicata: se cambia, si vede alla modifica
   successiva o dalla mezzanotte.
-- **Titolo o indirizzo che diventano esattamente «revision»** con una scrittura fuori da WordPress: stesso ritardo.
+- **Pagina nuova con titolo o indirizzo esattamente «revision»:** non svuota la cache, si vede con il controllo del database, entro un
+  minuto. Una pagina che già esiste la svuota come le altre.
+- **Indirizzi IPv6 finti di 7 caratteri o più** in `X-Forwarded-For`, come `feed::a`, si possono trovare per caso nel CSS: la pagina
+  calcolata da quella visita non si salva, le altre sì.
 - **I lucchetti delle pagine usano 3 caratteri della chiave:** due pagine diverse possono aspettarsi a vicenda, per poco e di rado.

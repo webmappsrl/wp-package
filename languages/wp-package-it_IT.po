@@ -1,8 +1,8 @@
 msgid ""
 msgstr ""
 "Project-Id-Version: WP Package 0.1.0\n"
-"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package\n"
-"POT-Creation-Date: 2026-12-29T16:18:30+00:00\n"
+"Report-Msgid-Bugs-To: https://wordpress.org/support/plugin/wp-package-dev\n"
+"POT-Creation-Date: 2026-12-30T10:20:03+00:00\n"
 "PO-Revision-Date: 2026-11-09 17:00+0000\n"
 "Last-Translator: Webmapp\n"
 "Language-Team: Italiano\n"
@@ -27,8 +27,8 @@ msgstr ""
 #. Description of the plugin
 #: index.php
 msgid ""
-"Unified site search and detail pages for Webmapp shards: tracks and POIs from "
-"the shard APIs, sources added by the theme."
+"Unified site search and detail pages for Webmapp shards: tracks and POIs "
+"from the shard APIs, sources added by the theme."
 msgstr ""
 "Ricerca unica del sito e pagine di dettaglio per gli shard Webmapp: tracce e "
 "POI dalle API dello shard, source aggiunte dal tema."
@@ -91,7 +91,8 @@ msgid "Overlay"
 msgstr "Overlay"
 
 #: includes/area-pages.php:237
-msgid "This overlay is not in the app configuration: its area pages answer 404."
+msgid ""
+"This overlay is not in the app configuration: its area pages answer 404."
 msgstr ""
 "Questo overlay non è nella configurazione dell'app: le pagine delle sue aree "
 "rispondono 404."
@@ -128,8 +129,8 @@ msgstr "Un aggiornamento di questo dato è già in corso."
 
 #: includes/data-refresh.php:221
 msgid ""
-"Another rebuild of the tracks and points of interest is running: try again in "
-"a minute."
+"Another rebuild of the tracks and points of interest is running: try again "
+"in a minute."
 msgstr ""
 "È già in corso un'altra ricostruzione di percorsi e punti di interesse: "
 "riprova fra un minuto."
@@ -180,8 +181,8 @@ msgstr "Aggiornamento dei dati dello shard"
 #: includes/data-refresh.php:365
 msgid ""
 "The site keeps a copy of these data from the shard. «Update now» copies what "
-"the shard has already published: a change just saved in Nova may not be there "
-"yet, until the shard has processed it."
+"the shard has already published: a change just saved in Nova may not be "
+"there yet, until the shard has processed it."
 msgstr ""
 "Il sito tiene una copia di questi dati dello shard. «Aggiorna ora» copia "
 "quello che lo shard ha già pubblicato: una modifica appena salvata in Nova "
@@ -307,7 +308,7 @@ msgid "Finish"
 msgstr "Arrivo"
 
 #. translators: %s: line of code to add to wp-config.php
-#: includes/page-cache.php:45
+#: includes/page-cache.php:46
 #, php-format
 msgid ""
 "In wp-config.php this line is missing, before the one that loads wp-"
@@ -316,188 +317,204 @@ msgstr ""
 "In wp-config.php manca questa riga, prima di quella che carica wp-"
 "settings.php: %s"
 
-#: includes/page-cache.php:48
+#: includes/page-cache.php:49
 msgid "Another plugin already uses the file wp-content/advanced-cache.php."
 msgstr "Un altro plugin usa già il file wp-content/advanced-cache.php."
 
-#: includes/page-cache.php:51
+#: includes/page-cache.php:52
 msgid "WordPress cannot write in the wp-content folder."
 msgstr "WordPress non può scrivere nella cartella wp-content."
 
-#: includes/page-cache.php:54
+#: includes/page-cache.php:55
 msgid "It does not work with a network of sites."
 msgstr "Non funziona con una rete di siti (multisito)."
 
-#: includes/page-cache.php:57
+#: includes/page-cache.php:58
 msgid ""
 "It does not work together with a persistent object cache (wp-content/object-"
 "cache.php)."
 msgstr ""
-"Non funziona insieme a una cache degli oggetti persistente (wp-content/object-"
-"cache.php)."
+"Non funziona insieme a una cache degli oggetti persistente (wp-content/"
+"object-cache.php)."
 
 #. translators: %s: name of a PHP extension
-#: includes/page-cache.php:62
+#: includes/page-cache.php:63
 #, php-format
 msgid "The PHP extension %s is missing."
 msgstr "Manca l'estensione PHP %s."
 
-#: includes/page-cache.php:317
+#. translators: %s: how many times are listed
+#: includes/page-cache.php:367
+#, php-format
+msgid "Show the latest times, with the reason (%s)"
+msgstr "Mostra le ultime volte, con il motivo (%s)"
+
+#: includes/page-cache.php:374
 msgid "cache turned on"
 msgstr "cache accesa"
 
-#: includes/page-cache.php:318
+#: includes/page-cache.php:375
 msgid "button «Clear the cache»"
 msgstr "pulsante «Svuota la cache»"
 
-#: includes/page-cache.php:319
+#: includes/page-cache.php:376
 msgid "command line"
 msgstr "riga di comando"
 
-#: includes/page-cache.php:326 includes/page-cache.php:327
+#: includes/page-cache.php:383 includes/page-cache.php:384
 msgid "a content changed"
 msgstr "un contenuto modificato"
 
-#: includes/page-cache.php:328
+#: includes/page-cache.php:385
 msgid "a category or a tag changed"
 msgstr "una categoria o un tag modificati"
 
-#: includes/page-cache.php:329
+#: includes/page-cache.php:386
 msgid "a translation changed"
 msgstr "una traduzione modificata"
 
-#: includes/page-cache.php:330
+#: includes/page-cache.php:387
 msgid "a user name changed"
 msgstr "il nome di un utente modificato"
 
-#: includes/page-cache.php:331
+#: includes/page-cache.php:388
 msgid "a setting changed"
 msgstr "un'impostazione modificata"
 
-#: includes/page-cache.php:332
+#: includes/page-cache.php:389
 msgid "shared data changed"
 msgstr "un dato comune modificato"
 
-#: includes/page-cache.php:351
+#: includes/page-cache.php:408
 msgid "The cache has not been cleared: WordPress cannot write in its folder."
 msgstr ""
 "La cache non è stata svuotata: WordPress non può scrivere nella sua cartella."
 
-#: includes/page-cache.php:356
+#: includes/page-cache.php:413
 msgid "Cache cleared: every page is computed again at its next visit."
 msgstr "Cache svuotata: ogni pagina si ricalcola alla prossima visita."
 
-#: includes/page-cache.php:364
+#: includes/page-cache.php:421
 msgid "The page cache cannot be turned on."
 msgstr "La cache delle pagine non si può accendere."
 
-#: includes/page-cache.php:370
+#: includes/page-cache.php:427
 msgid "Page cache turned on."
 msgstr "Cache delle pagine accesa."
 
-#: includes/page-cache.php:370
+#: includes/page-cache.php:427
 msgid "The page cache is on, but its files could not be written in wp-content."
 msgstr ""
-"La cache delle pagine è accesa, ma non è stato possibile scrivere i suoi file "
-"in wp-content."
+"La cache delle pagine è accesa, ma non è stato possibile scrivere i suoi "
+"file in wp-content."
 
-#: includes/page-cache.php:376
+#: includes/page-cache.php:433
 msgid "Page cache turned off: the saved pages have been deleted."
 msgstr "Cache delle pagine spenta: le pagine salvate sono state cancellate."
 
-#: includes/page-cache.php:384
+#: includes/page-cache.php:441
 msgid "You are not allowed to manage the page cache."
 msgstr "Non hai il permesso di gestire la cache delle pagine."
 
-#: includes/page-cache.php:418
+#: includes/page-cache.php:475
 msgid "Page cache"
 msgstr "Cache delle pagine"
 
-#: includes/page-cache.php:423
+#: includes/page-cache.php:480
 msgid ""
-"The first visit computes a page and saves it; the next ones receive the saved "
-"page, much faster. When something changes on the site or in the shard, the "
-"page is computed again. Logged-in users always see the page computed at that "
-"moment."
+"The first visit computes a page and saves it; the next ones receive the "
+"saved page, much faster. When something changes on the site or in the shard, "
+"the page is computed again. Logged-in users always see the page computed at "
+"that moment."
 msgstr ""
 "La prima visita calcola la pagina e la salva; le successive ricevono la "
 "pagina salvata, molto più in fretta. Quando qualcosa cambia nel sito o nello "
 "shard, la pagina si ricalcola. Chi è collegato vede sempre la pagina "
 "calcolata in quel momento."
 
-#: includes/page-cache.php:424
+#: includes/page-cache.php:481
 msgid "On"
 msgstr "Accesa"
 
-#: includes/page-cache.php:424
+#: includes/page-cache.php:481
 msgid "Off"
 msgstr "Spenta"
 
-#: includes/page-cache.php:426
+#: includes/page-cache.php:483
 msgid "On, but it is not working:"
 msgstr "Accesa, ma non funziona:"
 
-#: includes/page-cache.php:428
+#: includes/page-cache.php:485
 msgid "Off. It cannot be turned on:"
 msgstr "Spenta. Non si può accendere:"
 
 #. translators: %s: path of a file
-#: includes/page-cache.php:435
+#: includes/page-cache.php:492
 #, php-format
 msgid "Stopped from the server: it starts again when this file is deleted: %s"
 msgstr "Fermata dal server: riparte quando si cancella questo file: %s"
 
-#: includes/page-cache.php:437
+#: includes/page-cache.php:494
 msgid "State"
 msgstr "Stato"
 
 #. translators: 1: date of the last successful check, 2: date of the last failed check
-#: includes/page-cache.php:441
+#: includes/page-cache.php:498
 #, php-format
 msgid "Last successful: %1$s. Last failed: %2$s."
 msgstr "Ultimo riuscito: %1$s. Ultimo fallito: %2$s."
 
+#. translators: %s: date
+#: includes/page-cache.php:500
+#, php-format
+msgid "Last change found: %s."
+msgstr "Ultima modifica trovata: %s."
+
 #. translators: %s: number of times
-#: includes/page-cache.php:447
+#: includes/page-cache.php:511
 #, php-format
 msgid "Today: %s time."
 msgid_plural "Today: %s times."
 msgstr[0] "Oggi: %s volta."
 msgstr[1] "Oggi: %s volte."
 
-#: includes/page-cache.php:449
+#: includes/page-cache.php:513
 msgid "Saved pages"
 msgstr "Pagine salvate"
 
-#: includes/page-cache.php:450
+#: includes/page-cache.php:514
 msgid "Disk space"
 msgstr "Spazio su disco"
 
-#: includes/page-cache.php:451
+#: includes/page-cache.php:515
 msgid "Last cleared"
 msgstr "Ultimo svuotamento"
 
-#: includes/page-cache.php:452
+#: includes/page-cache.php:516
+msgid "Times cleared in the last hour"
+msgstr "Svuotamenti nell'ultima ora"
+
+#: includes/page-cache.php:517
 msgid "Checks of the shard"
 msgstr "Controlli dello shard"
 
-#: includes/page-cache.php:453
+#: includes/page-cache.php:518
 msgid "Checks of the database"
 msgstr "Controlli del database"
 
-#: includes/page-cache.php:454
+#: includes/page-cache.php:519
 msgid "Checks of the site files"
 msgstr "Controlli dei file del sito"
 
-#: includes/page-cache.php:463
+#: includes/page-cache.php:528
 msgid "Turn off the page cache"
 msgstr "Spegni la cache delle pagine"
 
-#: includes/page-cache.php:463
+#: includes/page-cache.php:528
 msgid "Turn on the page cache"
 msgstr "Accendi la cache delle pagine"
 
-#: includes/page-cache.php:466
+#: includes/page-cache.php:531
 msgid "Clear the cache"
 msgstr "Svuota la cache"
 
@@ -538,8 +555,8 @@ msgid ""
 "The filter key «%1$s» is a WordPress query var or a search parameter: «%2$s» "
 "is used instead."
 msgstr ""
-"La chiave del filtro «%1$s» è una query var di WordPress o un parametro della "
-"ricerca: si usa «%2$s»."
+"La chiave del filtro «%1$s» è una query var di WordPress o un parametro "
+"della ricerca: si usa «%2$s»."
 
 #: includes/search.php:105
 msgid "Trails"
@@ -622,8 +639,9 @@ msgid ""
 "Leave empty to use the webapp of the shard and app above (a custom domain "
 "from environment.ts, or https://<app ID>.<shard>.webmapp.it/)."
 msgstr ""
-"Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un dominio "
-"proprio da environment.ts, oppure https://<ID app>.<shard>.webmapp.it/)."
+"Lascia vuoto per usare la webapp dello shard e dell'app qui sopra (un "
+"dominio proprio da environment.ts, oppure https://<ID app>."
+"<shard>.webmapp.it/)."
 
 #: includes/settings.php:312
 msgid "Detail pages"

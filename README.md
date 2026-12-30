@@ -117,20 +117,37 @@ rilascio si riavvia PHP e poi si svuota la cache.
   copiato a mano un file più interno si svuota la cache.
 - Passa la mezzanotte del sito, o scade un dato temporaneo di cui il plugin non conosce la fonte.
 
+**Mentre una pagina si ricalcola.** La prima visita dopo una modifica la calcola; chi arriva nel frattempo riceve subito la copia di
+prima, per 10 secondi al massimo dall'inizio del calcolo, poi aspetta quella nuova. Tutti aspettano, e la copia di prima non la vede
+nessuno, quando WordPress cancella un contenuto, lo toglie dal sito o gli mette una password, dopo «Svuota la cache» o l'accensione, se
+sono cambiati i file del sito o il giorno. Un contenuto tolto dallo shard, o scrivendo nel database da fuori, si può vedere ancora finché
+dura il primo calcolo.
+
+**Pagine pronte in anticipo.** Poche pagine, di base la sola home, il plugin le ricalcola da sé senza aspettare una visita: qualche
+secondo dopo uno svuotamento, non più di una volta al minuto, e comunque ogni 5 minuti, quindi anche dopo la mezzanotte. Le dichiara il
+tema con `prepare`, 10 al massimo. Vanno una alla volta, con una pausa; se una ci mette più di 5 secondi si lascia stare fino al giro
+dopo. Le fa WP-Cron, che parte con le visite: su un sito che nessuno apre non si prepara niente. Non si preparano nemmeno se WP-Cron
+parte da WP-CLI, o da un indirizzo con host o protocollo diversi da quelli del sito: le copie non servirebbero a chi visita.
+
+**Chi ha già la pagina non la riscarica.** Le copie hanno un `ETag`, l'impronta del loro contenuto, e `Cache-Control: no-cache`, se la
+pagina non dice altro: il browser tiene la pagina ma a ogni apertura chiede se è cambiata, e se non lo è riceve un 304 senza contenuto.
+
 **Cosa risponde.** Ogni pagina ha un'intestazione che dice com'è andata.
 
 | `X-WMWP-Cache` | Significato |
 |---|---|
 | `hit` | arriva dalla copia |
+| `stale` | arriva dalla copia di prima, mentre un'altra visita calcola quella nuova |
 | `miss` | calcolata adesso; `X-WMWP-Cache-Saved` vale `yes`, o `no` con il motivo |
 | `bypass; logged-in` | chi la chiede è collegato, ha scritto un commento o ha la password di un contenuto |
 | `bypass; parameter` | nell'indirizzo c'è un parametro che nessuno ha dichiarato |
 | `bypass; method`, `host`, `path`, `not-a-page`, `head`, `lock` | invio di un modulo, altro host, indirizzo strano, file o servizio di WordPress, richiesta `HEAD` senza copia, cartella non scrivibile |
-| `bypass; check-failed` | una cartella del sito o il database non si leggono: le copie non si usano finché dura, e si riprova ogni 5 secondi (ogni minuto se il controllo stesso è lento) |
+| `bypass; check-failed` | una cartella del sito o il database non si leggono (il log di PHP dice perché, per il database): le copie non si usano finché dura, e si riprova ogni 5 secondi (ogni minuto se il controllo stesso è lento) |
 
 | `X-WMWP-Cache-Saved: no; …` | Perché la pagina non si salva |
 |---|---|
 | `missing-data` | lo shard non ha dato un dato e il sito non ne ha una copia |
+| `password` | il contenuto è protetto da una password |
 | `stale-copy` | scheda di una traccia o di un POI fatta con la copia vecchia |
 | `shard-write` | la pagina scrive nello shard |
 | `cookie`, `no-store`, `status-<n>` | la risposta mette un cookie, chiede di non essere conservata (`Cache-Control` o la costante `DONOTCACHEPAGE`), o non è un 200 |
@@ -154,8 +171,25 @@ arrivano alla pagina, ma un redirect del sito li porta con sé.
 `wp-content/cache/wp-package-pages`: vale dalla richiesta dopo, e toglierlo la fa ripartire. Prima di tornare a una versione del plugin
 senza cache conviene spegnerla.
 
-**Spazio.** Al massimo 1 GB, poi si tolgono le copie più vecchie; la pulizia gira ogni 5 minuti con WP-Cron. Le pagine pronte fanno
+**Spazio.** Al massimo 1 GB, poi si tolgono le copie più vecchie; la pulizia gira ogni 5 minuti con WP-Cron e toglie anche le copie
+superate da più di un giro. Le pagine pronte fanno
 partire WP-Cron almeno una volta al minuto, quindi i lavori programmati non si fermano.
+
+**Quanto si svuota.** Il riquadro dice quante volte la cache si è svuotata nell'ultima ora e per quali motivi, e con «Mostra le ultime
+volte» elenca le ultime 20. Se il numero cresce mentre nessuno lavora, il motivo più frequente è il nome dell'impostazione o della
+tabella che un plugin scrive di continuo: se le pagine non la leggono, si esclude con `ignored_options`. Se ne ricordano 100: con «100+»
+potevano essere di più. `wp wmwp page-cache status` ha lo stesso numero in `clears_hour`. Una modifica trovata dal controllo del database
+o dei file, cioè fatta da fuori WordPress, fa rifare le pagine senza essere uno svuotamento: il riquadro ne dà la data a parte, «Ultima
+modifica trovata».
+
+**Quante visite arrivano dalla copia.** Il plugin non le conta, perché costerebbe una scrittura a ogni visita: lo può fare il server web.
+Con Apache basta aggiungere al formato del registro `cache=\"%{X-WMWP-Cache}o\" saved=\"%{X-WMWP-Cache-Saved}o\" ms=%{ms}T`. Le
+richieste che il plugin fa a sé stesso hanno come user agent `WP Package page cache` e vanno tolte dal conto.
+
+**Limiti.** Si controllano contenuti, termini, menu, impostazioni e nomi degli autori. Il testo di un commento corretto dopo la
+pubblicazione e la biografia di un autore restano quelli di prima fino alla modifica successiva di un contenuto, o alla mezzanotte. Un
+plugin che scrive nei contenuti a ogni visita, come un contatore, fa ricalcolare le pagine di continuo: in quel caso la cache non
+conviene. Con `DISABLE_WP_CRON` serve un cron del server che lanci `wp-cron.php`: senza, lo spazio massimo non si controlla.
 
 Perché è fatta così, e cosa va dichiarato quando il sito tiene una sua copia di un dato:
 [docs/knowledge/9252-cache-delle-pagine.md](docs/knowledge/9252-cache-delle-pagine.md).
@@ -176,6 +210,7 @@ Il plugin conosce i parametri della ricerca e i filtri delle sue source. Il rest
 | `known_transients` | dati temporanei usati da tutte le pagine: svuotano solo se riscritti con un altro valore, e la prima volta dopo l'accensione |
 | `strip` | espressioni regolari delle righe da togliere dalla copia, perché valgono per una visita sola |
 | `hosts`, `shard_hosts`, `code_paths`, `cookies` | host del sito e dello shard, cartelle dei file da controllare, nomi dei cookie di accesso |
+| `prepare` | percorsi delle pagine da tenere pronte, scritti come nei link del sito, con la barra finale (`'/news/'`): un redirect non si salva; 10 al massimo, c'è già la home |
 | `max_bytes`, `check` | spazio massimo e secondi fra due controlli (60) |
 
 Funzioni per un tema che legge lo shard da sé:

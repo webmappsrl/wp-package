@@ -88,7 +88,7 @@ class WMWP_Page_Cache_Command {
 		] + wmwp_page_cache_status();
 		$rows   = [];
 		foreach ( $status as $field => $value ) {
-			$is_date = is_int( $value ) && preg_match( '/_(at|ok|failed)$/', $field );
+			$is_date = is_int( $value ) && preg_match( '/_(at|ok|failed|changed)$/', $field );
 			$rows[]  = [
 				'field' => $field,
 				'value' => $is_date ? wp_date( 'Y-m-d H:i:s', $value ) : (string) $value,

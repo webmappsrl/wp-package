@@ -25,7 +25,7 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 	}
 };
 
-foreach ( [ 'wmwp_page_cache_dir', 'wmwp_page_cache_write', 'wmwp_page_cache_lock', 'wmwp_page_cache_clear', 'wmwp_page_cache_code_state', 'wmwp_page_cache_save', 'wmwp_page_cache_load', 'wmwp_page_cache_sweep' ] as $function ) {
+foreach ( [ 'wmwp_page_cache_dir', 'wmwp_page_cache_write', 'wmwp_page_cache_lock', 'wmwp_page_cache_clear', 'wmwp_page_cache_code_state', 'wmwp_page_cache_save', 'wmwp_page_cache_load', 'wmwp_page_cache_sweep', 'wmwp_page_cache_previous', 'wmwp_page_cache_hide_mark' ] as $function ) {
 	if ( ! function_exists( $function ) ) {
 		echo "FAIL: {$function} non esiste\n";
 		exit( 1 );
@@ -73,12 +73,39 @@ $check( '' !== $first && $first !== wmwp_page_cache_generation(), 'svuotare camb
 $cleared = json_decode( (string) file_get_contents( WMWP_PAGE_CACHE_DIR . '/cleared.json' ), true );
 $check( 'prova due' === ( $cleared['why'] ?? '' ) && abs( time() - ( $cleared['at'] ?? 0 ) ) < 5 && 2 === ( $cleared['today'] ?? 0 ), 'ora, motivo e numero degli svuotamenti di oggi' );
 
+// Storico: gli ultimi, dal più recente, con ora e motivo
+$check( function_exists( 'wmwp_page_cache_clears' ), 'esiste wmwp_page_cache_clears()' );
+if ( function_exists( 'wmwp_page_cache_clears' ) ) {
+	$check( [ 'prova due', 'prova uno' ] === array_column( wmwp_page_cache_clears(), 'why' ), 'storico dal più recente: ' . wp_json_encode( wmwp_page_cache_clears() ) );
+	$check( abs( time() - wmwp_page_cache_clears()[1]['at'] ) < 5, 'con la sua ora' );
+	// Quattro richieste che svuotano insieme: lo storico e il conto di oggi le hanno tutte
+	$code  = 'define( "ABSPATH", "/" ); define( "WP_CONTENT_DIR", ' . var_export( WP_CONTENT_DIR, true ) . ' ); define( "WMWP_PAGE_CACHE_DIR", ' . var_export( WMWP_PAGE_CACHE_DIR, true ) . ' ); require ' . var_export( WMWP_PATH . 'includes/page-cache-engine.php', true ) . '; for ( $i = 0; $i < 20; $i++ ) { wmwp_page_cache_clear( "insieme" ); }';
+	$pipes = [];
+	$runs  = array_map( fn() => proc_open( [ PHP_BINARY, '-d', 'auto_prepend_file=', '-r', $code ], [ [ 'file', '/dev/null', 'r' ], [ 'file', '/dev/null', 'w' ], [ 'file', '/dev/null', 'w' ] ], $pipes ), range( 1, 4 ) );
+	$ended = array_map( 'proc_close', $runs );
+	$count = count( array_keys( array_column( wmwp_page_cache_clears(), 'why' ), 'insieme', true ) );
+	$today = json_decode( (string) file_get_contents( WMWP_PAGE_CACHE_DIR . '/cleared.json' ), true )['today'] ?? 0;
+	$check( [ 0, 0, 0, 0 ] === $ended && 80 === $count && 82 === $today, "svuotamenti insieme: {$count} nello storico, {$today} oggi, uscite " . wp_json_encode( $ended ) );
+	for ( $i = 0; $i < WMWP_PAGE_CACHE_CLEARS_MAX; $i++ ) {
+		wmwp_page_cache_clear( 'tanti' );
+	}
+	$check( WMWP_PAGE_CACHE_CLEARS_MAX === count( wmwp_page_cache_clears() ) && ! in_array( 'prova due', array_column( wmwp_page_cache_clears(), 'why' ), true ), 'non cresce oltre il massimo: ' . count( wmwp_page_cache_clears() ) );
+	wmwp_page_cache_clear( "options rovinata\xC3" );
+	$check( WMWP_PAGE_CACHE_CLEARS_MAX === count( wmwp_page_cache_clears() ) && 0 === strpos( wmwp_page_cache_clears()[0]['why'], 'options rovinata' ), 'un nome con caratteri rovinati non cancella lo storico' );
+	// Un file scritto dalla versione di prima, o rovinato, non rompe niente
+	foreach ( [ [ 'at' => 5, 'why' => 'x' ], [ 'recent' => 'x' ], [ 'recent' => [ 'x', [ 1 ], [ 7, 'buono' ] ] ] ] as $case => $written ) {
+		file_put_contents( WMWP_PAGE_CACHE_DIR . '/cleared.json', wp_json_encode( $written ) );
+		$check( ( 2 === $case ? [ [ 'at' => 7, 'why' => 'buono' ] ] : [] ) === wmwp_page_cache_clears(), "storico illeggibile, caso {$case}: " . wp_json_encode( wmwp_page_cache_clears() ) );
+	}
+}
+
 // Una copia si rilegge uguale
 $key  = hash( 'sha256', 'pagina' );
 $html = '<html>' . str_repeat( 'perché ', 500 ) . '</html>';
 $meta = function ( array $change = [] ): array {
 	return $change + [
 		'gen'        => wmwp_page_cache_generation(),
+		'hide'       => wmwp_page_cache_hide_mark(),
 		'db'         => '',
 		'code'       => wmwp_page_cache_code_state(),
 		'saved_at'   => time(),
@@ -112,9 +139,56 @@ wmwp_page_cache_save( $key, $meta(), $html );
 wmwp_page_cache_clear( 'prova' );
 $check( null === wmwp_page_cache_load( $key ), 'dopo uno svuotamento' );
 $check( 'cookie' === ( ( $valid( [ 'refused' => 'cookie' ] ) ? wmwp_page_cache_load( $key ) : [] )['refused'] ?? '' ), 'motivo di una pagina che non si salva' );
+
+// La copia di prima: chi arriva mentre si calcola quella nuova la può ricevere, se non c'è un motivo per nasconderla
+$superseded = function ( array $change = [], string $why = 'posts' ) use ( $key, $html, $meta ): bool {
+	wmwp_page_cache_save( $key, $meta( $change ), $html );
+	wmwp_page_cache_clear( $why );
+	return null === wmwp_page_cache_load( $key ) && null !== wmwp_page_cache_previous( $key );
+};
+wmwp_page_cache_clear( 'start' ); // Come all'accensione: nasce il segno
+$check( $superseded(), 'dopo una modifica la copia di prima c\'è ancora' );
+$check( $html === gzdecode( wmwp_page_cache_previous( $key )['body'] ?? '' ), 'ed è intera' );
+wmwp_page_cache_clear( 'posts' );
+$check( null !== wmwp_page_cache_previous( $key ), 'anche dopo due modifiche' );
+foreach ( [ 'button', 'command', 'start' ] as $why ) {
+	$check( ! $superseded( [], $why ), 'svuotata apposta, la copia di prima non si mostra: ' . $why );
+}
+$check( ! $superseded( [ 'day' => '2000-01-01' ] ), 'copia di ieri' );
+$check( ! $superseded( [ 'code' => 'zzz' ] ), 'copia fatta con altri file del sito' );
+$check( $superseded( [ 'expires_at' => time() - 1 ] ), 'copia scaduta da poco' );
+$mark = wmwp_page_cache_hide_mark();
+unlink( WMWP_PAGE_CACHE_DIR . '/hide' );
+$check( '' !== $mark && null === wmwp_page_cache_previous( $key ), 'senza il segno non se ne mostra nessuna' );
+wmwp_page_cache_clear( 'start' );
+$superseded();
+wmwp_page_cache_save( $key, $meta( [ 'refused' => 'cookie' ] ), $html );
+$check( null === wmwp_page_cache_previous( $key ) && ! is_file( wmwp_page_cache_file( $key ) ), 'pagina che non si può più salvare: via la copia di prima' );
+unlink( wmwp_page_cache_file( $key ) . WMWP_PAGE_CACHE_REFUSED_SUFFIX );
+// Lo stesso senza uno svuotamento: la generazione è quella di prima, ma il dato della copia è cambiato
+$source = 'http://shard.test/gone';
+wmwp_page_cache_state( $source, [ 'tried' => time(), 'print' => 'new' ] );
+$changes = [
+	'dato dello shard cambiato'  => [ 'sources' => [ $source => [ 'etag' => '', 'print' => 'old' ] ] ], // phpcs:ignore WordPress.Arrays
+	'database cambiato da fuori' => [ 'db' => 'zzz' ],
+];
+foreach ( $changes as $what => $change ) {
+	wmwp_page_cache_save( $key, $meta( [ 'db' => wmwp_page_cache_db_state() ] ), $html );
+	wmwp_page_cache_save( $key, $meta( $change + [ 'db' => wmwp_page_cache_db_state() ] ), $html );
+	wmwp_page_cache_save( $key, $meta( [ 'refused' => 'status-404' ] ), $html );
+	$check( ! is_file( wmwp_page_cache_file( $key ) ) && 'status-404' === ( wmwp_page_cache_load( $key )['refused'] ?? '' ), "{$what}, e la pagina non si può più salvare: via la copia di prima" );
+	unlink( wmwp_page_cache_file( $key ) . WMWP_PAGE_CACHE_REFUSED_SUFFIX );
+}
+wmwp_page_cache_save( $key, $meta( [ 'db' => wmwp_page_cache_db_state() ] ), $html );
+wmwp_page_cache_save( $key, $meta( [ 'refused' => 'visitor-address' ] ), $html );
+$check( null !== wmwp_page_cache_load( $key ) && '' === wmwp_page_cache_load( $key )['refused'], 'una copia ancora valida resta' );
+
 $day = new DateTime( 'now', new DateTimeZone( 'Europe/Rome' ) );
 $check( $day->format( 'Y-m-d' ) === wmwp_page_cache_day(), 'giorno nel fuso del sito' );
 unlink( wmwp_page_cache_file( $key ) . WMWP_PAGE_CACHE_REFUSED_SUFFIX );
+// Scritta da una versione del plugin senza impronta per il browser
+file_put_contents( wmwp_page_cache_file( $key ), wp_json_encode( $meta() ) . "\n" . gzencode( $html ) );
+$check( null === wmwp_page_cache_load( $key ) && null === wmwp_page_cache_previous( $key ), 'copia senza impronta' );
 file_put_contents( wmwp_page_cache_file( $key ), 'rovinata' );
 $check( null === wmwp_page_cache_load( $key ), 'copia rovinata' );
 
@@ -183,6 +257,9 @@ for ( $i = 0; $i < 6; $i++ ) {
 	touch( wmwp_page_cache_file( $keys[ $i ] ), 0 === $i ? $cleared_at - 60 : $cleared_at + $i );
 }
 $swept = wmwp_page_cache_sweep( 1024 * 1024 );
+$check( [ 'seen' => 6, 'removed' => 0, 'bytes' => 600 * 1024 ] === $swept, 'una copia appena superata resta fino alla pulizia dopo: ' . wp_json_encode( $swept ) );
+touch( WMWP_PAGE_CACHE_DIR . '/gen', $cleared_at + 1 ); // Un altro svuotamento: la prima se ne va lo stesso
+$swept = wmwp_page_cache_sweep( 1024 * 1024 );
 $check( [ 'seen' => 6, 'removed' => 1, 'bytes' => 500 * 1024 ] === $swept, 'tolta solo la copia superata: ' . wp_json_encode( $swept ) );
 $swept = wmwp_page_cache_sweep( 300 * 1024 );
 $check( [ 'seen' => 5, 'removed' => 3, 'bytes' => 200 * 1024 ] === $swept, 'tolte le più vecchie: ' . wp_json_encode( $swept ) );
@@ -194,6 +271,17 @@ $valid( [ 'refused' => 'cookie' ] );
 $check( ! is_file( wmwp_page_cache_file( $key ) ) && 0 === wmwp_page_cache_sweep( 1024 * 1024 )['removed'], 'motivo in un file a parte' );
 touch( wmwp_page_cache_file( $key ) . WMWP_PAGE_CACHE_REFUSED_SUFFIX, time() - 61 );
 $check( 1 === wmwp_page_cache_sweep( 1024 * 1024 )['removed'], 'motivo vecchio tolto' );
+// Uno stato non usato da una settimana se ne va con il suo lucchetto; quello di un dato ancora usato resta
+foreach ( [ 'http://shard.test/unused' => 8, 'http://shard.test/used' => 1 ] as $url => $days ) { // phpcs:ignore WordPress.Arrays
+	wmwp_page_cache_state( $url, [ 'tried' => time(), 'print' => 'x' ] );
+	fclose( wmwp_page_cache_lock( 'source-' . md5( $url ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+	touch( WMWP_PAGE_CACHE_DIR . '/src/' . md5( $url ), time() - $days * 86400 );
+	touch( WMWP_PAGE_CACHE_DIR . '/lock/source-' . md5( $url ), time() - 30 * 86400 );
+	wmwp_page_cache_sweep( 1024 * 1024 );
+	clearstatcache();
+	$left = [ is_file( WMWP_PAGE_CACHE_DIR . '/src/' . md5( $url ) ), is_file( WMWP_PAGE_CACHE_DIR . '/lock/source-' . md5( $url ) ) ];
+	$check( [ $days < 7, $days < 7 ] === $left, "dato usato {$days} giorni fa, stato e lucchetto: " . wp_json_encode( $left ) );
+}
 $midnight = ( new DateTime( 'today', new DateTimeZone( 'Europe/Rome' ) ) )->getTimestamp();
 touch( WMWP_PAGE_CACHE_DIR . '/gen', $midnight - 7200 );
 $check( $midnight === wmwp_page_cache_cutoff(), 'a mezzanotte le copie di prima non valgono più' );

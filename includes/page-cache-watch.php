@@ -26,7 +26,9 @@ function wmwp_page_cache_watch(): void {
 		'transients'   => [], // Dati temporanei letti
 		'options_read' => [], // Impostazioni lette
 		'meta_key'     => '', // Chiave del dato che WordPress sta per togliere: la query ha solo il suo id
-		'dirty'        => false,
+		'dirty'        => false, // La richiesta ha scritto qualcosa da cui nascono le pagine
+		'hides'        => false, // Una di quelle scritture ha tolto un contenuto dal sito
+		'cleared'      => false, // La richiesta ha svuotato la cache
 	];
 	add_filter( 'query', 'wmwp_page_cache_watch_query', 9999 );
 	add_filter( 'pre_option', 'wmwp_page_cache_watch_option', 1, 2 );
@@ -62,18 +64,25 @@ function wmwp_page_cache_unwatch(): void {
 	unset( $GLOBALS['wmwp_page_cache'] );
 }
 
-/** Alla fine di una richiesta che ha scritto: impronta nuova del database e un'altra generazione. */
+/** Alla fine di una richiesta che ha scritto: impronta nuova del database, un'altra generazione, e le pagine principali da rifare. */
 function wmwp_page_cache_settle(): void {
 	if ( ! isset( $GLOBALS['wmwp_page_cache'] ) ) {
 		return; // Spenta durante questa richiesta
 	}
-	wmwp_page_cache_note_cron();
-	if ( empty( $GLOBALS['wmwp_page_cache']['dirty'] ) ) {
-		return;
+	if ( $GLOBALS['wmwp_page_cache']['dirty'] ) {
+		$GLOBALS['wmwp_page_cache']['dirty'] = false;
+		if ( $GLOBALS['wmwp_page_cache']['hides'] ) {
+			$GLOBALS['wmwp_page_cache']['hides'] = false;
+			wmwp_page_cache_hide(); // Una pagina calcolata fra il segno e la scrittura ha ancora il contenuto tolto
+		}
+		wmwp_page_cache_db_state( true );
+		wmwp_page_cache_renew();
 	}
-	$GLOBALS['wmwp_page_cache']['dirty'] = false;
-	wmwp_page_cache_db_state( true );
-	wmwp_page_cache_renew();
+	if ( $GLOBALS['wmwp_page_cache']['cleared'] && function_exists( 'wmwp_page_cache_plan_prepare' ) ) {
+		$GLOBALS['wmwp_page_cache']['cleared'] = false;
+		wmwp_page_cache_plan_prepare();
+	}
+	wmwp_page_cache_note_cron();
 }
 
 /** Scrive quando è il prossimo lavoro di WP-Cron: con le pagine pronte lo fa partire chi le serve. */
@@ -232,6 +241,10 @@ function wmwp_page_cache_watch_query( $sql ) {
 	}
 	$why = wmwp_page_cache_query_clears( $text );
 	if ( '' !== $why ) {
+		if ( wmwp_page_cache_query_hides( $why, $text ) ) {
+			wmwp_page_cache_hide();
+			$GLOBALS['wmwp_page_cache']['hides'] = true;
+		}
 		// Prima della scrittura, così una pagina che si sta calcolando adesso non resta come copia valida; il motivo si scrive una
 		// volta per richiesta, la generazione cambia a ogni scrittura
 		if ( empty( $GLOBALS['wmwp_page_cache']['dirty'] ) ) {
@@ -262,7 +275,9 @@ function wmwp_page_cache_query_clears( string $sql ): string {
 	if ( 'postmeta' === $table && ( in_array( $meta_key, WMWP_PAGE_CACHE_IGNORED_META, true ) || preg_match( "/'(" . implode( '|', WMWP_PAGE_CACHE_IGNORED_META ) . ")'/", $sql ) || null !== wmwp_page_cache_draft( $meta_post ) ) ) {
 		return '';
 	}
-	if ( 'posts' === $table && ( preg_match( "/'(revision|auto-draft)'/", $sql ) || preg_match( '/^update\s+\S+\s+set\s+`?guid`?\s*=\s*\'[^\']*\'\s+where\b/i', $sql ) ) ) {
+	// Una query che riscrive nomina la colonna: un titolo o un indirizzo uguale a «revision» non basta
+	$is_revision = preg_match( '/^update\b/i', $sql ) ? "/`?post_type`?\s*=\s*'revision'|`?post_status`?\s*=\s*'auto-draft'/" : "/'(revision|auto-draft)'/";
+	if ( 'posts' === $table && ( preg_match( $is_revision, $sql ) || preg_match( '/^update\s+\S+\s+set\s+`?guid`?\s*=\s*\'[^\']*\'\s+where\b/i', $sql ) ) ) {
 		return '';
 	}
 	if ( 'posts' === $table && wmwp_page_cache_keeps_draft( $sql ) ) {
@@ -273,6 +288,14 @@ function wmwp_page_cache_query_clears( string $sql ): string {
 		return '';
 	}
 	return $table;
+}
+
+/**
+ * La scrittura toglie qualcosa dal sito: un contenuto cancellato, non più pubblico o protetto da una password. In un testo gli apici
+ * hanno la barra davanti: con l'apice subito dopo l'uguale si trovano solo le colonne.
+ */
+function wmwp_page_cache_query_hides( string $table, string $sql ): bool {
+	return 'posts' === $table && preg_match( '/^delete\b|\bpost_status`?\s*=\s*\'(?!publish\'|inherit\')|\bpost_password`?\s*=\s*\'[^\']/i', $sql );
 }
 
 /** Contenuto a cui appartiene il dato scritto da una query, 0 se non si capisce. Una cancellazione lo dice solo all'hook di WordPress. */
@@ -371,6 +394,8 @@ function wmwp_page_cache_option_names( string $sql ): array {
 
 // Evento che toglie le copie vecchie (page-cache.php)
 const WMWP_PAGE_CACHE_SWEEP_HOOK = 'wmwp_page_cache_sweep';
+// Evento che prepara le pagine principali (page-cache-prepare.php)
+const WMWP_PAGE_CACHE_PREPARE_HOOK = 'wmwp_page_cache_prepare';
 
 /** Fermata dal server, con un file `off` nella cartella delle copie: serve quando il pannello non si apre. */
 function wmwp_page_cache_is_stopped(): bool {
@@ -382,6 +407,7 @@ function wmwp_page_cache_is_stopped(): bool {
 function wmwp_page_cache_remove(): void {
 	wmwp_page_cache_unwatch();
 	wp_clear_scheduled_hook( WMWP_PAGE_CACHE_SWEEP_HOOK );
+	wp_clear_scheduled_hook( WMWP_PAGE_CACHE_PREPARE_HOOK );
 	// phpcs:disable WordPress.PHP.NoSilencedErrors, WordPress.WP.AlternativeFunctions
 	if ( wmwp_page_cache_has_dropin() ) {
 		@unlink( wmwp_page_cache_dropin_file() );
