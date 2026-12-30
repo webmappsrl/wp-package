@@ -252,6 +252,12 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
 - **Le ricerche a testo si ricalcolavano ogni minuto** (30/12/2026, trovato su un server di sviluppo): Elasticsearch scrive in ogni
   risposta i millisecondi impiegati (`took`), e la cache lo leggeva come un risultato cambiato. Ora quel numero non conta; se cambiano i
   risultati la pagina si ricalcola come prima. Nessuna pagina era sbagliata: si perdeva solo tempo. In `page-cache-sources`.
+- **Scrivere in un contenuto già pubblicato poteva svuotare la cache prima di salvare** (30/12/2026, trovato su un server di sviluppo): il
+  salvataggio automatico sta in una revisione, e contavano i suoi dati e la sua cancellazione, che WordPress fa da solo quando il testo
+  torna uguale o si riapre la schermata. Lo stesso per le bozze vuote che butta ogni giorno. Ora non contano; una bozza vuota con dei file
+  sì, perché il loro indirizzo cambia. In `page-cache-watch`.
+- **Un plugin che riempie una sua tabella leggendo gli utenti** (`INSERT … SELECT`) svuotava la cache (30/12/2026). Ora di chi inserisce
+  conta solo la tabella in cui scrive.
 
 ## Decisioni
 
@@ -329,6 +335,9 @@ una copia dei dati veri, che si può fermare, rallentare o modificare. I test `p
   - 1.200 visite, 50 insieme, tutte dalla copia; 100 visite insieme alla stessa pagina servite in 0,14 secondi al massimo;
   - i pulsanti del riquadro (svuota, durata, spegni, accendi) fanno quello che dicono; a cache spenta le risposte tornano senza le intestazioni della cache;
   - senza modifiche la cache non si è svuotata, con 150 pagine pronte.
+- **75 schermate del pannello aperte una per una, senza salvare** (30/12/2026): elenchi, contenuti, menu, immagini e opzioni del tema del
+  sito non svuotano niente. Alcune schermate dei plugin, che vede solo un amministratore, scrivono le loro impostazioni alla prima
+  apertura; «Plugin» lo fa ogni volta, perché WPML rifà il controllo dei suoi componenti. Resta così: è una scrittura vera.
 
 ## Follow-up
 

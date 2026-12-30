@@ -50,8 +50,10 @@ foreach ( [ 'blogname', 'cron' ] as $name ) {
 $user_name  = get_userdata( $admin )->display_name;
 $other      = null; // Seconda connessione al database
 $auto_draft = 0;
-$restore    = function () use ( &$auto_draft, $post, $draft, $term, $saved, $base, $admin, $user_name, $wpdb ) {
-	foreach ( array_filter( [ $post, $draft, $auto_draft ] ) as $id ) {
+$attachment = 0;
+$gone       = 0;
+$restore    = function () use ( &$auto_draft, &$attachment, &$gone, $post, $draft, $term, $saved, $base, $admin, $user_name, $wpdb ) {
+	foreach ( array_filter( [ $post, $draft, $auto_draft, $attachment, $gone ] ) as $id ) {
 		wp_delete_post( $id, true );
 	}
 	wp_delete_term( $term, 'category' );
@@ -181,6 +183,36 @@ $check( ! $clears( fn() => wp_update_post( [ 'ID' => $draft, 'post_content' => '
 $long = str_repeat( 'Un titolo lunghissimo ', 2500 );
 $check( $clears( fn() => wp_update_post( [ 'ID' => $draft, 'post_title' => $long ] ) ), 'titolo lunghissimo di una bozza che ha un indirizzo' ); // phpcs:ignore WordPress.Arrays
 $check( ! $clears( fn() => $wpdb->query( "UPDATE {$wpdb->posts} SET `post_title` = '" . trim( $long ) . "' WHERE ID = {$draft}" ) ), 'lo stesso titolo lunghissimo riscritto' );
+// Chi scrive in un contenuto già pubblicato: WordPress tiene il salvataggio automatico in una revisione, con i suoi dati, e la cancella da
+// solo quando il testo torna uguale o quando si riapre la schermata
+$typing = function ( string $content ) use ( $post ) {
+	$_POST = [ 'post_ID' => $post, 'post_type' => 'post', 'content' => $content, 'post_title' => get_post( $post )->post_title, 'excerpt' => '', 'catslist' => '', 'comment_status' => '', 'ping_status' => '' ]; // phpcs:ignore WordPress
+	wp_autosave( [ 'post_id' => $post, '_wpnonce' => wp_create_nonce( 'update-post_' . $post ) ] + $_POST ); // phpcs:ignore WordPress
+	$_POST = [];
+};
+$saved_copy = fn() => wp_get_post_autosave( $post, $admin );
+wp_delete_post_revision( $saved_copy()->ID ); // Quello di prima: il primo salvataggio crea la revisione, gli altri la riscrivono
+$check( ! $clears( fn() => $typing( 'Testo a metà' ) ) && $saved_copy(), 'contenuto pubblicato, primo salvataggio automatico: ' . $why() );
+$check( ! $clears( fn() => $typing( 'Testo quasi finito' ) ), 'contenuto pubblicato, salvataggio automatico dopo: ' . $why() );
+$check( ! $clears( fn() => add_metadata( 'post', $saved_copy()->ID, '_test_credit', 'x' ) ), 'dato di una revisione: ' . $why() );
+$check( ! $clears( fn() => delete_metadata( 'post', $saved_copy()->ID, '_test_credit' ) ), 'dato tolto a una revisione: ' . $why() );
+add_metadata( 'post', $saved_copy()->ID, '_test_credit', 'x' );
+$check( ! $clears( fn() => $typing( get_post( $post )->post_content ) ) && ! $saved_copy(), 'testo tornato uguale, WordPress cancella il salvataggio automatico: ' . $why() );
+wp_delete_auto_drafts(); // Quelle del sito, che potrebbero avere dei file
+$wpdb->update( $wpdb->posts, [ 'post_date' => '2020-01-01 10:00:00' ], [ 'ID' => $auto_draft ] );
+$check( ! $clears( fn() => wp_delete_auto_drafts() ) && ! get_post( $auto_draft ), 'pulizia di ogni giorno delle bozze vuote: ' . $why() );
+// Un'importazione può ridare lo stesso id a un contenuto vero, nella stessa richiesta
+$gone = wp_insert_post( [ 'import_id' => $auto_draft, 'post_title' => 'Prova cache id riusato', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
+$check( $gone === $auto_draft, 'id di una bozza cancellata ridato a un contenuto' );
+$check( $clears( fn() => update_post_meta( $gone, '_test_credit', 'x' ) ), 'dato di un contenuto con l\'id di una bozza cancellata' );
+$check( $clears( fn() => wp_delete_post( $gone, true ) ), 'contenuto con l\'id di una bozza cancellata, tolto' );
+// Un file caricato in una bozza mai salvata cambia posto quando la bozza se ne va, e il suo indirizzo può stare in una pagina
+$auto_draft = get_default_post_to_edit( 'post', true )->ID;
+$attachment = wp_insert_attachment( [ 'post_title' => 'Prova cache file', 'post_mime_type' => 'image/png' ], false, $auto_draft ); // phpcs:ignore WordPress.Arrays
+$check( $clears( fn() => wp_delete_post( $auto_draft, true ) ), 'bozza vuota con un file' );
+wp_delete_attachment( $attachment, true );
+$gone = wp_insert_post( [ 'post_title' => 'Prova cache da togliere', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
+$check( $clears( fn() => wp_delete_post( $gone, true ) ), 'contenuto pubblicato cancellato' );
 $check( ! $clears( fn() => set_transient( 'wmwp_test_t', time(), 60 ) ), 'dato temporaneo' );
 $check( ! $clears( fn() => delete_expired_transients( true ) ), 'pulizia dei dati temporanei scaduti' );
 $check( ! $clears( fn() => wp_schedule_single_event( time() + 9000, 'wmwp_test_event' ) ), 'lavoro programmato' );
@@ -267,6 +299,11 @@ foreach ( [ 'revision', 'auto-draft' ] as $word ) {
 $check( '' === wmwp_page_cache_query_clears( "UPDATE `{$wpdb->posts}` SET `post_content` = 'x', `post_type` = 'revision' WHERE `ID` = 5" ), 'revisione riscritta' );
 $check( '' === wmwp_page_cache_query_clears( "UPDATE `{$wpdb->posts}` SET `post_content` = 'x', `post_status` = 'auto-draft', `post_type` = 'post' WHERE `ID` = 5" ), 'bozza automatica riscritta' );
 $check( '' === wmwp_page_cache_query_clears( "INSERT INTO `{$wpdb->posts}` (`post_title`, `post_status`, `post_type`) VALUES ('x', 'inherit', 'revision')" ), 'revisione nuova' );
+// Chi inserisce scrive solo nella prima tabella: le altre le legge
+$check( '' === wmwp_page_cache_query_clears( "INSERT INTO {$wpdb->prefix}wmwp_test_other\n\t\t\t\tSELECT um.meta_value FROM {$wpdb->usermeta} um INNER JOIN {$wpdb->users} u ON u.ID = um.user_id" ), 'tabella di un altro plugin riempita leggendo gli utenti' );
+foreach ( [ "INSERT INTO {$wpdb->posts} SELECT * FROM {$wpdb->prefix}wmwp_test_other", "INSERT IGNORE INTO `{$wpdb->posts}` (`post_title`) VALUES ('x')", "insert low_priority ignore {$wpdb->posts} set post_title = 'x'", "REPLACE INTO `" . DB_NAME . "`.`{$wpdb->posts}` (`ID`) VALUES (5)", "INSERT /* da un plugin */ INTO {$wpdb->posts} (`post_title`) VALUES ('x')", "INSERT INTO /* da un plugin */ {$wpdb->posts} (`post_title`) VALUES ('x')", "INSERT IGNORE /* da un plugin */ INTO {$wpdb->posts} (`post_title`) VALUES ('x')", "INSERT INTO `un_db` . `{$wpdb->posts}` (`post_title`) VALUES ('x')", "INSERT INTO `un db`.`{$wpdb->posts}` (`post_title`) VALUES ('x')", "INSERT INTO`{$wpdb->posts}`(`post_title`) VALUES ('x')" ] as $sql ) {
+	$check( 'posts' === wmwp_page_cache_query_clears( $sql ), 'riga inserita nei contenuti: ' . $sql );
+}
 
 $gone = wp_insert_post( [ 'post_title' => 'Prova cache tolta', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
 wmwp_page_cache_settle();

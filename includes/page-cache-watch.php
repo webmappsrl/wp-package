@@ -26,6 +26,7 @@ function wmwp_page_cache_watch(): void {
 		'transients'   => [], // Dati temporanei letti
 		'options_read' => [], // Impostazioni lette
 		'meta_key'     => '', // Chiave del dato che WordPress sta per togliere: la query ha solo il suo id
+		'removed'      => [], // Revisioni e bozze vuote che WordPress sta cancellando
 		'dirty'        => false, // La richiesta ha scritto qualcosa da cui nascono le pagine
 		'hides'        => false, // Una di quelle scritture ha tolto un contenuto dal sito
 		'cleared'      => false, // La richiesta ha svuotato la cache
@@ -34,6 +35,8 @@ function wmwp_page_cache_watch(): void {
 	add_filter( 'pre_option', 'wmwp_page_cache_watch_option', 1, 2 );
 	add_filter( 'nonce_life', 'wmwp_page_cache_watch_nonce', 1, 2 );
 	add_action( 'delete_post_meta', 'wmwp_page_cache_watch_meta', 1, 3 );
+	add_action( 'before_delete_post', 'wmwp_page_cache_watch_delete', 1, 2 );
+	add_action( 'deleted_post', 'wmwp_page_cache_watch_deleted', 1 );
 	add_action( 'http_api_debug', 'wmwp_page_cache_watch_http', 1, 5 );
 	foreach ( (array) ( wmwp_page_cache_conf()['known_transients'] ?? [] ) as $name ) {
 		add_action( 'set_transient_' . $name, 'wmwp_page_cache_watch_known_transient', 1, 3 );
@@ -57,6 +60,8 @@ function wmwp_page_cache_unwatch(): void {
 	remove_filter( 'pre_option', 'wmwp_page_cache_watch_option', 1 );
 	remove_filter( 'nonce_life', 'wmwp_page_cache_watch_nonce', 1 );
 	remove_action( 'delete_post_meta', 'wmwp_page_cache_watch_meta', 1 );
+	remove_action( 'before_delete_post', 'wmwp_page_cache_watch_delete', 1 );
+	remove_action( 'deleted_post', 'wmwp_page_cache_watch_deleted', 1 );
 	remove_action( 'http_api_debug', 'wmwp_page_cache_watch_http', 1 );
 	foreach ( (array) ( wmwp_page_cache_conf()['known_transients'] ?? [] ) as $name ) {
 		remove_action( 'set_transient_' . $name, 'wmwp_page_cache_watch_known_transient', 1 );
@@ -128,6 +133,33 @@ function wmwp_page_cache_watch_nonce( $life, $action = '' ) {
 function wmwp_page_cache_watch_meta( $ids, $object_id = 0, $key = '' ): void {
 	$GLOBALS['wmwp_page_cache']['meta_key']  = (string) $key;
 	$GLOBALS['wmwp_page_cache']['meta_post'] = is_numeric( $object_id ) ? (int) $object_id : 0;
+}
+
+/**
+ * Annota una revisione o una bozza vuota prima che WordPress la cancelli: le query dopo hanno solo il suo id. Lo fa da solo, quando si
+ * riapre la schermata di un contenuto e una volta al giorno. Se ha dei file conta come le altre: passano al contenuto sopra, e il
+ * loro indirizzo cambia.
+ *
+ * @param mixed $id
+ * @param mixed $post
+ */
+function wmwp_page_cache_watch_delete( $id, $post = null ): void {
+	global $wpdb;
+	if ( 'revision' !== ( $post->post_type ?? '' ) && 'auto-draft' !== ( $post->post_status ?? '' ) ) {
+		return;
+	}
+	if ( ! $wpdb->get_var( $wpdb->prepare( "SELECT ID FROM {$wpdb->posts} WHERE post_parent = %d AND post_type = 'attachment' LIMIT 1", $id ) ) ) {
+		$GLOBALS['wmwp_page_cache']['removed'][ (int) $id ] = 1;
+	}
+}
+
+/**
+ * La cancellazione è finita: un'importazione può ridare lo stesso id a un contenuto vero.
+ *
+ * @param mixed $id
+ */
+function wmwp_page_cache_watch_deleted( $id ): void {
+	unset( $GLOBALS['wmwp_page_cache']['removed'][ (int) $id ] );
 }
 
 /**
@@ -261,8 +293,11 @@ function wmwp_page_cache_watch_query( $sql ) {
 function wmwp_page_cache_query_clears( string $sql ): string {
 	$conf   = wmwp_page_cache_conf();
 	$tables = array_merge( (array) ( $conf['tables'] ?? [] ), [ 'options' ] );
+	// Chi inserisce scrive solo nella prima tabella: le altre le legge (INSERT … SELECT). Se dopo il nome non c'è quello che ci dev'essere,
+	// si guarda tutta la query
+	$head = preg_match( '/^(?:insert|replace)\s+(?:(?:low_priority|delayed|high_priority|ignore)\s+)*(?:into\s+)?[`\w$.-]+(?=\s*(?:\(|(?:select|values?|set)\b))/i', $sql, $match ) ? $match[0] : $sql;
 	// Il nome della tabella sta all'inizio: più avanti ci sono i valori, che possono contenere qualunque testo
-	if ( ! preg_match( '/^(?:insert|update|delete|replace)\b[^\'"]*?\b' . preg_quote( (string) ( $conf['prefix'] ?? 'wp_' ), '/' ) . '(' . implode( '|', array_map( 'preg_quote', $tables ) ) . ')\b/i', $sql, $match ) ) {
+	if ( ! preg_match( '/^(?:insert|update|delete|replace)\b[^\'"]*?\b' . preg_quote( (string) ( $conf['prefix'] ?? 'wp_' ), '/' ) . '(' . implode( '|', array_map( 'preg_quote', $tables ) ) . ')\b/i', $head, $match ) ) {
 		return '';
 	}
 	$table                                  = strtolower( $match[1] );
@@ -272,7 +307,7 @@ function wmwp_page_cache_query_clears( string $sql ): string {
 	if ( 'options' === $table ) {
 		return wmwp_page_cache_option_clears( $sql );
 	}
-	if ( 'postmeta' === $table && ( in_array( $meta_key, WMWP_PAGE_CACHE_IGNORED_META, true ) || preg_match( "/'(" . implode( '|', WMWP_PAGE_CACHE_IGNORED_META ) . ")'/", $sql ) || null !== wmwp_page_cache_draft( $meta_post ) ) ) {
+	if ( 'postmeta' === $table && ( in_array( $meta_key, WMWP_PAGE_CACHE_IGNORED_META, true ) || preg_match( "/'(" . implode( '|', WMWP_PAGE_CACHE_IGNORED_META ) . ")'/", $sql ) || wmwp_page_cache_is_unseen( $meta_post ) ) ) {
 		return '';
 	}
 	// Una query che riscrive nomina la colonna: un titolo o un indirizzo uguale a «revision» non basta
@@ -280,7 +315,7 @@ function wmwp_page_cache_query_clears( string $sql ): string {
 	if ( 'posts' === $table && ( preg_match( $is_revision, $sql ) || preg_match( '/^update\s+\S+\s+set\s+`?guid`?\s*=\s*\'[^\']*\'\s+where\b/i', $sql ) ) ) {
 		return '';
 	}
-	if ( 'posts' === $table && wmwp_page_cache_keeps_draft( $sql ) ) {
+	if ( 'posts' === $table && ( wmwp_page_cache_keeps_draft( $sql ) || wmwp_page_cache_removes_unseen( $sql ) ) ) {
 		return '';
 	}
 	// Degli utenti le pagine mostrano solo il nome
@@ -311,10 +346,28 @@ function wmwp_page_cache_meta_post( string $sql ): int {
 	return preg_match( '/^update\b.*\bwhere\s+`?post_id`?\s*=\s*\'?(\d+)/is', $sql, $match ) ? (int) $match[1] : 0;
 }
 
+/** Il contenuto come lo ha in memoria WordPress; null se non lo ha ancora letto. */
+function wmwp_page_cache_loaded_post( int $id ): ?object {
+	$post = $id > 0 && function_exists( 'wp_cache_get' ) && isset( $GLOBALS['wp_object_cache'] ) ? wp_cache_get( $id, 'posts' ) : null;
+	return is_object( $post ) ? $post : null;
+}
+
 /** Il contenuto, se adesso è una bozza; altrimenti null. */
 function wmwp_page_cache_draft( int $id ): ?object {
-	$post = $id > 0 && function_exists( 'wp_cache_get' ) && isset( $GLOBALS['wp_object_cache'] ) ? wp_cache_get( $id, 'posts' ) : null;
-	return is_object( $post ) && in_array( $post->post_status ?? '', [ 'draft', 'auto-draft' ], true ) ? $post : null;
+	$post = wmwp_page_cache_loaded_post( $id );
+	return in_array( $post->post_status ?? '', [ 'draft', 'auto-draft' ], true ) ? $post : null;
+}
+
+/** I dati di questo contenuto non li mostra nessuna pagina: è una bozza o una revisione, anche mentre WordPress la cancella. */
+function wmwp_page_cache_is_unseen( int $id ): bool {
+	return isset( $GLOBALS['wmwp_page_cache']['removed'][ $id ] ) || null !== wmwp_page_cache_draft( $id ) || 'revision' === ( wmwp_page_cache_loaded_post( $id )->post_type ?? '' );
+}
+
+/** Una delle due query con cui WordPress cancella una revisione o una bozza vuota: sposta i suoi file, che non ci sono, e la toglie. */
+function wmwp_page_cache_removes_unseen( string $sql ): bool {
+	$moves_files = '/^update\s+\S+\s+set\s+`?post_parent`?\s*=\s*\'?\d+\'?\s+where\s+`?post_parent`?\s*=\s*\'?(\d+)\'?\s+and\s+`?post_type`?\s*=\s*\'attachment\'\s*$/i';
+	$is_match    = preg_match( '/^delete\s+from\s+\S+\s+where\s+`?ID`?\s*=\s*\'?(\d+)\'?\s*$/i', $sql, $match ) || preg_match( $moves_files, $sql, $match );
+	return $is_match && isset( $GLOBALS['wmwp_page_cache']['removed'][ (int) $match[1] ] );
 }
 
 /**
