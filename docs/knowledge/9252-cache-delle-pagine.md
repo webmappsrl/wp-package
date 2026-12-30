@@ -11,6 +11,11 @@
   e `page-cache-watch.php` ne ricorda i dati dello shard, le impostazioni e i dati temporanei letti.
 - **Cosa è cambiato lo dice la scrittura nel database**, vista con il filtro `query` di `$wpdb`, non un elenco di salvataggi. Una
   scrittura che conta cambia un numero, la «generazione», e tutte le copie di prima non valgono più.
+- **Di un inserimento conta solo la tabella in cui scrive.** Un plugin può riempire una sua tabella leggendo quelle di WordPress
+  (`INSERT … SELECT`): i nomi che vengono dopo sono solo letti. Se la query ha una forma che non si riconosce, si guarda tutta.
+- **Una revisione o una bozza vuota che WordPress cancella si riconosce prima**, dall'hook `before_delete_post`: le query dopo hanno solo un
+  numero, e sembrerebbero la cancellazione di un contenuto vero. Il numero annotato si toglie appena la cancellazione è finita, perché
+  un'importazione può riusarlo.
 - **Chi scrive fuori da WordPress si vede dal controllo**, al massimo una volta al minuto: una connessione propria confronta l'impronta
   delle sole tabelle e impostazioni da cui nascono le pagine. Le impostazioni che contano il plugin le impara da ciò che le pagine
   leggono.
@@ -40,7 +45,9 @@
 - **Il filtro `query` e non gli hook dei salvataggi:** su undici modifiche provate dal pannello (ordine delle slide, footer, opzioni del
   tema, traduzioni…) `save_post` parte per una sola. Il filtro le vede tutte, anche quelle di un plugin aggiunto domani.
 - **Nel dubbio si svuota:** una pagina calcolata in più costa meno di una pagina vecchia. Le eccezioni sono scritte per nome, e il
-  riquadro del pannello dice quale scrittura ha svuotato la cache, e quante volte nell'ultima ora.
+  riquadro del pannello dice quale scrittura ha svuotato la cache, e quante volte nell'ultima ora. Restano così anche due casi che
+  svuotano senza che una pagina cambi: la categoria assegnata a una bozza nuova, e le schermate di amministrazione in cui un plugin
+  riscrive le sue impostazioni appena si aprono.
 - **Le visite non si contano nel plugin:** sarebbe una scrittura per ogni pagina servita. Le conta il registro del server web, con le
   intestazioni `X-WMWP-Cache` (README).
 - **Con lo shard fermo le copie restano, fino alla loro durata massima:** aspetta una visita sola per host, 2 secondi al massimo. Dopo, le

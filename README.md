@@ -106,8 +106,9 @@ rilascio si riavvia PHP e poi si svuota la cache.
 
 - WordPress scrive nel database qualcosa da cui nascono le pagine: contenuti, termini, menu, traduzioni, impostazioni lette da una
   pagina o caricate a ogni visita. Lo vede il filtro `query`, quindi vale da qualunque codice arrivi la modifica. Tutte le copie
-  si rifanno alla visita dopo. Non contano gli accessi, i dati temporanei, i salvataggi automatici e una bozza che resta bozza (se
-  ha già un indirizzo contano quello e il titolo, che possono stare nelle pagine figlie e nei menu).
+  si rifanno alla visita dopo. Non contano gli accessi, i dati temporanei, i salvataggi automatici, le revisioni e le bozze vuote (nemmeno
+  quando WordPress le cancella) e una bozza che resta bozza (se ha già un indirizzo contano quello e il titolo, che possono stare nelle
+  pagine figlie e nei menu). Il primo salvataggio di una bozza nuova conta una volta, se WordPress le assegna una categoria.
 - Qualcuno scrive nel database senza passare da WordPress (client MySQL, dump): entro un minuto.
 - Cambia un dato dello shard usato da quella pagina: entro un minuto, con una richiesta condizionale. Se lo shard non risponde la
   copia resta, fino alla sua durata massima; una visita al minuto aspetta al massimo 2 secondi, le altre usano la copia. Dopo, la
@@ -195,7 +196,8 @@ richieste che il plugin fa a sé stesso hanno come user agent `WP Package page c
 **Limiti.** Si controllano contenuti, termini, menu, impostazioni e nomi degli autori. Il testo di un commento corretto dopo la
 pubblicazione e la biografia di un autore restano quelli di prima fino alla modifica successiva di un contenuto, o alla durata massima
 della copia. Un plugin che scrive nei contenuti a ogni visita, come un contatore, fa ricalcolare le pagine di continuo: in quel caso la
-cache non conviene. Con `DISABLE_WP_CRON` serve un cron del server che lanci `wp-cron.php`: senza, lo spazio massimo non si controlla.
+cache non conviene. La cache aiuta solo le pagine che hanno già una copia: tante pagine diverse e senza copia, chieste nello stesso
+momento, si calcolano tutte. Con `DISABLE_WP_CRON` serve un cron del server che lanci `wp-cron.php`: senza, lo spazio massimo non si controlla.
 
 Perché è fatta così, e cosa va dichiarato quando il sito tiene una sua copia di un dato:
 [docs/knowledge/9252-cache-delle-pagine.md](docs/knowledge/9252-cache-delle-pagine.md).
