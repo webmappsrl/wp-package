@@ -5,9 +5,17 @@
 
 ## Modifiche ai requisiti
 
+Nessuna.
+
 ## Divergenze dal piano, task per task
 
+### Task 6 — Rilascio
+In `wp-forestas` non cambia solo la versione del plugin: le card mostrano anche il codice del sentiero, con overview, piano e note
+in quel repo.
+
 ## Bug trovati
+
+- Due numeri vicini nel testo cercato («1 10») valevano come un codice solo (110): trovato in review e corretto prima del merge.
 
 ## Decisioni
 

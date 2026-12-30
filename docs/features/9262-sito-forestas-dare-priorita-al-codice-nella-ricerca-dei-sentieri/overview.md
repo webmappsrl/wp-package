@@ -1,5 +1,5 @@
 > Ticket: oc:9262
-> Stato: approvata il 2026-12-30
+> Stato: chiusa il 2026-12-30 · approvata il 2026-12-30
 
 # Sito Forestas: dare priorità al codice nella ricerca dei sentieri
 
@@ -23,17 +23,21 @@ con «100» G-100 è 27° su 31 (produzione, 30/12/2026).
   numero («G-100», «100»); (2) lo stesso codice con una lettera in più (G-100A); (3) tutto il testo nel nome; (4) il codice
   o il numero scritto fra altre parole («sentiero 100»), con lo stesso criterio dei primi due; (5) tutte le parole nel
   nome, in ordine sparso; (6) gli altri. A parità resta l'ordine ricevuto e nessun risultato sparisce.
+  - Verifica: [tracks-route.php](../../../tests/php/tracks-route.php) › `ordine: casi condivisi letti`
+  - Verifica: [search-logic.test.js](../../../tests/js/search-logic.test.js) › `lo stesso di wmwp_grid_rank_by_text()`
+  - Verifica: a mano — agente, 2026-12-30: con «100» B-100, D-100 e G-100 sono i primi tre nella ricerca e in Sentieri, in italiano e in inglese
 - <a id="r2"></a>**R2** — L'ordine è lo stesso nella pagina di ricerca e negli elenchi dei sentieri.
+  - Verifica: [rank-parity.json](../../../tests/fixtures/rank-parity.json) › `casi comuni a rankByText()`
+  - Verifica: a mano — agente, 2026-12-30: oltre 8.000 confronti fra JavaScript e PHP sui 777 percorsi, diversa solo «ß 100», come prima
 - <a id="r3"></a>**R3** — Nessuna ricerca peggiora: senza testo, o con un testo che non contiene il codice di un sentiero
   trovato, l'ordine resta identico. Un numero incompleto («10») non è un codice.
+  - Verifica: [rank-parity.json](../../../tests/fixtures/rank-parity.json) › `sentiero 1 00`
+  - Verifica: a mano — agente, 2026-12-30: 15 ricerche senza un codice con i dati di produzione, ordine identico a prima
 - <a id="r4"></a>**R4** — La regola usa solo `ref` e `name` dei risultati, quindi vale prima e dopo oc:9253.
+  - Verifica: a mano — agente, 2026-12-30: stesso ordine in cima simulando i risultati ridotti di oc:9253
 
 ## Rischi
-- Ricerche che peggiorano: provate 40 con i dati di produzione. Le 30 senza codice restano identiche; delle 10 con un numero
-  9 migliorano e una era già giusta.
-- La regola sta in due posti, perché la pagina di ricerca ordina nel browser (JavaScript) e gli elenchi sul server (PHP): un
-  solo elenco di prove vale per entrambi e fallisce se diventano diversi.
-- Conflitto con oc:9252, che tocca `includes/grid.php` in un altro punto, CHANGELOG e versione: si risolve al merge.
+- Conflitto con oc:9252, che tocca `includes/grid.php` in un altro punto, CHANGELOG e versione: si risolve al merge di oc:9252.
 
 ## Out of scope
 - «G100» senza trattino (nessun risultato) e le varianti con la lettera che l'API non restituisce cercando il solo numero
@@ -42,7 +46,7 @@ con «100» G-100 è 27° su 31 (produzione, 30/12/2026).
 - Punti di interesse, contenuti redazionali ed enti: chi ha il testo nel titolo viene già prima.
 
 ## Moduli toccati
-- `assets/js/search-logic.js`, `includes/grid.php`
+- `assets/js/search-logic.js`, `assets/js/source-tracks.js` (commento), `includes/grid.php`
 - `tests/fixtures/rank-parity.json`, `tests/js/search-logic.test.js`, `tests/php/tracks-route.php`
-- `README.md`, `CHANGELOG.md`, `index.php` (versione), `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md`
-- In wp-forestas: `docker/scripts/init-wordpress.sh`, solo la versione del plugin da installare
+- `README.md`, `CHANGELOG.md`, `index.php` (versione 0.16.2), `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md`
+- In wp-forestas, stesso ticket: card dei risultati e versione del plugin da installare

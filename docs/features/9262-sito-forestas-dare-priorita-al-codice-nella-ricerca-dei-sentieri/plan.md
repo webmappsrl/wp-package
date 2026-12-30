@@ -1,5 +1,5 @@
 > Ticket: oc:9262
-> Stato: approvato il 2026-12-30
+> Stato: seguito, con 1 divergenza annotata in notes.md · approvato il 2026-12-30
 
 # Piano — priorità al codice nella ricerca dei sentieri
 
@@ -27,5 +27,7 @@ Repo: `wp-package`, salvo il task 6. Nessun commit durante l'esecuzione: il prim
 - README, CHANGELOG, versione 0.16.2, `docs/knowledge/9003-griglie-dei-percorsi-e-slider.md`.
 
 ## Task 6 — Rilascio
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-6--rilascio)
+
 - PR verso `develop`; poi in `wp-forestas` la versione del plugin in `docker/scripts/init-wordpress.sh`. Dev, UAT e
   produzione quando lo dice il dev.
