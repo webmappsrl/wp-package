@@ -3,7 +3,7 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
-## 0.17.0 — 2026-12-30
+## 0.18.0 — 2026-12-30
 
 ### Aggiunto
 - Cache delle pagine (oc:9252): la prima visita calcola la pagina e la salva, le successive ricevono il file senza avviare WordPress.
@@ -18,6 +18,34 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
 - Nel riquadro, quante volte la cache si è svuotata nell'ultima ora, per quali motivi, e l'elenco delle ultime 20; `clears_hour` e
   `max_age` in `wp wmwp page-cache status`.
 - Intestazioni `X-WMWP-Cache` e `X-WMWP-Cache-Saved`: dicono se la pagina arriva dalla copia e, se non si salva, perché.
+
+## 0.17.1 — 2026-12-30
+
+### Corretto
+- Filtri della ricerca e delle griglie (oc:9266): aprire un filtro, «Mostra di più», scegliere una voce o muovere un cursore
+  non ridisegna più il filtro in uso, che si aggiorna sul posto. Prima l'elemento premuto veniva sostituito e VoiceOver
+  ripartiva dalla cima della pagina. L'aspetto non cambia.
+
+## 0.17.0 — 2026-12-30
+
+### Aggiunto
+- Griglia dei percorsi su un elenco di tracce scelto dal tema (oc:9263): chiave `track_ids` del filter `wmwp_grid_config`, al
+  posto di un layer. Ricerca, numero dei percorsi, «Elenco | Mappa» e pagine sono quelli delle altre griglie.
+- Filter `wmwp_grid_text_ids`: il tema può togliere risultati a una ricerca in una griglia (oc:9263).
+- `wmwp_detail_index_stored()`: l'indice dei dettagli senza ricostruirlo, per chi non deve aspettare lo shard (oc:9263).
+
+### Cambiato
+- Le card delle griglie dei percorsi portano alla pagina del percorso con il suo indirizzo, senza passare dall'indirizzo per
+  id (oc:9263). Vale per tutte le griglie, elenco e mappa; la ricerca resta com'è. Un tema con un suo `link_template` tiene
+  il suo.
+
+## 0.16.3 — 2026-12-30
+
+### Corretto
+- Mappa delle aree (oc:9266): il link «Salta la mappa delle aree» è sottolineato, così non si riconosce solo dal colore, e la
+  regola che toglie il contorno alle aree riguarda solo il focus da tastiera, dove si vede il bordo più spesso dell'area
+  (un tema può aggiungere il suo contorno). Con «:focus» i validatori automatici segnalavano ogni area come senza focus
+  visibile. L'aspetto delle aree non cambia.
 
 ## 0.16.2 — 2026-12-30
 

@@ -286,6 +286,8 @@ La configurazione la dà il tema con il filter `wmwp_grid_config` (`apply_filter
   `layer` dell'indirizzo (resta quello della faccetta delle aree). Assente, 0 o null: un messaggio, mai tutte le tracce.
   Per non scrivere id che cambiano fra ambienti, `wmwp_tracks_layer_for_term( $famiglia, $termine, $ammessi )` dà, fra
   i layer ammessi, quello con più tracce di un termine (es. il layer «Sentieri» per `route-type-trail`);
+- `track_ids` (solo `tracks`, oc:9263): gli id delle tracce della griglia, al posto di quelle di un layer; vedi «Griglia su
+  un elenco di tracce»;
 - `facets` (solo `tracks`): faccette nel formato della ricerca, compresi `from_config`, `from_families`,
   `from_overlays` e gli slider; la griglia dei POI usa quelle della source `pois` della ricerca. Una faccetta non può
   avere come chiave un parametro della rotta: `grid`, `grid_area`, `lang`, `pg`, `map`, `q`;
@@ -299,6 +301,22 @@ dello stesso overlay darebbe sempre zero); quelle degli altri overlay restano. L
 manda la rotta con `grid_area`. Un'area che non è in nessun overlay del `config.json`: il messaggio della griglia, e la
 rotta risponde 404. Per l'id `area` (`WMWP_AREA_GRID_ID`) il plugin dà una configurazione di base (percorsi, 12 per
 pagina, faccette degli overlay), che il tema sostituisce con la sua.
+
+**Griglia su un elenco di tracce** (oc:9263). Con `track_ids` la griglia mostra solo quelle tracce, nell'ordine delle altre
+griglie: ricerca, conteggi, pagine e mappa lavorano su quelle. L'elenco vince su `layer` e su `area`; vuoto
+o null dà zero risultati, mai tutte le tracce, e un id che la copia non ha si ignora. Lo decide solo il tema: la rotta riceve il nome della
+griglia e chiede l'elenco al filter, quindi il tema deve dare la stessa configurazione anche nella richiesta REST, per
+esempio ricavando l'elenco dal nome della griglia.
+
+**Togliere risultati a una ricerca** (oc:9263). Con un testo cercato, gli id trovati dall'API passano dal filter
+`wmwp_grid_text_ids` (`$text_ids`, `$raw` il testo com'è scritto, `$config`, `$tracks` le tracce della griglia). Il filter
+può solo togliere: un id che l'API non ha trovato non entra, e un valore che non è un array si ignora. Serve quando l'API trova una traccia per un dato che in quella griglia non distingue nulla.
+
+**Indirizzo delle card** (oc:9263). Le card di una griglia portano alla pagina del percorso nella lingua della griglia,
+letta dall'indice dei dettagli; l'indirizzo per id resta per un percorso che l'indice non ha ancora. Con l'indice scaduto
+vale l'ultimo buono e la ricostruzione si programma: una griglia non aspetta mai lo shard per gli indirizzi. Un tema che calcola `track_ids`
+dall'indice dei dettagli usa `wmwp_detail_index_stored()`, che non lo ricostruisce, e non `wmwp_detail_index()`. Se la source
+`tracks` ha un `link_template` diverso da quello predefinito, vale quello.
 
 **Vista mappa** (oc:9211). Con `'map' => true` la griglia dei percorsi ha il selettore «Elenco | Mappa» della ricerca e
 si apre sull'elenco; la vista aperta sta nell'indirizzo (`?view=map`). La mappa ha tutti i percorsi trovati con testo e
@@ -1023,7 +1041,7 @@ gli SVG vale dalla prima pagina; se il set non risponde il nome resta senza icon
 - **Indirizzo per id**: `?wmwp_detail=<track|poi>&wmwp_id=<id>` manda con un 302 (la destinazione cambia con una
   rinomina o un reset) al dettaglio nella lingua della richiesta, dopo aver controllato con la chiave stabile che l'id
   sia ancora dello stesso elemento: un id nuovo o passato a un altro elemento ricostruisce l'indice una volta; è il `link_template` predefinito della source `tracks` (`wmwp_detail_link_template()`), quindi righe,
-  card e card della mappa della ricerca portano al dettaglio.
+  card e card della mappa della ricerca portano al dettaglio. Le card delle griglie hanno l'indirizzo diretto (oc:9263).
 - **SEO**, con il solo core: titolo, `description`, Open Graph e canonical stampati dal plugin; con Impreza i dati
   vanno nei suoi `us_meta_tags`/`us_rel_canonical`, con Yoast o Rank Math i loro meta si tolgono sui dettagli. Con
   WPML: `hreflang` (li stampa il plugin: WPML lo fa solo per i post) e selettore di lingua sullo stesso elemento.
