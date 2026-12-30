@@ -22,6 +22,9 @@
   `tests/fixtures/rank-parity.json` prova entrambe.
 - **Prima pagina dal server**: card riempite come `fill()` di `search.js` (`wmwp_grid_card_html()`, DOMDocument, link con
   `esc_url_raw()`), numero dei risultati e link alle pagine; il JS riceve il risultato in `config.initial`.
+- **Indirizzo delle card** (oc:9263): `wmwp_grid_detail_paths()` legge gli indirizzi dall'indice dei dettagli una volta per
+  griglia, e `wmwp_grid_track_card()` sceglie quello della lingua con `wmwp_detail_language_code()`, perché la griglia ha
+  la lingua corta (`en`) e l'indice quella di WPML (`en-us`).
 - **Slider**: faccetta `slider` da un filtro `type: slider` di `MAP.filters`; `L.lastStep()`, `L.sliderBounds()`
   (estremi aperti), `renderSlider()` in `search.js`. Il valore si applica dopo `SLIDER_SETTLE_MS` dal `change`; il testo
   dice «28 km+» e lo screen reader «nessun massimo» al cursore tutto a destra. Lo stile di binario e cursore lo dà il
@@ -47,6 +50,17 @@
   percorso con il numero 10.
 - **Copia sul server** (oc:9003, challenge del 25/11): l'indice nel browser costa 2,7 MB a ogni visita e lascia la pagina
   vuota con lo shard giù e per i crawler; la copia eredita lo scarto delle liste a metà dell'indice dei dettagli.
+- **`track_ids` e non un parametro della rotta** (oc:9263): la rotta è pubblica, e un elenco scritto nell'indirizzo farebbe
+  scegliere le tracce a chiunque. Il plugin non sa perché quelle tracce stanno insieme: lo sa il tema.
+- **Elenco vuoto = zero** (oc:9263): come `layer` 0, una configurazione sbagliata non deve mostrare tutte le tracce.
+- **Filter dopo la ricerca e non prima** (oc:9263): il testo lo cerca l'API dello shard, che non dice in quale campo l'ha
+  trovato. Il tema può solo togliere, guardando i dati delle tracce della griglia.
+- **Indirizzo diretto nelle griglie, per id nella ricerca** (oc:9263): la griglia nasce sul server, che ha l'indice dei
+  dettagli; la ricerca legge l'API dal browser e conosce solo l'id. Le griglie usavano l'indirizzo per id perché
+  prendevano le chiavi della source della ricerca: ogni clic costava un redirect.
+- **La griglia non ricostruisce l'indice** (oc:9263): `wmwp_detail_url()` lo fa se è scaduto, e con lo shard giù una visita
+  aspetterebbe anche 10 secondi. Nella finestra fra due tentativi rileggerebbe l'ultimo indice per ogni card: 2 secondi per
+  776 percorsi (misura del 2026-12-30).
 - **Modalità griglia invece di un'interfaccia nuova**: faccette, filtri attivi, annunci, focus e pannello dei filtri sul
   telefono sono quelli della ricerca, già provati per l'accessibilità (oc:9000, oc:9018).
 - **`tracks_url` e non `download_url`** (oc:9211): `download_url` in una source vuol dire anche selezione e scarico, che

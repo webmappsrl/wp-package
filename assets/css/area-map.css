@@ -47,7 +47,7 @@
 	stroke-width: 2;
 }
 
-.wmwp-area-map__area:focus {
+.wmwp-area-map__area:focus-visible {
 	outline: none;
 }
 
@@ -100,6 +100,10 @@
 }
 
 /* Link di salto visibile solo con il focus; messaggio di stato solo per lo screen reader */
+.wmwp-area-map__skip {
+	text-decoration: underline;
+}
+
 .wmwp-area-map__skip:not(:focus) {
 	position: absolute;
 	width: 1px;

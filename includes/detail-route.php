@@ -77,7 +77,11 @@ function wmwp_detail_rewrite_regex( array $bases ): string {
  */
 function wmwp_detail_url( string $type, int $id, string $lang ): string {
 	$index = wmwp_detail_index();
-	$path  = $index['urls'][ $type ][ $id ][ $lang ] ?? '';
+	return wmwp_detail_path_url( (string) ( $index['urls'][ $type ][ $id ][ $lang ] ?? '' ), $lang );
+}
+
+/** URL assoluto di un percorso dell'indice (`base/slug`) in una lingua, '' senza percorso. */
+function wmwp_detail_path_url( string $path, string $lang ): string {
 	if ( '' === $path ) {
 		return '';
 	}
