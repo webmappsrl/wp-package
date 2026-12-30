@@ -1117,7 +1117,7 @@
 
   var sliderTimers = {};
 
-  function renderSlider(view, facet) {
+  function renderSlider(source, view, facet, place) {
     // Senza percorsi con il valore lo slider non c'è (oc:9003), a meno che l'indirizzo non abbia già un suo filtro
     if (view.disabled || (!view.available && !view.value)) {
       return;
@@ -1148,7 +1148,6 @@
       var opener = document.createElement('button');
       opener.type = 'button';
       opener.className = 'wmwp-facet__toggle';
-      opener.dataset.key = view.key;
       opener.setAttribute('aria-expanded', open ? 'true' : 'false');
       opener.setAttribute('aria-controls', box.id);
       var titleText = document.createElement('span');
@@ -1250,19 +1249,72 @@
     });
     sync();
     fieldset.appendChild(box);
-    dom.facets.appendChild(fieldset);
+    place(fieldset);
+    // I cursori sono già dove li ha messi l'utente: se la risposta dice altro, o lo slider non serve più, si ridisegna
+    trackFacet(source, view.key, fieldset, function (next) {
+      var wanted = L.sliderBounds(next, next.value);
+      return !next.disabled && !!(next.available || next.value) &&
+        next.min === view.min && L.lastStep(next) === top && next.step === view.step &&
+        Number(low.input.value) === Number(wanted.min === null ? next.min : wanted.min) &&
+        Number(high.input.value) === Number(wanted.max === null ? top : wanted.max);
+    });
   }
 
   var focusSlider = null;
+  // Filtri disegnati, per chiave: { source, fieldset, update(view) → true se il filtro si è aggiornato sul posto }
+  var drawnFacets = {};
+  // Ultimo filtro usato. Non basta guardare il focus: in Safari un clic (e VoiceOver) può non spostarlo sul campo, e resta
+  // sul filtro usato prima
+  var usedFacet = null;
+  // Pulsante o campo usato per ultimo: riceve il focus se quello di prima sta in un filtro che si ridisegna
+  var usedControl = null;
+
+  function trackFacet(source, key, fieldset, update) {
+    drawnFacets[key] = { source: source, fieldset: fieldset, update: update };
+    // In cattura: il filtro in uso è già noto quando parte la ricerca della voce scelta
+    ['focusin', 'click', 'change'].forEach(function (type) {
+      fieldset.addEventListener(type, function (event) {
+        usedFacet = key;
+        usedControl = event.target.closest('button, input') || usedControl;
+      }, true);
+    });
+  }
+
+  // Il filtro in uso resta lo stesso elemento della pagina e si aggiornano solo i numeri: se venisse ridisegnato con gli
+  // altri, VoiceOver ripartirebbe dalla cima della pagina a ogni scelta, anche con il focus rimesso sul campo (oc:9266)
+  function keepFacetInUse(source, views) {
+    var key = usedFacet;
+    var drawn = key ? drawnFacets[key] : null;
+    var next = views.filter(function (view) { return view.key === key; })[0];
+    var kept = drawn && next && drawn.source === source && drawn.fieldset.parentNode === dom.facets && drawn.update(next);
+    drawnFacets = {};
+    if (kept) {
+      drawnFacets[key] = drawn;
+    }
+    return kept ? { key: key, fieldset: drawn.fieldset } : null;
+  }
 
   function renderFacets(source, views) {
-    dom.facets.textContent = '';
+    var hadFocus = dom.facets.contains(document.activeElement);
+    var kept = keepFacetInUse(source, views);
+    Array.prototype.slice.call(dom.facets.childNodes).forEach(function (node) {
+      if (!kept || node !== kept.fieldset) {
+        dom.facets.removeChild(node);
+      }
+    });
+    // Gli altri filtri si mettono prima o dopo quello rimasto, che non si sposta
+    var before = kept ? kept.fieldset : null;
+    var place = function (fieldset) { dom.facets.insertBefore(fieldset, before); };
     var configs = {};
     (source.facets || []).forEach(function (facet) { configs[facet.key] = facet; });
     views.forEach(function (view) {
+      if (kept && view.key === kept.key) {
+        before = null;
+        return;
+      }
       var facet = configs[view.key] || {};
       if (view.type === 'slider') {
-        renderSlider(view, facet);
+        renderSlider(source, view, facet, place);
         return;
       }
       var fieldset = document.createElement('fieldset');
@@ -1284,7 +1336,7 @@
           help.textContent = facet.help;
           fieldset.appendChild(help);
         }
-        dom.facets.appendChild(fieldset);
+        place(fieldset);
         return;
       }
       if (!view.values.length) {
@@ -1296,6 +1348,7 @@
       // Filtri che si aprono e chiudono (config.collapsible_facets, oc:9000): il titolo diventa un pulsante con
       // aria-expanded che mostra o nasconde le voci; all'apertura della pagina è aperto solo il filtro con una voce scelta
       var open = true;
+      var setOpen = null;
       if (config.collapsible_facets) {
         open = Object.prototype.hasOwnProperty.call(openFacets, view.key)
           ? openFacets[view.key]
@@ -1310,7 +1363,6 @@
         opener.className = 'wmwp-facet__toggle';
         opener.setAttribute('aria-expanded', open ? 'true' : 'false');
         opener.setAttribute('aria-controls', ul.id);
-        opener.dataset.key = view.key;
         var titleText = document.createElement('span');
         titleText.className = 'wmwp-facet__title-text';
         titleText.textContent = title;
@@ -1319,26 +1371,33 @@
         chevron.setAttribute('aria-hidden', 'true');
         opener.appendChild(titleText);
         opener.appendChild(chevron);
+        // Si apre e si chiude sul posto: ridisegnando i filtri il pulsante premuto spariva e VoiceOver ripartiva dalla cima
+        // della pagina, anche con il focus rimesso sul pulsante nuovo (oc:9266)
+        setOpen = function (value) {
+          open = value;
+          ul.hidden = !open;
+          if (toggle) {
+            toggle.hidden = !open;
+          }
+          fieldset.classList.toggle('is-open', open);
+          opener.setAttribute('aria-expanded', open ? 'true' : 'false');
+        };
         opener.addEventListener('click', function () {
           openFacets[view.key] = !open;
-          renderFacets(source, views);
-          var again = Array.prototype.find.call(dom.facets.querySelectorAll('.wmwp-facet__toggle'), function (button) {
-            return button.dataset.key === view.key;
-          });
-          if (again) {
-            again.focus();
-          }
+          setOpen(!open);
         });
         legend.appendChild(opener);
       }
-      var hiddenCount = 0;
-      view.values.forEach(function (value, index) {
+      var rows = [];
+      // Voci oltre le prime, che «Mostra di più» fa vedere; una voce scelta si vede sempre
+      var showRows = function () {
+        rows.forEach(function (row, index) {
+          row.item.hidden = index >= SOFT_LIMIT && !expanded && !row.input.checked;
+        });
+      };
+      view.values.forEach(function (value) {
         var li = document.createElement('li');
         li.className = 'wmwp-facet__value';
-        if (index >= SOFT_LIMIT && !value.selected && !expanded) {
-          li.hidden = true;
-          hiddenCount++;
-        }
         var label = document.createElement('label');
         var input = document.createElement('input');
         input.type = 'checkbox';
@@ -1370,27 +1429,49 @@
         label.appendChild(spoken);
         li.appendChild(label);
         ul.appendChild(li);
+        rows.push({ id: value.id, item: li, input: input, count: count, spoken: spoken });
       });
+      showRows();
       fieldset.appendChild(ul);
-      if (hiddenCount || (expanded && view.values.length > SOFT_LIMIT)) {
-        var toggle = document.createElement('button');
+      var toggle = null;
+      if (rows.some(function (row, index) { return index >= SOFT_LIMIT && !row.input.checked; })) {
+        toggle = document.createElement('button');
         toggle.type = 'button';
         toggle.className = 'wmwp-facet__more';
         toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
         toggle.textContent = expanded ? __('Show less', 'wp-package') : __('Show more', 'wp-package');
         toggle.addEventListener('click', function () {
-          expandedFacets[view.key] = !expanded;
-          renderFacets(source, views);
-          var again = dom.facets.querySelector('fieldset .wmwp-facet__more[data-key="' + view.key + '"]');
-          if (again) {
-            again.focus();
-          }
+          expanded = !expanded;
+          expandedFacets[view.key] = expanded;
+          showRows();
+          toggle.setAttribute('aria-expanded', expanded ? 'true' : 'false');
+          toggle.textContent = expanded ? __('Show less', 'wp-package') : __('Show more', 'wp-package');
         });
-        toggle.dataset.key = view.key;
         toggle.hidden = !open;
         fieldset.appendChild(toggle);
       }
-      dom.facets.appendChild(fieldset);
+      place(fieldset);
+      trackFacet(source, view.key, fieldset, function (next) {
+        var same = !next.disabled && next.values.length === rows.length &&
+          next.values.every(function (value, index) { return value.id === rows[index].id; });
+        if (!same) {
+          return false;
+        }
+        next.values.forEach(function (value, index) {
+          rows[index].input.checked = value.selected;
+          rows[index].count.textContent = formatNumber(value.count);
+          rows[index].spoken.textContent = ', ' + countText(source, value.count);
+          // Scelta con «indietro»: si vede. Una voce appena tolta invece resta dov'è, sotto chi la sta usando
+          if (value.selected) {
+            rows[index].item.hidden = false;
+          }
+        });
+        if (setOpen && !open && !Object.prototype.hasOwnProperty.call(openFacets, view.key) &&
+          next.values.some(function (value) { return value.selected; })) {
+          setOpen(true);
+        }
+        return true;
+      });
     });
     if (focusSlider) {
       var sliderInput = document.getElementById(focusSlider);
@@ -1398,6 +1479,10 @@
       if (sliderInput) {
         sliderInput.focus();
       }
+    }
+    // Il focus torna sulla voce scelta, se intanto l'utente non è passato a un altro filtro
+    if (focusFacet && focusFacet.key !== usedFacet) {
+      focusFacet = null;
     }
     if (focusFacet) {
       var target = Array.prototype.find.call(dom.facets.querySelectorAll('input'), function (input) {
@@ -1407,6 +1492,9 @@
       if (target) {
         target.focus();
       }
+    }
+    if (hadFocus && kept && !dom.facets.contains(document.activeElement) && usedControl && kept.fieldset.contains(usedControl)) {
+      usedControl.focus();
     }
   }
 
