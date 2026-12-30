@@ -338,6 +338,8 @@ una copia dei dati veri, che si può fermare, rallentare o modificare. I test `p
 - **75 schermate del pannello aperte una per una, senza salvare** (30/12/2026): elenchi, contenuti, menu, immagini e opzioni del tema del
   sito non svuotano niente. Alcune schermate dei plugin, che vede solo un amministratore, scrivono le loro impostazioni alla prima
   apertura; «Plugin» lo fa ogni volta, perché WPML rifà il controllo dei suoi componenti. Resta così: è una scrittura vera.
+- **Il primo salvataggio di una bozza nuova svuota la cache una volta**, perché WordPress le assegna la categoria (30/12/2026). I salvataggi
+  dopo no. Resta così: nessuna pagina è sbagliata, e chi visita riceve la copia di prima mentre si rifà.
 
 ## Follow-up
 
