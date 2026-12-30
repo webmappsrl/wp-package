@@ -76,6 +76,9 @@ add_filter(
 		if ( 'senza-layer' === $id ) {
 			return array_merge( $base, [ 'layer' => null ] );
 		}
+		if ( 'elenco' === $id ) {
+			return array_merge( $base, [ 'layer' => null, 'track_ids' => [ 4, 2 ] ] );
+		}
 		return $config;
 	},
 	10,
@@ -83,6 +86,8 @@ add_filter(
 );
 
 // 1. Prima pagina sul server: 2 card su 3, numero dei risultati, link alla pagina 2, modalità griglia per il JS
+// Indice dei dettagli vuoto: gli id di prova non sono percorsi veri, la card usa l'indirizzo per id (oc:9263)
+$GLOBALS['wmwp_detail_index_memo'] = [ 'config' => wmwp_detail_base_signature(), 'urls' => [] ];
 wmwp_grid_rendered( false );
 $html = do_shortcode( '[wmwp_tracks_grid id="prova"]' );
 // Le card della prima pagina stanno prima dei <template> (card e riga, che il JS clona)
@@ -123,6 +128,12 @@ $styled = (array) wp_scripts()->get_data( 'wmwp-search', 'before' );
 $check( false !== strpos( (string) end( $styled ), '"map_style":{"color":"#123456","width":7}' ), 'mappa accesa: stile delle linee della source tracks' );
 $deps = wp_scripts()->registered['wmwp-source-grid-tracks']->deps ?? [];
 $check( in_array( 'wmwp-track-map', $deps, true ) && in_array( 'wmwp-track-api', $deps, true ) && ! in_array( 'wmwp-track-export', $deps, true ), 'script della griglia: mappa sì, scarico no' );
+
+// 1a-bis. Elenco di tracce dato dal tema, senza layer (oc:9263): la griglia si disegna, con le sole tracce dell'elenco
+wmwp_grid_rendered( false );
+$listed         = do_shortcode( '[wmwp_tracks_grid id="elenco"]' );
+$listed_results = substr( $listed, 0, (int) strpos( $listed, '<template' ) );
+$check( 2 === substr_count( $listed_results, 'data-wmwp="link"' ) && str_contains( $listed_results, 'Sentiero 2' ) && str_contains( $listed_results, 'Sentiero 4' ) && str_contains( $listed, '2 sentieri' ), 'elenco del tema senza layer: la griglia con le sue tracce' );
 
 // 1b. Testo nell'indirizzo (oc:9003): il campo è visibile e la prima pagina ha solo le tracce che l'API trova (finta qui)
 add_filter(

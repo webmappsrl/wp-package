@@ -712,6 +712,23 @@ function wmwp_detail_index_cached(): ?array {
 	return $GLOBALS['wmwp_detail_index_memo'];
 }
 
+/**
+ * Indice dei dettagli com'è, senza mai ricostruirlo (oc:9263): quello in cache, altrimenti l'ultimo buono. Se è scaduto, o
+ * costruito con altre basi, la ricostruzione si programma. È per chi non deve aspettare lo shard, come le griglie; può
+ * avere altre basi, quindi chi ne usa gli indirizzi controlla `config`. Senza cache si legge un'option grande: una volta
+ * sola, non per ogni elemento.
+ *
+ * @return array<string, mixed>|null Null se un indice non c'è mai stato.
+ */
+function wmwp_detail_index_stored(): ?array {
+	$index = wmwp_detail_index_cached();
+	if ( null === $index || ( $index['config'] ?? '' ) !== wmwp_detail_base_signature() ) {
+		wmwp_detail_schedule_rebuild();
+	}
+	$index = $index ?? get_option( WMWP_DETAIL_INDEX_LAST, null );
+	return is_array( $index ) ? $index : null;
+}
+
 /** Butta la copia dell'indice della richiesta quando il transient cambia. */
 function wmwp_detail_index_forget( string $transient ): void {
 	if ( WMWP_DETAIL_INDEX_KEY === $transient ) {
