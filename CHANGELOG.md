@@ -3,6 +3,14 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.16.3 — 2026-12-30
+
+### Corretto
+- Mappa delle aree (oc:9266): il link «Salta la mappa delle aree» è sottolineato, così non si riconosce solo dal colore, e la
+  regola che toglie il contorno alle aree riguarda solo il focus da tastiera, dove si vede il bordo più spesso dell'area
+  (un tema può aggiungere il suo contorno). Con «:focus» i validatori automatici segnalavano ogni area come senza focus
+  visibile. L'aspetto delle aree non cambia.
+
 ## 0.16.2 — 2026-12-30
 
 ### Cambiato
