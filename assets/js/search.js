@@ -1266,12 +1266,17 @@
   // Ultimo filtro usato. Non basta guardare il focus: in Safari un clic (e VoiceOver) può non spostarlo sul campo, e resta
   // sul filtro usato prima
   var usedFacet = null;
+  // Pulsante o campo usato per ultimo: riceve il focus se quello di prima sta in un filtro che si ridisegna
+  var usedControl = null;
 
   function trackFacet(source, key, fieldset, update) {
     drawnFacets[key] = { source: source, fieldset: fieldset, update: update };
     // In cattura: il filtro in uso è già noto quando parte la ricerca della voce scelta
     ['focusin', 'click', 'change'].forEach(function (type) {
-      fieldset.addEventListener(type, function () { usedFacet = key; }, true);
+      fieldset.addEventListener(type, function (event) {
+        usedFacet = key;
+        usedControl = event.target.closest('button, input') || usedControl;
+      }, true);
     });
   }
 
@@ -1290,6 +1295,7 @@
   }
 
   function renderFacets(source, views) {
+    var hadFocus = dom.facets.contains(document.activeElement);
     var kept = keepFacetInUse(source, views);
     Array.prototype.slice.call(dom.facets.childNodes).forEach(function (node) {
       if (!kept || node !== kept.fieldset) {
@@ -1486,6 +1492,9 @@
       if (target) {
         target.focus();
       }
+    }
+    if (hadFocus && kept && !dom.facets.contains(document.activeElement) && usedControl && kept.fieldset.contains(usedControl)) {
+      usedControl.focus();
     }
   }
 

@@ -67,6 +67,9 @@ class Node extends FakeElement {
   }
   scrollIntoView() {}
   matches(selector) {
+    if (selector.includes(',')) {
+      return selector.split(',').some((part) => this.matches(part.trim()));
+    }
     const [, tag, rest] = selector.match(/^([a-z]*)(.*)$/);
     return (!tag || this.tagName === tag.toUpperCase()) && (!rest || super.matches(rest));
   }
@@ -200,6 +203,19 @@ test('un cursore mosso resta lo stesso campo', async () => {
   assert.ok(p.document.activeElement === high);
 });
 
+test('un cursore mosso con il focus rimasto su un altro filtro prende lui il focus', async () => {
+  const p = await page(full);
+  await p.choose(p.boxes('stato')[0]);
+  const high = p.boxes('km')[1];
+  high.value = '15';
+  high.dispatch('input');
+  high.dispatch('change');
+  await settle();
+  await settle();
+  assert.ok(p.boxes('km')[1] === high);
+  assert.ok(p.document.activeElement === high);
+});
+
 test('se le voci del filtro in uso cambiano, il filtro si ridisegna con quelle nuove', async () => {
   const p = await page((query) => {
     const size = Object.keys(query.filters || {}).length ? 2 : 7;
@@ -225,9 +241,10 @@ test('due scelte in due filtri: resta sempre quello della scelta, anche con il f
   assert.ok(p.document.activeElement === second);
 });
 
-test('aprire un altro filtro prima della risposta: resta quello aperto e il focus non torna indietro', async () => {
+test('aprire un altro filtro prima della risposta: resta quello aperto, con il focus', async () => {
   const p = await page(full);
   const box = p.boxes('stato')[0];
+  box.focus();
   box.checked = true;
   box.dispatch('change');
   const opener = p.opener('area');
@@ -235,7 +252,7 @@ test('aprire un altro filtro prima della risposta: resta quello aperto e il focu
   await settle();
   assert.ok(p.opener('area') === opener);
   assert.equal(opener.getAttribute('aria-expanded'), 'true');
-  assert.equal(p.document.activeElement, null);
+  assert.ok(p.document.activeElement === opener);
 });
 
 test('una voce scelta tornando indietro si vede, anche oltre le prime e con il filtro chiuso', async () => {
