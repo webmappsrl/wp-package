@@ -226,8 +226,24 @@
     return String((name && typeof name === 'object' ? name.it : name) || '').trim();
   }
 
-  // Pertinenza (punto aperto 4 di oc:8952): prima i risultati che hanno il testo cercato nel nome, poi quelli che
-  // ne hanno tutte le parole, poi gli altri; a parità resta l'ordine dell'API (per nome).
+  // Forme con cui si cerca il codice di un percorso (oc:9262), dalla più precisa: il codice intero e il solo numero, con e
+  // senza le lettere finali. «G-100A» → g100a, g100, 100a, 100. Vuoto se il codice manca o non ha un numero in fondo
+  function codeForms(ref) {
+    var code = normalize(ref).replace(/ /g, '');
+    var match = /^(.*?)(\d+)([a-z]*)$/.exec(code);
+    return match ? [code, match[1] + match[2], match[2] + match[3], match[2]] : [];
+  }
+
+  // Quanto uno dei testi dati indica quel codice: da 4, il codice intero, a 1, il numero senza lettere finali; 0 nessuno
+  function codeRank(forms, terms) {
+    var index = forms.findIndex(function (form) { return terms.indexOf(form) !== -1; });
+    return index === -1 ? 0 : 4 - index;
+  }
+
+  // Pertinenza (oc:8952, oc:9262): prima i percorsi di cui il testo è il codice o il numero, poi quelli che hanno il testo
+  // nel nome, poi quelli con il codice fra le parole del testo («sentiero 100»), poi quelli che hanno tutte le parole nel
+  // nome, poi gli altri; a parità resta l'ordine dell'API (per nome). La stessa regola è in wmwp_grid_rank_by_text() di
+  // includes/grid.php: i casi di tests/fixtures/rank-parity.json valgono per entrambe.
   function rankByText(hits, text, lang) {
     var phrase = normalize(text);
     if (!phrase) {
@@ -240,10 +256,24 @@
         .map(function (item) { return item.hit; });
     }
     var words = phrase.split(' ');
+    // «G-100» nel testo diventa due parole, «g» e «100»: le parole vicine valgono anche unite, ma non due numeri («1 10»
+    // non è il codice 110)
+    var pairs = words.slice(1).map(function (word, index) {
+      return /\d$/.test(words[index]) && /^\d/.test(word) ? '' : words[index] + word;
+    });
+    var whole = pairs.indexOf('') === -1 ? [words.join('')] : [];
+    var terms = words.concat(pairs);
     return hits
       .map(function (hit, index) {
         var name = normalize(localized(hit.name, lang)) + ' ' + normalize(hit.name && hit.name.it);
-        var score = name.indexOf(phrase) !== -1 ? 2 : words.every(function (word) { return name.indexOf(word) !== -1; }) ? 1 : 0;
+        var forms = codeForms(hit.ref);
+        var exact = codeRank(forms, whole);
+        var among = codeRank(forms, terms);
+        // 21-24 il testo è il codice, 10 tutto il testo nel nome, 2-5 il codice fra le parole, 1 tutte le parole nel nome
+        var score = exact ? 20 + exact
+          : name.indexOf(phrase) !== -1 ? 10
+            : among ? 1 + among
+              : words.every(function (word) { return name.indexOf(word) !== -1; }) ? 1 : 0;
         return { hit: hit, score: score, index: index };
       })
       .sort(function (a, b) { return b.score - a.score || a.index - b.index; })

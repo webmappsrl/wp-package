@@ -14,6 +14,13 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
   `wmwp_page_cache_facet_params()`, con cui un tema dichiara i suoi parametri e i dati che legge dallo shard.
 - Intestazioni `X-WMWP-Cache` e `X-WMWP-Cache-Saved`: dicono se la pagina arriva dalla copia e, se non si salva, perché.
 
+## 0.16.2 — 2026-12-30
+
+### Cambiato
+- Ricerca dei percorsi, nella pagina di ricerca e nelle griglie (oc:9262): il codice cercato viene prima di tutto. Con «125»
+  esce per primo G-125, poi G-125A, G-125B e G-125C, poi chi ha 125 nel nome; vale anche con altre parole («sentiero
+  125»). Prima contava solo il nome, che di solito non contiene il codice. Le ricerche senza un codice non cambiano.
+
 ## 0.16.1 — 2026-12-29
 
 ### Corretto
