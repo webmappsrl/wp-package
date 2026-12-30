@@ -216,6 +216,118 @@ $check( 2 === count( $route( [ 'grid' => 'senza-mappa', 'map' => '1' ] )['items'
 $check( [ 1, 4 ] === array_column( $route( [ 'grid' => 'con-mappa', 'map' => '1', 'activity' => 'mtb' ] )['items'] ?? [], 'id' ), 'rotta con map=1 e un filtro: tutti quelli del filtro' );
 $check( ( $mapped['items'][0] ?? null ) == ( $route( [ 'grid' => 'con-mappa' ] )['items'][0] ?? false ), 'rotta con map=1: la stessa card dell\'elenco' );
 
+// 5e. Elenco di tracce dato dal tema (oc:9263): solo quelle, nell'ordine della copia; vuoto = zero, mai tutte; vince su
+// `layer` e su `grid_area`
+$overlay_area = 0;
+foreach ( wmwp_app_overlays( 'it' ) as $overlay ) {
+	$overlay_area = $overlay_area ?: (int) ( $overlay['areas'][0]['layer_id'] ?? 0 );
+}
+$listed_config = [ 'type' => 'tracks', 'track_ids' => [ 3, '1', 999 ], 'facets' => $facets, 'per_page' => 1, 'map' => true ];
+$list_configs  = [
+	'elenco'           => $listed_config,
+	'elenco-vuoto'     => array_merge( $listed_config, [ 'track_ids' => [] ] ),
+	'elenco-con-layer' => array_merge( $listed_config, [ 'layer' => 10 ] ),
+	'elenco-null'      => array_merge( $listed_config, [ 'layer' => 10, 'track_ids' => null ] ),
+];
+add_filter( 'wmwp_grid_config', fn( $config, string $id ) => $list_configs[ $id ] ?? $config, 10, 2 );
+$listed = $route( [ 'grid' => 'elenco', 'map' => '1' ] );
+$check( [ 1, 3 ] === array_column( $listed['items'] ?? [], 'id' ) && 2 === ( $listed['total'] ?? null ), 'elenco del tema: solo quelle tracce, nell\'ordine della copia, un id sconosciuto si ignora' );
+$paged = $route( [ 'grid' => 'elenco', 'pg' => '2' ] );
+$check( [ 3 ] === array_column( $paged['items'] ?? [], 'id' ) && 2 === ( $paged['pages'] ?? null ), 'elenco del tema: pagine sul solo elenco' );
+$check( [ 'hiking' => 1, 'mtb' => 1 ] == $count( $listed, 'activity' ), 'elenco del tema: conteggi dei filtri sul solo elenco' );
+$none = $route( [ 'grid' => 'elenco-vuoto', 'map' => '1' ] );
+$check( 0 === ( $none['total'] ?? null ) && [] === ( $none['items'] ?? null ), 'elenco del tema vuoto: nessuna traccia, mai tutte' );
+$check( [ 1, 3 ] === array_column( $route( [ 'grid' => 'elenco-con-layer', 'map' => '1' ] )['items'] ?? [], 'id' ), 'elenco del tema: vince su `layer`' );
+$check( $overlay_area > 0 && [ 1, 3 ] === array_column( $route( [ 'grid' => 'elenco', 'map' => '1', 'grid_area' => (string) $overlay_area ] )['items'] ?? [], 'id' ), 'elenco del tema: vince su `grid_area` scritto a mano' );
+$check( [ 1, 3 ] === array_column( $route( [ 'grid' => 'elenco', 'map' => '1', 'grid_area' => '999999' ] )['items'] ?? [], 'id' ), 'elenco del tema: un\'area sconosciuta scritta a mano non conta' );
+$check( $listed_config === wmwp_grid_area_config( $listed_config, $overlay_area ), 'elenco del tema: con un\'area restano anche i suoi filtri' );
+$check( 0 === ( $route( [ 'grid' => 'elenco-null', 'map' => '1' ] )['total'] ?? null ), 'elenco del tema non calcolato (null): nessuna traccia, non quelle del layer' );
+$check( [ 1, 3 ] === array_column( $route( [ 'grid' => 'elenco', 'map' => '1', 'track_ids' => '2,4' ] )['items'] ?? [], 'id' ), 'elenco del tema: un visitatore non lo cambia dall\'indirizzo' );
+$check( [ 3 ] === array_column( $route( [ 'grid' => 'elenco', 'map' => '1', 'q' => 'albo' ] )['items'] ?? [], 'id' ), 'elenco del tema con un testo: solo le sue tracce fra quelle trovate (2 e 3)' );
+
+// 5f. Il tema toglie risultati di una ricerca (oc:9263): filter `wmwp_grid_text_ids`, solo con un testo
+$seen     = [];
+$narrow_3 = function ( $text_ids, $raw, $config, $tracks ) use ( &$seen ) {
+	$seen[] = [ $text_ids, $raw, $config['type'] ?? '', array_column( $tracks, 'id' ) ];
+	return array_values( array_diff( $text_ids, [ 3 ] ) );
+};
+add_filter( 'wmwp_grid_text_ids', $narrow_3, 10, 4 );
+$route( [ 'grid' => 'con-mappa', 'map' => '1' ] );
+$check( [] === $seen, 'filter dopo la ricerca: senza un testo non parte' );
+$narrowed = $route( [ 'grid' => 'con-mappa', 'map' => '1', 'q' => ' albo' ] );
+$check( [ [ [ 2, 3 ], 'albo', 'tracks', [ 1, 2, 3, 4, 5 ] ] ] === $seen, 'filter dopo la ricerca: id trovati, testo, configurazione e tracce della griglia' );
+$check( [ 2 ] === array_column( $narrowed['items'] ?? [], 'id' ) && 1 === ( $narrowed['total'] ?? null ), 'filter dopo la ricerca: risultati e conteggio senza la traccia tolta' );
+remove_filter( 'wmwp_grid_text_ids', $narrow_3, 10 );
+add_filter( 'wmwp_grid_text_ids', '__return_null' );
+$check( [ 2, 3 ] === array_column( $route( [ 'grid' => 'con-mappa', 'map' => '1', 'q' => 'albo' ] )['items'] ?? [], 'id' ), 'filter dopo la ricerca: un valore che non è un elenco si ignora' );
+remove_filter( 'wmwp_grid_text_ids', '__return_null' );
+$widen = fn() => [ '3', 1, 4 ];
+add_filter( 'wmwp_grid_text_ids', $widen );
+$check( [ 3 ] === array_column( $route( [ 'grid' => 'con-mappa', 'map' => '1', 'q' => 'albo' ] )['items'] ?? [], 'id' ), 'filter dopo la ricerca: può solo togliere, non aggiungere' );
+remove_filter( 'wmwp_grid_text_ids', $widen );
+
+// 5g. Indirizzo della card (oc:9263): quello della pagina, senza redirect; quello per id se l'indice non ha il percorso;
+// quello del tema se il tema ne ha uno suo
+$english = wmwp_detail_language_code( 'en' );
+$GLOBALS['wmwp_detail_index_memo'] = [ 'config' => wmwp_detail_base_signature(), 'urls' => [ 'track' => [ 1 => [ 'it' => 'sentiero/uno', $english => 'trail/one' ] ] ] ];
+$urls = fn( string $lang ) => array_column( $route( [ 'grid' => 'elenco', 'map' => '1', 'lang' => $lang ] )['items'] ?? [], 'url', 'id' );
+$check( 'en' !== $english, 'indirizzo della card: il test vale con WPML su en-us (qui «' . $english . '»)' );
+$check( wmwp_detail_url( 'track', 1, 'it' ) === ( $urls( 'it' )[1] ?? null ) && str_contains( (string) ( $urls( 'it' )[1] ?? '' ), '/sentiero/uno/' ), 'indirizzo della card: la pagina del percorso' );
+$check( str_contains( (string) ( $urls( 'en' )[1] ?? '' ), '/en/trail/one/' ), 'indirizzo della card in inglese: la pagina inglese (' . ( $urls( 'en' )[1] ?? '' ) . ')' );
+$check( str_contains( (string) ( $urls( 'it' )[3] ?? '' ), 'wmwp_detail=track&wmwp_id=3' ), 'indirizzo della card: per id se l\'indice non ha il percorso' );
+$own_links = function ( array $sources ): array {
+	$sources['tracks']['link_template'] = 'https://example.test/t/{id}';
+	return $sources;
+};
+add_filter( 'wp_package_search_sources', $own_links, 99 );
+$check( 'https://example.test/t/1' === ( $urls( 'it' )[1] ?? null ), 'indirizzo della card: quello del tema, se il tema ne ha uno suo' );
+remove_filter( 'wp_package_search_sources', $own_links, 99 );
+$tagged_links = function ( array $sources ): array {
+	$sources['tracks']['link_template'] = wmwp_detail_link_template( 'track' ) . '&from=grid';
+	return $sources;
+};
+add_filter( 'wp_package_search_sources', $tagged_links, 99 );
+$check( str_ends_with( (string) ( $urls( 'it' )[1] ?? '' ), 'wmwp_id=1&from=grid' ), 'indirizzo della card: quello del tema anche se parte da quello per id' );
+remove_filter( 'wp_package_search_sources', $tagged_links, 99 );
+
+// 5h. Indice dei dettagli scaduto (oc:9263): la griglia non lo ricostruisce e non aspetta lo shard. Usa l'ultimo buono, letto
+// una volta sola; con le basi cambiate, o senza, l'indirizzo per id. Il giro si programma
+$last_index = [ 'config' => wmwp_detail_base_signature(), 'urls' => [ 'track' => [ 1 => [ 'it' => 'sentiero/uno-di-prima' ], 3 => [ 'it' => 'sentiero/tre-di-prima' ] ] ] ];
+$last_reads = 0;
+$last_value = function () use ( &$last_index, &$last_reads ) {
+	++$last_reads;
+	return $last_index;
+};
+$requests   = [];
+$no_http    = function ( $pre, $args, $url ) use ( &$requests ) {
+	$requests[] = (string) $url;
+	return new WP_Error( 'test_grid_index', 'richiesta bloccata dal test' );
+};
+$scheduled  = 0;
+$count_cron = function ( $pre, $event ) use ( &$scheduled ) {
+	$scheduled += WMWP_DETAIL_CRON_HOOK === ( $event->hook ?? '' ) ? 1 : 0;
+	return true;
+};
+$GLOBALS['wmwp_detail_index_memo'] = null;
+add_filter( 'pre_option_' . WMWP_DETAIL_INDEX_LAST, $last_value );
+add_filter( 'pre_option_' . WMWP_DETAIL_REBUILT_AT, '__return_zero' );
+add_filter( 'pre_http_request', $no_http, 1, 3 );
+add_filter( 'pre_schedule_event', $count_cron, 10, 2 );
+add_filter( 'pre_get_scheduled_event', '__return_false' );
+$expired = $urls( 'it' );
+$check( [] === $requests, 'indice scaduto: nessuna richiesta allo shard dalla griglia (' . implode( ', ', $requests ) . ')' );
+$check( str_contains( (string) ( $expired[1] ?? '' ), '/sentiero/uno-di-prima/' ) && str_contains( (string) ( $expired[3] ?? '' ), '/sentiero/tre-di-prima/' ), 'indice scaduto: gli indirizzi dell\'ultimo indice buono' );
+$check( 1 === $last_reads, 'indice scaduto: l\'ultimo indice si legge una volta sola, non per ogni card (' . $last_reads . ')' );
+$check( $scheduled > 0, 'indice scaduto: la ricostruzione si programma' );
+$last_index['config'] = 'altre-basi';
+$check( str_contains( (string) ( $urls( 'it' )[1] ?? '' ), 'wmwp_detail=track&wmwp_id=1' ), 'indice con altre basi: l\'indirizzo per id' );
+remove_filter( 'pre_option_' . WMWP_DETAIL_INDEX_LAST, $last_value );
+remove_filter( 'pre_option_' . WMWP_DETAIL_REBUILT_AT, '__return_zero' );
+remove_filter( 'pre_http_request', $no_http, 1 );
+remove_filter( 'pre_schedule_event', $count_cron, 10 );
+remove_filter( 'pre_get_scheduled_event', '__return_false' );
+unset( $GLOBALS['wmwp_detail_index_memo'] );
+
 // 6. Rotta senza copia: 503
 delete_option( WMWP_TRACKS_COPY_OPTION );
 $request = new WP_REST_Request( 'GET', '/wmwp/v1/tracks' );

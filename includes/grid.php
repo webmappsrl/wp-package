@@ -495,17 +495,35 @@ function wmwp_grid_rank_by_text( array $tracks, string $raw, string $lang ): arr
 }
 
 /**
+ * Tracce di una griglia dalla sua configurazione, nell'ordine della copia: con `track_ids` (oc:9263) solo quelle con quegli
+ * id, altrimenti quelle di `layer`. `track_ids` vince anche se è vuoto o null: senza un elenco non si mostra nulla, mai tutte.
+ *
+ * @param list<array<string, mixed>> $copy   Copia delle tracce.
+ * @param array<string, mixed>       $config Configurazione della griglia.
+ * @return list<array<string, mixed>>
+ */
+function wmwp_grid_config_tracks( array $copy, array $config ): array {
+	if ( array_key_exists( 'track_ids', $config ) ) {
+		$listed = array_flip( array_map( 'intval', (array) $config['track_ids'] ) );
+		return array_values( array_filter( $copy, fn( array $track ) => isset( $listed[ (int) $track['id'] ] ) ) );
+	}
+	$layer = (int) ( $config['layer'] ?? 0 );
+	return $layer > 0 ? array_values( array_filter( $copy, fn( array $track ) => in_array( $layer, array_map( 'intval', (array) ( $track['layers'] ?? [] ) ), true ) ) ) : [];
+}
+
+/**
  * Ricerca di una griglia sulla copia: layer fisso (0 = nessuna traccia, mai tutte), filtri, conteggi e pagina.
  *
  * @param list<array<string, mixed>>  $copy    Copia delle tracce.
+ * @param int|null                    $layer   Layer fisso; null se `$copy` ha già solo le tracce della griglia.
  * @param list<array<string, mixed>>  $facets  Faccette già completate dal config.json.
  * @param array<string, list<string>> $filters Valori scelti per chiave.
  * @param list<int>|null              $text_ids Id trovati dall'API per il testo cercato; null senza testo.
  * @param bool                        $all     Tutte le tracce trovate invece di una pagina (vista mappa, oc:9211).
  * @return array{items: list<array<string, mixed>>, total: int, page: int, pages: int, facets: list<array<string, mixed>>}
  */
-function wmwp_tracks_query( array $copy, int $layer, array $facets, array $filters, string $lang, int $page, int $per_page, ?array $text_ids = null, string $raw_text = '', bool $all = false ): array {
-	$tracks = $layer > 0 ? array_values( array_filter( $copy, fn( array $track ) => in_array( $layer, array_map( 'intval', (array) ( $track['layers'] ?? [] ) ), true ) ) ) : [];
+function wmwp_tracks_query( array $copy, ?int $layer, array $facets, array $filters, string $lang, int $page, int $per_page, ?array $text_ids = null, string $raw_text = '', bool $all = false ): array {
+	$tracks = null === $layer ? $copy : wmwp_grid_config_tracks( $copy, [ 'layer' => $layer ] );
 	// Con un testo: solo le tracce che l'API dello shard trova, come nella ricerca unica (anche i conteggi), per pertinenza
 	if ( null !== $text_ids ) {
 		$found  = array_flip( array_map( 'intval', $text_ids ) );
@@ -559,8 +577,9 @@ function wmwp_grid_filters_from_params( array $params, array $facets ): array {
 
 /**
  * Configurazione di una griglia dal tema (filter `wmwp_grid_config`): `type` (`tracks` o `pois`), `layer`, `facets`,
- * `per_page`, `nouns`, `title`, `map` (solo `tracks`: vista «Mappa» accanto all'elenco, spenta di base, oc:9211). Null se
- * il tema non la dà.
+ * `per_page`, `nouns`, `title`, `map` (solo `tracks`: vista «Mappa» accanto all'elenco, spenta di base, oc:9211),
+ * `track_ids` (solo `tracks`, oc:9263: gli id delle tracce da mostrare al posto di quelle di un layer; vince su `layer` e
+ * sull'area). Null se il tema non la dà.
  *
  * @return array<string, mixed>|null
  */
@@ -571,12 +590,16 @@ function wmwp_grid_config( string $id ): ?array {
 
 /**
  * Griglia fissata su un'area di un overlay (oc:9120): la configurazione con `layer` e `area` uguali al layer id
- * dell'area. Null se l'area non è in nessun overlay del config.json.
+ * dell'area. Null se l'area non è in nessun overlay del config.json. Una griglia su un elenco di tracce (`track_ids`,
+ * oc:9263) resta com'è, filtri compresi: l'area scritta nell'indirizzo non conta.
  *
  * @param array<string, mixed> $config Configurazione della griglia.
  * @return array<string, mixed>|null
  */
 function wmwp_grid_area_config( array $config, int $area ): ?array {
+	if ( array_key_exists( 'track_ids', $config ) ) {
+		return $config;
+	}
 	foreach ( wmwp_app_overlays( wmwp_current_lang() ) as $overlay ) {
 		if ( in_array( $area, array_map( 'intval', array_column( (array) $overlay['areas'], 'layer_id' ) ), true ) ) {
 			return array_merge( $config, [ 'layer' => $area, 'area' => $area ] );
@@ -623,6 +646,7 @@ function wmwp_grid_tracks_result( array $config, array $params, string $lang, bo
 	if ( null === $copy ) {
 		return null;
 	}
+	$tracks   = wmwp_grid_config_tracks( $copy, $config );
 	$raw      = trim( (string) ( $params[ wmwp_search_params()['q'] ] ?? '' ) );
 	$clean    = wmwp_grid_clean_query( $raw );
 	$text_ids = null;
@@ -631,11 +655,22 @@ function wmwp_grid_tracks_result( array $config, array $params, string $lang, bo
 		if ( null === $text_ids ) {
 			return new WP_Error( 'wmwp_grid_text_unavailable', 'Text search is not available at the moment.', [ 'status' => 503 ] );
 		}
+		/**
+		 * Id trovati dal testo cercato, da cui il tema può toglierne (oc:9263): un id in più non conta, un valore che non è
+		 * un array si ignora.
+		 *
+		 * @param list<int>                  $text_ids Id trovati dall'API, anche di tracce fuori dalla griglia.
+		 * @param string                     $raw      Testo cercato, com'è scritto.
+		 * @param array<string, mixed>       $config   Configurazione della griglia.
+		 * @param list<array<string, mixed>> $tracks   Tracce della griglia.
+		 */
+		$filtered = apply_filters( 'wmwp_grid_text_ids', $text_ids, $raw, $config, $tracks );
+		$text_ids = is_array( $filtered ) ? array_values( array_intersect( $text_ids, array_map( 'intval', $filtered ) ) ) : $text_ids;
 	}
 	$facets = wmwp_grid_tracks_facets( $config, $lang );
 	$result = wmwp_tracks_query(
-		$copy,
-		(int) ( $config['layer'] ?? 0 ),
+		$tracks,
+		null,
 		$facets,
 		wmwp_grid_filters_from_params( $params, $facets ),
 		$lang,
@@ -647,7 +682,8 @@ function wmwp_grid_tracks_result( array $config, array $params, string $lang, bo
 	);
 	// La source si legge una volta sola: completarla dal config.json per ognuna di centinaia di card costa secondi
 	$source          = wmwp_search_sources()['tracks'] ?? [];
-	$result['items'] = array_map( fn( array $track ) => wmwp_grid_track_card( $track, $lang, $source ), $result['items'] );
+	$paths           = wmwp_grid_detail_paths();
+	$result['items'] = array_map( fn( array $track ) => wmwp_grid_track_card( $track, $lang, $source, $paths ), $result['items'] );
 	return $result;
 }
 
@@ -734,13 +770,28 @@ function wmwp_grid_format_duration( float $minutes ): string {
 }
 
 /**
- * Card di una traccia come toCard() di source-tracks.js, con le chiavi della source `tracks` della ricerca (tipo,
- * stato, comune, indirizzo per id): la griglia e la ricerca mostrano la stessa card.
+ * Percorsi delle pagine di dettaglio delle tracce (id → lingua → `base/slug`), per gli indirizzi delle card (oc:9263).
+ * L'indice qui non si ricostruisce (wmwp_detail_index_stored()): la griglia vive della copia, e con l'indice scaduto una
+ * visita aspetterebbe lo shard. Gli indirizzi di un indice costruito con altre basi non si usano. Si legge una volta per
+ * griglia, non per card.
  *
- * @param array<string, mixed>|null $source Source `tracks` già letta (chi costruisce molte card); null = la legge qui.
+ * @return array<int, array<string, string>>
+ */
+function wmwp_grid_detail_paths(): array {
+	$index = wmwp_detail_index_stored();
+	return ( $index['config'] ?? '' ) === wmwp_detail_base_signature() ? (array) ( $index['urls']['track'] ?? [] ) : [];
+}
+
+/**
+ * Card di una traccia come toCard() di source-tracks.js, con le chiavi della source `tracks` della ricerca (tipo,
+ * stato, comune): la griglia e la ricerca mostrano la stessa card. L'indirizzo è quello della pagina del percorso; quello
+ * per id della ricerca solo se l'indice dei dettagli non ha il percorso (oc:9263).
+ *
+ * @param array<string, mixed>|null                 $source Source `tracks` già letta (chi costruisce molte card); null = la legge qui.
+ * @param array<int, array<string, string>>|null $paths  Percorsi di wmwp_grid_detail_paths() già letti; null = li legge qui.
  * @return array<string, mixed>
  */
-function wmwp_grid_track_card( array $track, string $lang, ?array $source = null ): array {
+function wmwp_grid_track_card( array $track, string $lang, ?array $source = null, ?array $paths = null ): array {
 	$source = $source ?? ( wmwp_search_sources()['tracks'] ?? [] );
 	$labels = (array) ( $source['term_labels'] ?? [] );
 	$term   = function ( ?array $item ) use ( $lang, $labels ): string {
@@ -769,7 +820,15 @@ function wmwp_grid_track_card( array $track, string $lang, ?array $source = null
 		$last = is_array( $list ) && $list ? trim( (string) end( $list ) ) : '';
 	}
 	$ref    = trim( (string) ( $track['ref'] ?? '' ) );
-	$url    = ! empty( $source['link_template'] ) ? str_replace( [ '{id}', '{ref}' ], [ rawurlencode( (string) $track['id'] ), rawurlencode( $ref ) ], (string) $source['link_template'] ) : null;
+	$link   = (string) ( $source['link_template'] ?? '' );
+	$url    = '' !== $link ? str_replace( [ '{id}', '{ref}' ], [ rawurlencode( (string) $track['id'] ), rawurlencode( $ref ) ], $link ) : null;
+	// Con il link predefinito la card porta alla pagina, senza il redirect dell'indirizzo per id (oc:9263): quello serve alla
+	// ricerca, che nel browser conosce solo l'id, e resta qui per un percorso che l'indice non ha ancora
+	if ( wmwp_detail_link_template( 'track' ) === $link ) {
+		$paths  = $paths ?? wmwp_grid_detail_paths();
+		$locale = wmwp_detail_language_code( $lang );
+		$url    = wmwp_detail_path_url( (string) ( $paths[ (int) $track['id'] ][ $locale ] ?? '' ), $locale ) ?: $url;
+	}
 	$names  = $track['name'] ?? null;
 	$ascent = wmwp_grid_format_meters( (float) ( $track['ascent'] ?? 0 ), $lang );
 	return [
@@ -920,9 +979,9 @@ function wmwp_grid_pager_html( int $page, int $pages, string $param ): string {
 }
 
 /**
- * Shortcode [wmwp_tracks_grid id="…" area="…"]: griglia dei percorsi di un layer, configurata dal tema con il filter
- * `wmwp_grid_config`. È l'interfaccia della ricerca (search.js) in modalità griglia, con una source sola sulla rotta
- * `wmwp/v1/tracks`; la prima pagina arriva già dal server. Con `area` (layer id di un'area di un overlay, oc:9120) la
+ * Shortcode [wmwp_tracks_grid id="…" area="…"]: griglia dei percorsi di un layer, o di un elenco di tracce del tema
+ * (`track_ids`, oc:9263), configurata dal tema con il filter `wmwp_grid_config`. È l'interfaccia della ricerca (search.js)
+ * in modalità griglia, con una source sola sulla rotta `wmwp/v1/tracks`; la prima pagina arriva già dal server. Con `area` (layer id di un'area di un overlay, oc:9120) la
  * griglia mostra i percorsi dell'area, senza la faccetta del suo overlay.
  *
  * @param array<string, string>|string $atts Attributi.
@@ -949,7 +1008,7 @@ function wmwp_render_tracks_grid( $atts ): string {
 		wmwp_detail_schedule_rebuild();
 		return wmwp_grid_message( 'tracks' );
 	}
-	if ( null === $config || (int) ( $config['layer'] ?? 0 ) <= 0 ) {
+	if ( null === $config || ( ! array_key_exists( 'track_ids', $config ) && (int) ( $config['layer'] ?? 0 ) <= 0 ) ) {
 		return wmwp_grid_message( 'tracks' );
 	}
 	$params = wmwp_search_params();
@@ -989,7 +1048,7 @@ function wmwp_render_tracks_grid( $atts ): string {
 	if ( ! empty( $config['map'] ) ) {
 		$sources[0]['map_style'] = wmwp_search_sources()['tracks']['map_style'] ?? null;
 	}
-	if ( $area > 0 ) {
+	if ( $area > 0 && ! array_key_exists( 'track_ids', $config ) ) {
 		$sources[0]['area'] = $area;
 	}
 	return wmwp_grid_render( $sources, $params, $result, $nouns, $lang );

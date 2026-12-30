@@ -1,7 +1,7 @@
 /*
- * Source delle griglie di percorsi (oc:9003): i percorsi di un layer dalla rotta REST `wmwp/v1/tracks` del plugin, che
- * filtra, conta e pagina sulla copia delle tracce del server. La griglia è la ricerca in modalità griglia (search.js con
- * `config.grid`): una source sola, senza tab.
+ * Source delle griglie di percorsi (oc:9003): i percorsi di un layer, o di un elenco dato dal tema (oc:9263), dalla rotta
+ * REST `wmwp/v1/tracks` del plugin, che filtra, conta e pagina sulla copia delle tracce del server. La griglia è la
+ * ricerca in modalità griglia (search.js con `config.grid`): una source sola, senza tab.
  *
  * I filtri vanno alla rotta con gli stessi parametri dell'indirizzo della pagina (chiave della faccetta, valori separati
  * da virgola; le aree degli overlay nel parametro condiviso, es. `layer`), il testo in `q`. La prima ricerca usa il risultato che il

@@ -3,6 +3,19 @@
 Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le versioni seguono
 [Semantic Versioning](https://semver.org/lang/it/).
 
+## 0.17.0 — 2026-12-30
+
+### Aggiunto
+- Griglia dei percorsi su un elenco di tracce scelto dal tema (oc:9263): chiave `track_ids` del filter `wmwp_grid_config`, al
+  posto di un layer. Ricerca, numero dei percorsi, «Elenco | Mappa» e pagine sono quelli delle altre griglie.
+- Filter `wmwp_grid_text_ids`: il tema può togliere risultati a una ricerca in una griglia (oc:9263).
+- `wmwp_detail_index_stored()`: l'indice dei dettagli senza ricostruirlo, per chi non deve aspettare lo shard (oc:9263).
+
+### Cambiato
+- Le card delle griglie dei percorsi portano alla pagina del percorso con il suo indirizzo, senza passare dall'indirizzo per
+  id (oc:9263). Vale per tutte le griglie, elenco e mappa; la ricerca resta com'è. Un tema con un suo `link_template` tiene
+  il suo.
+
 ## 0.16.3 — 2026-12-30
 
 ### Corretto
