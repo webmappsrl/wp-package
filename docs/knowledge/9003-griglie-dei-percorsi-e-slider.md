@@ -17,6 +17,9 @@
   andavano prima della A). Su Forestas 1,17 MB serializzati per 778 tracce, letti una volta per richiesta.
 - **Regole delle faccette in PHP** (`includes/grid.php`): le stesse di `search-logic.js`. `tests/php/tracks-route.php`
   e `tests/js/search-logic.test.js` («stessi conteggi di wmwp_grid_compute_facets()») provano gli stessi casi.
+- **Ordine con un testo cercato** (oc:9262): prima il codice (`ref`), poi il nome; i gradini sono nel README. `rankByText()` di
+  `search-logic.js` per la ricerca, `wmwp_grid_rank_by_text()` di `includes/grid.php` per le griglie;
+  `tests/fixtures/rank-parity.json` prova entrambe.
 - **Prima pagina dal server**: card riempite come `fill()` di `search.js` (`wmwp_grid_card_html()`, DOMDocument, link con
   `esc_url_raw()`), numero dei risultati e link alle pagine; il JS riceve il risultato in `config.initial`.
 - **Slider**: faccetta `slider` da un filtro `type: slider` di `MAP.filters`; `L.lastStep()`, `L.sliderBounds()`
@@ -35,6 +38,13 @@
 
 ## Perché così
 
+- **L'ordine lo fa il plugin e non Elastic** (oc:9262): l'API dello shard restituisce i percorsi per nome e decide solo quali
+  si trovano. Un ordine per attinenza nell'API varrebbe anche per l'app, ma il plugin dovrebbe smettere di riordinare.
+- **La stessa regola in JavaScript e in PHP** (oc:9262): la ricerca ordina nel browser, le griglie sul server. Unirle vuol
+  dire portare sul server anche la ricerca, con filtri, mappa e scarico.
+- **Un numero incompleto non è un codice** (oc:9262): con «10» G-100 non sale, contano solo i nomi come prima.
+- **Tutto il testo nel nome viene prima del numero fra altre parole** (oc:9262): «tappa 10» mostra per prime le tappe 10, non un
+  percorso con il numero 10.
 - **Copia sul server** (oc:9003, challenge del 25/11): l'indice nel browser costa 2,7 MB a ogni visita e lascia la pagina
   vuota con lo shard giù e per i crawler; la copia eredita lo scarto delle liste a metà dell'indice dei dettagli.
 - **Modalità griglia invece di un'interfaccia nuova**: faccette, filtri attivi, annunci, focus e pannello dei filtri sul

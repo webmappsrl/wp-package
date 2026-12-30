@@ -201,7 +201,7 @@
     search: function (query, signal) {
       return hitsFor(query.text, signal).then(function (hits) {
         var facets = source.facets || [];
-        // Con un testo cercato, prima i percorsi che lo hanno nel nome: l'API ordina sempre per nome
+        // Con un testo cercato, prima i percorsi con quel codice, poi chi lo ha nel nome: l'API ordina sempre per nome
         var filtered = L.rankByText(L.filterHits(hits, facets, query.filters, query.lang), query.rawText, query.lang);
         var page = L.paginate(filtered, query.page, query.perPage);
         // I km complessivi solo se tutti i percorsi hanno la lunghezza (measuredSum)
