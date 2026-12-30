@@ -1,7 +1,7 @@
 <?php
 /**
  * Test (oc:9252): le copie delle pagine su file (includes/page-cache-engine.php). Una copia vale finché non cambiano generazione,
- * giorno e file del sito, e mai più di 24 ore; con il disco pieno non resta niente a metà e nessuna copia vecchia torna valida;
+ * giorno e file del sito, e mai più di 60 minuti; con il disco pieno non resta niente a metà e nessuna copia vecchia torna valida;
  * la pulizia toglie le copie superate e le più vecchie oltre lo spazio massimo.
  * Si lancia con: wp eval-file tests/php/page-cache-store.php
  * Stampa «PASS» o «FAIL: …» ed esce con 0 o 1. Usa una cartella di prova in /dev/shm, che cancella anche dopo un errore: le
@@ -130,8 +130,10 @@ $check( filesize( wmwp_page_cache_file( $key ) ) < strlen( $html ), 'copia compr
 
 // Quando non vale più
 $check( ! $valid( [ 'day' => '2000-01-01' ] ), 'dopo la mezzanotte' );
-$check( ! $valid( [ 'saved_at' => time() - 86401 ] ), 'dopo 24 ore' );
-$check( $valid( [ 'saved_at' => time() - 86000 ] ), 'prima di 24 ore' );
+$check( ! $valid( [ 'saved_at' => time() - 3601 ] ), 'dopo 60 minuti la copia non vale più, anche se niente è cambiato' );
+$check( $valid( [ 'saved_at' => time() - 3500 ] ), 'prima di 60 minuti' );
+$check( ! $valid( [ 'saved_at' => time() + 7200 ] ), 'scritta con l\'orologio avanti di due ore: non dura tre ore' );
+$check( $valid( [ 'saved_at' => time() + 2 ] ), 'una differenza di un paio di secondi non conta' );
 $check( ! $valid( [ 'expires_at' => time() - 1 ] ), 'scaduta con il suo dato temporaneo' );
 $check( ! $valid( [ 'gen' => 'zzz' ] ), 'altra generazione' );
 $check( ! $valid( [ 'code' => 'zzz' ] ), 'altri file del sito' );
@@ -157,6 +159,23 @@ foreach ( [ 'button', 'command', 'start' ] as $why ) {
 $check( ! $superseded( [ 'day' => '2000-01-01' ] ), 'copia di ieri' );
 $check( ! $superseded( [ 'code' => 'zzz' ] ), 'copia fatta con altri file del sito' );
 $check( $superseded( [ 'expires_at' => time() - 1 ] ), 'copia scaduta da poco' );
+$check( ! $valid( [ 'saved_at' => time() - 3601 ] ) && null !== wmwp_page_cache_previous( $key ), 'passati i 60 minuti, senza uno svuotamento: chi arriva durante il ricalcolo la riceve ancora' );
+// Chi arriva mentre un'altra visita tiene ancora il turno: la copia di prima, o quella nuova se è appena stata scritta
+function_exists( 'wmwp_page_cache_wait' ) || require_once WMWP_PATH . 'includes/page-cache-serve.php';
+$other = wmwp_page_cache_lock( 'page-' . substr( $key, 0, 3 ) );
+flock( $other, LOCK_EX );
+ftruncate( $other, 0 );
+fwrite( $other, $key . ' ' . time() );
+$waits = function () use ( $key ): ?array {
+	$waited = false;
+	return wmwp_page_cache_wait( wmwp_page_cache_lock( 'page-' . substr( $key, 0, 3 ) ), $key, $waited );
+};
+$check( $superseded() && isset( $waits()['is_previous'] ), 'durante il calcolo: la copia di prima, detta come tale' );
+wmwp_page_cache_save( $key, $meta( [ 'db' => wmwp_page_cache_db_state() ] ), $html );
+$check( null !== wmwp_page_cache_find( $key ), 'copia nuova appena scritta' );
+$answer = $waits();
+$check( null !== $answer && ! isset( $answer['is_previous'] ), 'è quella nuova: non si dice che è di prima' );
+flock( $other, LOCK_UN );
 $mark = wmwp_page_cache_hide_mark();
 unlink( WMWP_PAGE_CACHE_DIR . '/hide' );
 $check( '' !== $mark && null === wmwp_page_cache_previous( $key ), 'senza il segno non se ne mostra nessuna' );
@@ -282,9 +301,47 @@ foreach ( [ 'http://shard.test/unused' => 8, 'http://shard.test/used' => 1 ] as 
 	$left = [ is_file( WMWP_PAGE_CACHE_DIR . '/src/' . md5( $url ) ), is_file( WMWP_PAGE_CACHE_DIR . '/lock/source-' . md5( $url ) ) ];
 	$check( [ $days < 7, $days < 7 ] === $left, "dato usato {$days} giorni fa, stato e lucchetto: " . wp_json_encode( $left ) );
 }
-$midnight = ( new DateTime( 'today', new DateTimeZone( 'Europe/Rome' ) ) )->getTimestamp();
-touch( WMWP_PAGE_CACHE_DIR . '/gen', $midnight - 7200 );
-$check( $midnight === wmwp_page_cache_cutoff(), 'a mezzanotte le copie di prima non valgono più' );
+// Il fuso si sceglie dall'ora del test, così i due limiti (mezzanotte e 60 minuti) si provano a qualunque ora
+$zone = function ( int $hour ): string {
+	$offset = $hour - (int) gmdate( 'G' );
+	$offset = $offset < -11 ? $offset + 24 : $offset;
+	$name   = 0 === $offset ? 'UTC' : 'Etc/GMT' . ( $offset > 0 ? '-' : '+' ) . abs( $offset ); // Nei nomi `Etc` il segno è al contrario
+	wmwp_page_cache_write( WMWP_PAGE_CACHE_DIR . '/conf.json', (string) wp_json_encode( [ 'timezone' => $name ] + wmwp_page_cache_conf() ) );
+	wmwp_page_cache_conf( true );
+	return $name;
+};
+touch( WMWP_PAGE_CACHE_DIR . '/gen', time() - 30 * 3600 );
+$midnight = ( new DateTime( 'today', new DateTimeZone( $zone( 0 ) ) ) )->getTimestamp();
+$check( time() - $midnight <= 3601 && $midnight === wmwp_page_cache_cutoff(), 'mezzanotte passata da meno di un\'ora: le copie di prima non valgono più' );
+$zone( 12 );
+$check( abs( time() - 3600 - wmwp_page_cache_cutoff() ) <= 1, 'a mezzogiorno valgono solo le copie degli ultimi 60 minuti' );
+// La durata si sceglie nel pannello; un valore che manca o non ha senso vale 60 minuti
+$lasts = function ( $max_age ) use ( $valid ): array {
+	wmwp_page_cache_write( WMWP_PAGE_CACHE_DIR . '/conf.json', (string) wp_json_encode( [ 'max_age' => $max_age ] + wmwp_page_cache_conf() ) );
+	wmwp_page_cache_conf( true );
+	return array_map( fn( int $age ): bool => $valid( [ 'saved_at' => time() - $age, 'expires_at' => 0 ] ), [ 3500, 3700, 28700, 28900 ] );
+};
+$check( [ true, true, true, false ] === $lasts( 28800 ), 'durata di 8 ore: ' . wp_json_encode( $lasts( 28800 ) ) );
+$check( abs( time() - 28800 - wmwp_page_cache_cutoff() ) <= 1, 'riquadro e pulizia seguono la durata scelta' );
+$check( [ true, true, true, true ] === $lasts( 86400 ), 'durata di 24 ore' );
+foreach ( [ null, 0, -5, 'x', 999999 ] as $wrong ) {
+	$check( [ true, false, false, false ] === $lasts( $wrong ), 'durata senza senso, valgono 60 minuti: ' . wp_json_encode( $wrong ) );
+}
+$lasts( 3600 );
+// Il riquadro non conta quelle scadute e la pulizia le toglie, dopo un giro in cui servono ancora a chi aspetta il ricalcolo
+$remove( WMWP_PAGE_CACHE_DIR . '/p' );
+foreach ( [ 'nuova' => 10, 'scaduta' => 3700 ] as $name => $seconds ) { // phpcs:ignore WordPress.Arrays
+	$file = wmwp_page_cache_file( hash( 'sha256', $name ) );
+	wmwp_page_cache_write( $file, 'x' );
+	touch( $file, time() - $seconds );
+}
+clearstatcache();
+$check( 1 === wmwp_page_cache_status()['pages'], 'il riquadro conta solo la copia che vale: ' . wmwp_page_cache_status()['pages'] );
+wmwp_page_cache_write( WMWP_PAGE_CACHE_DIR . '/swept', '0' );
+$rounds = [ wmwp_page_cache_sweep( 1024 * 1024 )['removed'], wmwp_page_cache_sweep( 1024 * 1024 )['removed'] ];
+$check( [ 0, 1 ] === $rounds, 'la pulizia toglie la copia scaduta al secondo giro: ' . wp_json_encode( $rounds ) );
+wmwp_page_cache_write( WMWP_PAGE_CACHE_DIR . '/conf.json', (string) wp_json_encode( [ 'timezone' => 'Europe/Rome' ] + wmwp_page_cache_conf() ) );
+wmwp_page_cache_conf( true );
 wmwp_page_cache_clear( 'prova' );
 
 // Una cartella che non si legge non ferma la pulizia né il riquadro, e uno svuotamento non riuscito si sa

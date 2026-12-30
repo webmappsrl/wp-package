@@ -30,7 +30,7 @@ interruttore, riquadro, pulizia e funzioni per il tema.
   «FAIL: …» e rimette option, transient, eventi e file com'erano, anche dopo un errore.
 - I test girano sulla copia di prova isolata, uguale alla produzione; il WordPress locale di sviluppo non si usa.
 - Valori: controllo ogni 60 secondi; 2 secondi in tutto per lo shard; 15 secondi di attesa per un calcolo di altri; 30 secondi
-  per una pagina che non si può salvare; 24 ore e mezzanotte del sito; 1 GB; pulizia ogni 5 minuti; intestazione `X-WMWP-Cache`.
+  per una pagina che non si può salvare; 60 minuti (task 14) e mezzanotte del sito; 1 GB; pulizia ogni 5 minuti; intestazione `X-WMWP-Cache`.
 
 ## Review Focus
 
@@ -125,7 +125,7 @@ Requisiti: [R7](overview.md#r7), [R11](overview.md#r11), [R12](overview.md#r12),
 - `wmwp_page_cache_sweep( int $max_bytes ): array{seen: int, removed: int, bytes: int}`.
 
 - [x] **Step 1: test che fallisce**, con `WMWP_PAGE_CACHE_DIR` su una cartella di prova:
-  - una copia salvata si rilegge uguale; con `day` di ieri, `saved_at` di 24 ore fa, `expires_at` passato, `gen` o `code` diversi
+  - una copia salvata si rilegge uguale; con `day` di ieri, `saved_at` di 60 minuti fa (task 14), `expires_at` passato, `gen` o `code` diversi
     `wmwp_page_cache_load()` dà `null`;
   - `wmwp_page_cache_clear( 'x' )` cambia la generazione e `cleared.json` contiene ora, motivo e quante volte è successo oggi;
   - se il file `gen` non si può scrivere si cancella, e senza generazione nessuna copia è valida;
@@ -453,10 +453,32 @@ Requisito: [R25](overview.md#r25), in [notes.md](notes.md#modifiche-ai-requisiti
   motivi dell'ultima ora dal più frequente e gli ultimi 20 chiusi; il motivo non porta HTML; con uno solo niente elenco.
 - [x] **Step 2: implementare**, poi PASS.
 
+### Task 14: La durata massima, di base 60 minuti
+
+Requisito: [R7](overview.md#r7), in [notes.md](notes.md#modifiche-ai-requisiti).
+
+**Files:** Modify `includes/page-cache-engine.php`, `includes/page-cache.php`, `uninstall-cleanup.php`, `languages/`; Test
+`tests/php/page-cache-store.php`, `tests/php/page-cache-panel.php`, `tests/php/uninstall.php`.
+
+**Interfaces — Produces:** option `wmwp_page_cache_max_age` (secondi: 3600, 28800 o 86400); `wmwp_page_cache_chosen_max_age(): int` per il
+pannello, `max_age` in `conf.json` e `wmwp_page_cache_max_age(): int` per il motore; azione `duration` di `wmwp_page_cache_action()`.
+
+- [x] **Step 1: test che fallisce.** Una copia di 3601 secondi fa non vale, una di 3500 sì; senza uno svuotamento chi arriva durante il
+  ricalcolo riceve ancora quella scaduta; il riquadro non la conta; la pulizia la toglie al secondo giro.
+- [x] **Step 2: implementare**: `WMWP_PAGE_CACHE_MAX_AGE` a 3600, usato anche da `wmwp_page_cache_cutoff()`; poi PASS.
+- [x] **Step 3: test che fallisce.** Tre durate nel riquadro, di base la prima; solo amministratori, con il loro nonce; un valore diverso si
+  rifiuta o vale un'ora; vale da subito e non svuota; il tema non la cambia; il motore la rispetta.
+- [x] **Step 4: implementare**, poi PASS.
+- [x] **Step 5: correzioni della review**, ognuna con il suo test (i difetti sono in [notes.md](notes.md#bug-trovati)):
+  `wmwp_page_cache_is_enabled_now(): bool` rilegge l'interruttore prima di creare o togliere i file; `wmwp_page_cache_put_dropin(): void`
+  scrive solo il file fuori dal plugin quando la cache è ferma con `off`; `wmwp_page_cache_max_age_changed(): void` riscrive la
+  configurazione solo se la durata è diversa; all'accensione l'option della durata si crea; una copia appena scritta non è detta `stale`;
+  una copia con la data nel futuro non vale.
+
 ### Task 12: Documenti e prova completa
 
 - [x] **Step 1:** `README.md`, `CHANGELOG.md` e `docs/knowledge/9252-cache-delle-pagine.md`.
-- [ ] **Step 2:** tutti i test PHP e JS del plugin; prova con il child sulla copia uguale alla produzione.
+- [x] **Step 2:** tutti i test PHP e JS del plugin; prova con il child sulla copia uguale alla produzione.
 - [x] **Step 3:** review con un agente che non conosce il lavoro, finché non restano bloccanti.
 
 ## Dopo il codice

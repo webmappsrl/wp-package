@@ -7,15 +7,16 @@ Il formato segue [Keep a Changelog](https://keepachangelog.com/it/1.1.0/); le ve
 
 ### Aggiunto
 - Cache delle pagine (oc:9252): la prima visita calcola la pagina e la salva, le successive ricevono il file senza avviare WordPress.
-  La copia si rifà da sola quando cambia un contenuto, un'impostazione, un dato dello shard o un file del sito. Spenta di base: si
-  accende in Impostazioni → WP Package o con `wp wmwp page-cache on`, e chiede `WP_CACHE` in `wp-config.php`.
+  La copia si rifà da sola quando cambia un contenuto, un'impostazione, un dato dello shard o un file del sito, e comunque dopo la
+  durata massima scelta nel riquadro (1, 8 o 24 ore; di base 1). Spenta di base: si accende in Impostazioni → WP Package o con
+  `wp wmwp page-cache on`, e chiede `WP_CACHE` in `wp-config.php`.
 - Filtro `wmwp_page_cache_config` e funzioni `wmwp_page_cache_source()`, `wmwp_page_cache_unread()`, `wmwp_page_cache_skip()`,
   `wmwp_page_cache_source_state()`, `wmwp_page_cache_is_outdated()`, `wmwp_page_cache_depends_on_option()` e
   `wmwp_page_cache_facet_params()`, con cui un tema dichiara i suoi parametri e i dati che legge dallo shard.
 - Mentre una visita ricalcola una pagina le altre ricevono subito la copia di prima, per 10 secondi al massimo; le pagine principali
   (chiave `prepare`, di base la home) si ricalcolano da sole dopo uno svuotamento; chi ha già una pagina non cambiata riceve un 304.
-- Nel riquadro, quante volte la cache si è svuotata nell'ultima ora, per quali motivi, e l'elenco delle ultime 20; `clears_hour` in
-  `wp wmwp page-cache status`.
+- Nel riquadro, quante volte la cache si è svuotata nell'ultima ora, per quali motivi, e l'elenco delle ultime 20; `clears_hour` e
+  `max_age` in `wp wmwp page-cache status`.
 - Intestazioni `X-WMWP-Cache` e `X-WMWP-Cache-Saved`: dicono se la pagina arriva dalla copia e, se non si salva, perché.
 
 ## 0.16.2 — 2026-12-30

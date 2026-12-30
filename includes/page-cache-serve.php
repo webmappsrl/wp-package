@@ -124,7 +124,8 @@ function wmwp_page_cache_wait( $lock, string $key, bool &$waited ): ?array {
 		$waited = true;
 		$copy   = time() - wmwp_page_cache_started( $key ) <= WMWP_PAGE_CACHE_PREVIOUS_FOR ? wmwp_page_cache_previous( $key ) : null;
 		if ( null !== $copy ) {
-			return [
+			// Chi calcola può averla appena scritta: allora è quella nuova
+			return wmwp_page_cache_find( $key ) ?? [
 				'is_previous' => true,
 				'refused'     => '',
 			] + $copy;
@@ -463,7 +464,7 @@ function wmwp_page_cache_refusal( string $html, array $headers, int $status, arr
 			return 'visitor-address';
 		}
 	}
-	// Un nonce scritto nella pagina vale poche ore, meno della copia
+	// Un nonce scade per conto suo e può essere legato a chi visita: la pagina che lo contiene non si salva
 	foreach ( array_keys( $state['nonces'] ) as $action ) {
 		if ( false !== strpos( $html, wp_create_nonce( $action ) ) ) {
 			return 'nonce';

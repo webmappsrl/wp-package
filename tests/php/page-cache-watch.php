@@ -42,10 +42,11 @@ wp_set_current_user( $admin );
 $post       = wp_insert_post( [ 'post_title' => 'Prova cache', 'post_status' => 'publish' ] ); // phpcs:ignore WordPress.Arrays
 $draft      = wp_insert_post( [ 'post_title' => 'Prova cache bozza', 'post_status' => 'draft' ] ); // phpcs:ignore WordPress.Arrays
 $term       = (int) wp_insert_term( 'Prova cache ' . getmypid(), 'category' )['term_id'];
-$saved      = [
-	'blogname' => get_option( 'blogname' ),
-	'cron'     => get_option( 'cron' ),
-];
+// Il valore scritto nel database: WPML traduce il nome del sito quando lo si legge, e update_option() crederebbe di non avere niente da scrivere
+$saved      = [];
+foreach ( [ 'blogname', 'cron' ] as $name ) {
+	$saved[ $name ] = $wpdb->get_var( $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name ) );
+}
 $user_name  = get_userdata( $admin )->display_name;
 $other      = null; // Seconda connessione al database
 $auto_draft = 0;
@@ -55,8 +56,9 @@ $restore    = function () use ( &$auto_draft, $post, $draft, $term, $saved, $bas
 	}
 	wp_delete_term( $term, 'category' );
 	foreach ( $saved as $name => $value ) {
-		update_option( $name, $value );
+		$wpdb->update( $wpdb->options, [ 'option_value' => $value ], [ 'option_name' => $name ] );
 	}
+	wp_cache_flush();
 	foreach ( [ 'wmwp_test_read', 'wmwp_test_unread', 'wmwp_test_late', 'wmwp_test_loaded', 'wmwp_test_state', 'wmwp_test_new' ] as $name ) {
 		delete_option( $name );
 	}

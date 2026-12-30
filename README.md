@@ -110,11 +110,17 @@ rilascio si riavvia PHP e poi si svuota la cache.
   ha già un indirizzo contano quello e il titolo, che possono stare nelle pagine figlie e nei menu).
 - Qualcuno scrive nel database senza passare da WordPress (client MySQL, dump): entro un minuto.
 - Cambia un dato dello shard usato da quella pagina: entro un minuto, con una richiesta condizionale. Se lo shard non risponde la
-  copia resta; una visita al minuto aspetta al massimo 2 secondi, le altre usano la copia. Con uno shard lento, e tante pagine diverse
-  chieste insieme, un controllo può slittare alla visita dopo.
+  copia resta, fino alla sua durata massima; una visita al minuto aspetta al massimo 2 secondi, le altre usano la copia. Dopo, la
+  pagina si ricalcola con i dati che il sito ha già, come farebbe senza cache: una scheda esce finché dura la copia dei suoi dati (da 1 a
+  6 ore dall'ultima lettura riuscita), poi dà 503. Con uno shard lento, e tante pagine diverse chieste insieme, un controllo può
+  slittare alla visita dopo.
 - Cambia un file del tema, di questo plugin o delle traduzioni: entro un minuto. Conta la data del file, non il numero di versione.
   Degli altri plugin si guardano solo i file `.php` nella loro cartella principale, che un aggiornamento riscrive sempre: dopo aver
   copiato a mano un file più interno si svuota la cache.
+- È passata la durata massima da quando è stata calcolata, anche se niente è cambiato: se un controllo non vedesse una modifica, la
+  pagina vecchia non durerebbe di più. Si sceglie nel riquadro, «Durata massima»: 1 ora (di base), 8 ore o 24 ore. Vale da subito, anche
+  per le copie già fatte, e cambiarla non svuota la cache. Dal server:
+  `wp option update wmwp_page_cache_max_age 28800` (in secondi; un valore diverso dai tre vale 1 ora).
 - Passa la mezzanotte del sito, o scade un dato temporaneo di cui il plugin non conosce la fonte.
 
 **Mentre una pagina si ricalcola.** La prima visita dopo una modifica la calcola; chi arriva nel frattempo riceve subito la copia di
@@ -187,9 +193,9 @@ Con Apache basta aggiungere al formato del registro `cache=\"%{X-WMWP-Cache}o\" 
 richieste che il plugin fa a sé stesso hanno come user agent `WP Package page cache` e vanno tolte dal conto.
 
 **Limiti.** Si controllano contenuti, termini, menu, impostazioni e nomi degli autori. Il testo di un commento corretto dopo la
-pubblicazione e la biografia di un autore restano quelli di prima fino alla modifica successiva di un contenuto, o alla mezzanotte. Un
-plugin che scrive nei contenuti a ogni visita, come un contatore, fa ricalcolare le pagine di continuo: in quel caso la cache non
-conviene. Con `DISABLE_WP_CRON` serve un cron del server che lanci `wp-cron.php`: senza, lo spazio massimo non si controlla.
+pubblicazione e la biografia di un autore restano quelli di prima fino alla modifica successiva di un contenuto, o alla durata massima
+della copia. Un plugin che scrive nei contenuti a ogni visita, come un contatore, fa ricalcolare le pagine di continuo: in quel caso la
+cache non conviene. Con `DISABLE_WP_CRON` serve un cron del server che lanci `wp-cron.php`: senza, lo spazio massimo non si controlla.
 
 Perché è fatta così, e cosa va dichiarato quando il sito tiene una sua copia di un dato:
 [docs/knowledge/9252-cache-delle-pagine.md](docs/knowledge/9252-cache-delle-pagine.md).

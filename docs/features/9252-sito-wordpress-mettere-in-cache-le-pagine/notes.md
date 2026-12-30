@@ -8,6 +8,21 @@
 Il dev, il 30/12/2026, ha chiesto di riprendere tre idee dai plugin di cache più diffusi prima di aprire la PR. Le idee sono state
 riscritte da zero: nessuna riga viene dal loro codice.
 
+### 2026-12-30 — la durata massima di una copia si sceglie, di base 60 minuti
+
+Deciso dopo lo scrum del 30/12/2026: il team vuole che una copia scada comunque dopo un'ora, come rete di sicurezza. Il dev ha chiesto di
+poterla cambiare dal pannello, senza un rilascio.
+
+- **Requisito:** [R7](overview.md#r7)
+- **Effetto:** modificato
+- **Decide:** dev
+- **Testo nuovo:**
+  > Una copia non dura mai più della durata massima e scade comunque alla mezzanotte del sito, anche se nessun controllo
+  > ha trovato differenze: se una modifica sfuggisse ai controlli, la pagina vecchia non durerebbe di più. La durata si
+  > sceglie nel riquadro fra 1, 8 e 24 ore: di base 1. Vale da subito, senza svuotare la cache. Una copia
+  > scaduta non conta più fra quelle del riquadro di [R10](overview.md#r10) e la pulizia la toglie. Vale anche con lo shard
+  > fermo: la copia di [R6](overview.md#r6) resta fino alla sua durata massima, poi la pagina si ricalcola con i dati che il sito ha già.
+
 ### 2026-12-30 — la copia di prima mentre si calcola quella nuova
 
 - **Requisito:** [R22](overview.md#r22)
@@ -137,6 +152,14 @@ Tre test del plugin non passano: `detail-aws`, `detail-print` e `detail-render`.
 
 - **Cartella delle copie ricreata dopo lo spegnimento:** una richiesta ancora in corso la rifaceva da sola. Ora la crea solo chi accende
   la cache.
+- **Cache appena accesa cancellata da una visita già partita** (30/12/2026): aveva in memoria l'interruttore spento, e toglieva i file. Prima di
+  creare o togliere i file ora si rilegge l'interruttore dal database. Vale anche al contrario, appena spenta.
+- **Ferma dal server e riaccesa dal pannello** (30/12/2026): con il file `off` ogni visita rifaceva l'accensione e scriveva uno svuotamento
+  finto. Ora parte una volta sola, quando il file viene tolto.
+- **Pagina nuova detta `stale`** (30/12/2026): chi arrivava nell'istante in cui era appena stata scritta riceveva quella giusta, ma
+  l'intestazione la chiamava copia di prima. Cambiava solo i conteggi del registro.
+- **Una lettura del database in più per ogni pagina calcolata** (30/12/2026), finché nessuno sceglieva la durata: un'impostazione che non
+  c'è si cerca ogni volta. Ora si scrive all'accensione e si carica insieme alle altre.
 
 - **La cache si svuotava a ogni giro di aggiornamento dei dati**, anche con dati uguali: il plugin riscrive la data dell'ultimo giro in
   impostazioni che le pagine leggono. Trovato nella prova completa: 4 giri, 4 svuotamenti. Ora sei impostazioni con date ed esiti non
@@ -235,10 +258,13 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
 - **Il motivo dello svuotamento si scrive una volta per richiesta**, la prima; la generazione cambia a ogni scrittura.
 - **Un dato temporaneo conosciuto ma mai visto prima svuota la cache:** nel dubbio si ricalcola.
 - **Le fonti si raccolgono solo mentre si calcola una pagina**, non in WP-Cron né in WP-CLI.
-- **Pulizia e conteggi trattano come scadute anche le copie di ieri**, che non valgono più dalla mezzanotte.
+- **Dopo l'attivazione o la disattivazione di un plugin la cache si può svuotare una volta in più**, alla prima richiesta al pannello: WPML
+  riscrive i suoi dati interni. Le richieste dopo non svuotano, nemmeno quelle di chi non è collegato.
+- **Pulizia e conteggi trattano come scadute anche le copie di ieri**, che non valgono più dalla mezzanotte, e quelle oltre la durata massima.
+- **Una copia con la data nel futuro non vale**: la scrive un orologio avanti, corretto dopo, e durerebbe più del dovuto.
 - **Di una bozza contano solo indirizzo e titolo, se ha già un indirizzo:** possono stare nelle pagine figlie e nei menu. Il resto non lo
   guardano né le scritture di WordPress né il controllo del database. Resta fuori un caso raro: il titolo di una pagina madre mai
-  pubblicata, e quindi senza indirizzo, che compare in una figlia pubblicata. Si aggiorna alla prossima modifica o a mezzanotte.
+  pubblicata, e quindi senza indirizzo, che compare in una figlia pubblicata. Si aggiorna alla prossima modifica o quando la copia scade.
 - **I controlli sullo stesso host vanno uno per volta**, e chi non prende il turno in 0,3 secondi usa la copia. Con uno shard lento e tante
   pagine diverse chieste insieme, un controllo può slittare alla visita dopo: una modifica si vede allora un po' dopo il minuto di
   [R5](overview.md#r5).
@@ -254,8 +280,9 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
 
 ## Esiti delle prove
 
-Fatte in locale il 29/12/2026, sul codice finale, su una copia con le stesse versioni e gli stessi contenuti della produzione. Lo shard
-delle prove è una copia dei dati veri, che si può fermare, rallentare o modificare.
+Fatte in locale il 29 e il 30/12/2026, su una copia con le stesse versioni e gli stessi contenuti della produzione. Lo shard delle prove è
+una copia dei dati veri, che si può fermare, rallentare o modificare. I test `page-cache-*` e `uninstall` passano sul codice finale del
+30/12/2026; gli altri test PHP e i 176 JavaScript danno gli stessi esiti di prima (Task 8 in «Divergenze dal piano»).
 
 - **Velocità:** una pagina pronta arriva in 42 ms (mediana), senza avviare WordPress. 60 richieste insieme della stessa pagina fanno un
   calcolo solo e sono servite in 1 secondo; senza cache servono 60 calcoli e 7,8 secondi.
@@ -265,12 +292,18 @@ delle prove è una copia dei dati veri, che si può fermare, rallentare o modifi
   scritti nel database da fuori WordPress o caricati con un dump. 15 modifiche arrivate durante il calcolo non sono mai state perse.
 - **Nessuno svuotamento senza motivo:** 4 giri di aggiornamento con dati uguali, 160 visite e una news aperta nel pannello.
 - **Shard fermo, lento o che perde richieste, database che non risponde:** le pagine continuano ad arrivare dalla copia.
+- **Shard fermo da più di un'ora** (30/12/2026): home, elenchi, enti, avvisi, news e pagina di un'area si ricalcolano una volta, uguali a
+  prima, e tornano dalla copia. Le schede di un sentiero e di un POI già aperte escono uguali in 0,3 secondi, ma si calcolano a ogni visita.
+  Una scheda mai aperta prima, o con la copia dei dati scaduta (da 1 a 6 ore dall'ultima lettura riuscita), dà 503, come senza cache.
 - **Riavvio del server web con la cache accesa:** le 16 copie si usano ancora. Nessuna pagina chiede file di `/wp-content/cache/`, e dal
   browser quella cartella risponde 403.
 - **Alla fine** 16 copie su 16 sono uguali alla pagina calcolata in quel momento.
 - **Modifica con 12 visite insieme alla home** (30/12/2026): una la calcola in 0,5 secondi, le altre 11 ricevono la copia di prima in meno
   di 0,08 secondi.
 - **Pagina già vista:** la home scarica 0 byte invece di 64 KB.
+- **Copia di 61 minuti con 8 visite insieme:** una la ricalcola, le altre 7 ricevono la copia scaduta, poi tutti quella nuova. A 58 minuti
+  la copia vale ancora. Nel riquadro le copie scadute non si contano.
+- **Durata cambiata a cache accesa** (30/12/2026): passando da 1 a 8 ore le copie già fatte restano e la visita dopo le riceve ancora.
 - **Pagine pronte in anticipo:** dopo una modifica home, news e sentieri, in italiano e in inglese, tornano pronte da sole in 30-70
   secondi, e la prima visita le riceve dalla copia in circa 0,04 secondi.
 - **Storico degli svuotamenti:** con un'impostazione riscritta cinque volte il riquadro dice «6 nell'ultima ora», 5 per quell'impostazione, e
@@ -282,7 +315,7 @@ delle prove è una copia dei dati veri, che si può fermare, rallentare o modifi
 ## Follow-up
 
 - **Titolo di una pagina madre mai pubblicata**, mostrato nel percorso di una figlia pubblicata: se cambia, si vede alla modifica
-  successiva o dalla mezzanotte.
+  successiva, o quando la copia scade.
 - **Pagina nuova con titolo o indirizzo esattamente «revision»:** non svuota la cache, si vede con il controllo del database, entro un
   minuto. Una pagina che già esiste la svuota come le altre.
 - **Indirizzi IPv6 finti di 7 caratteri o più** in `X-Forwarded-For`, come `feed::a`, si possono trovare per caso nel CSS: la pagina

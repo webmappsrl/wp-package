@@ -412,6 +412,32 @@ msgstr ""
 msgid "Page cache turned off: the saved pages have been deleted."
 msgstr "Cache delle pagine spenta: le pagine salvate sono state cancellate."
 
+#: includes/page-cache.php:426
+msgid "This duration cannot be chosen: nothing has changed."
+msgstr "Questa durata non si può scegliere: non è cambiato niente."
+
+#: includes/page-cache.php:444
+msgid "The duration has not been saved: nothing has changed."
+msgstr "La durata non è stata salvata: non è cambiato niente."
+
+#. translators: %s: duration, e.g. 8 hours
+#: includes/page-cache.php:433
+#, php-format
+msgid "Duration saved: a page is kept for %s at most."
+msgstr "Durata salvata: una pagina si conserva al massimo per %s."
+
+#: includes/page-cache.php:529
+msgid "Maximum duration"
+msgstr "Durata massima"
+
+#: includes/page-cache.php:585
+msgid "Save the duration"
+msgstr "Salva la durata"
+
+#: includes/page-cache.php:586
+msgid "Even if nothing has changed, a saved page is computed again after this time, and always after midnight. Changes show up sooner, without waiting for it."
+msgstr "Anche se non è cambiato niente, una pagina salvata si ricalcola dopo questo tempo, e sempre dopo la mezzanotte. Le modifiche si vedono prima, senza aspettarlo."
+
 #: includes/page-cache.php:441
 msgid "You are not allowed to manage the page cache."
 msgstr "Non hai il permesso di gestire la cache delle pagine."

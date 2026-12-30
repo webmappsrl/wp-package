@@ -128,8 +128,10 @@ function wmwp_page_cache_scheme( array $server ): string {
  * Copie su file. Ogni file si scrive a parte e poi si rinomina: chi legge trova quello di prima o quello nuovo, mai uno a metà.
  */
 
-// Durata massima di una copia, anche se nessun controllo ha trovato differenze
-const WMWP_PAGE_CACHE_MAX_AGE = 86400;
+// Durata massima di una copia, anche se nessun controllo ha trovato differenze: se ne sfuggisse una, durerebbe al massimo questo tempo.
+// È quella di base: nel pannello se ne può scegliere un'altra, fino al limite sotto
+const WMWP_PAGE_CACHE_MAX_AGE = 3600;
+const WMWP_PAGE_CACHE_MAX_AGE_LIMIT = 86400;
 // Secondi fra due controlli della stessa cosa (file del sito, database, un dato dello shard)
 const WMWP_PAGE_CACHE_CHECK = 60;
 // Secondi prima di riprovare un controllo senza il quale le copie non si usano
@@ -495,7 +497,13 @@ function wmwp_page_cache_file( string $key ): string {
 	return wmwp_page_cache_dir() . '/p/' . substr( $key, 0, 2 ) . '/' . $key;
 }
 
-/** Le copie scritte prima di questo momento non valgono più: ultimo svuotamento o mezzanotte del sito. */
+/** Durata massima di una copia scelta nel pannello, in secondi. Quella di base se manca o non ha senso. */
+function wmwp_page_cache_max_age(): int {
+	$seconds = wmwp_page_cache_conf()['max_age'] ?? 0;
+	return is_int( $seconds ) && $seconds > 0 && $seconds <= WMWP_PAGE_CACHE_MAX_AGE_LIMIT ? $seconds : WMWP_PAGE_CACHE_MAX_AGE;
+}
+
+/** Le copie scritte prima di questo momento non valgono più: ultimo svuotamento, mezzanotte del sito o durata massima. */
 function wmwp_page_cache_cutoff(): int {
 	$zone = (string) ( wmwp_page_cache_conf()['timezone'] ?? '' );
 	try {
@@ -504,7 +512,7 @@ function wmwp_page_cache_cutoff(): int {
 		$midnight = new DateTime( 'today', new DateTimeZone( 'UTC' ) );
 	}
 	clearstatcache();
-	return max( (int) @filemtime( wmwp_page_cache_dir() . '/gen' ), $midnight->getTimestamp() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
+	return max( (int) @filemtime( wmwp_page_cache_dir() . '/gen' ), $midnight->getTimestamp(), time() - wmwp_page_cache_max_age() ); // phpcs:ignore WordPress.PHP.NoSilencedErrors
 }
 
 /**
@@ -571,7 +579,9 @@ function wmwp_page_cache_load_file( string $file ): ?array {
 		return null;
 	}
 	$expires = (int) ( $meta['expires_at'] ?? 0 );
-	if ( time() - (int) ( $meta['saved_at'] ?? 0 ) > WMWP_PAGE_CACHE_MAX_AGE || ( $expires > 0 && time() >= $expires ) ) {
+	$age     = time() - (int) ( $meta['saved_at'] ?? 0 );
+	// Una data nel futuro viene da un orologio corretto dopo: la copia durerebbe di più. Qualche secondo di differenza non conta
+	if ( $age > wmwp_page_cache_max_age() || $age < -5 || ( $expires > 0 && time() >= $expires ) ) {
 		return null;
 	}
 	$code = wmwp_page_cache_code_state();
@@ -592,7 +602,7 @@ function wmwp_page_cache_files_in( string $dir ): array {
 }
 
 /**
- * Pulizia: via le copie che non valevano già più alla pulizia prima (di prima di uno svuotamento o di ieri), poi le più vecchie finché
+ * Pulizia: via le copie che non valevano già più alla pulizia prima (di prima di uno svuotamento, di ieri o scadute), poi le più vecchie finché
  * si torna sotto lo spazio massimo (con un decimo di margine, per non rifarla a ogni copia nuova). Una copia appena superata resta un
  * giro: la riceve chi arriva mentre si calcola quella nuova. Gli stati dei controlli non usati da una settimana si tolgono.
  *

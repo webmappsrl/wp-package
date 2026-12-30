@@ -18,6 +18,9 @@ if ( ! defined( 'ABSPATH' ) ) {
  */
 
 const WMWP_PAGE_CACHE_OPTION = 'wmwp_page_cache_enabled';
+const WMWP_PAGE_CACHE_MAX_AGE_OPTION = 'wmwp_page_cache_max_age';
+// Durate massime di una copia fra cui si sceglie nel riquadro
+const WMWP_PAGE_CACHE_MAX_AGES = [ HOUR_IN_SECONDS, 8 * HOUR_IN_SECONDS, DAY_IN_SECONDS ];
 // Ogni quanti secondi si fa la pulizia delle copie
 const WMWP_PAGE_CACHE_SWEEP_EVERY = 300;
 // Righe che i plugin di sicurezza più diffusi aggiungono per una visita sola
@@ -26,6 +29,23 @@ const WMWP_PAGE_CACHE_STRIP = [ '#<script[^>]*[?&;]wordfence_(syncAttackData|lh)
 /** L'interruttore è acceso (la cache può comunque essere ferma: wmwp_page_cache_blockers(), wmwp_page_cache_is_stopped()). */
 function wmwp_page_cache_is_enabled(): bool {
 	return '1' === (string) get_option( WMWP_PAGE_CACHE_OPTION, '0' );
+}
+
+/**
+ * L'interruttore com'è adesso nel database. Serve prima di creare o togliere i file: una visita partita prima che qualcuno
+ * accendesse o spegnesse ha ancora in memoria il valore vecchio.
+ */
+function wmwp_page_cache_is_enabled_now(): bool {
+	foreach ( [ 'alloptions', 'notoptions', WMWP_PAGE_CACHE_OPTION ] as $key ) {
+		wp_cache_delete( $key, 'options' );
+	}
+	return wmwp_page_cache_is_enabled();
+}
+
+/** Durata massima di una copia scelta nel riquadro, in secondi: un'ora se non si è scelto o il valore non è fra quelli previsti. */
+function wmwp_page_cache_chosen_max_age(): int {
+	$seconds = (int) get_option( WMWP_PAGE_CACHE_MAX_AGE_OPTION, WMWP_PAGE_CACHE_MAX_AGE );
+	return in_array( $seconds, WMWP_PAGE_CACHE_MAX_AGES, true ) ? $seconds : WMWP_PAGE_CACHE_MAX_AGE;
 }
 
 /** Contenuto di advanced-cache.php, con la cartella di questo plugin. */
@@ -104,8 +124,9 @@ function wmwp_page_cache_config(): array {
 		'cookies'            => [ LOGGED_IN_COOKIE, AUTH_COOKIE, SECURE_AUTH_COOKIE ],
 		'shard_hosts'        => $shard_hosts,
 		// Impostazioni di servizio: cambiano di continuo senza cambiare le pagine. Queste sono date ed esiti dei giri di
-		// aggiornamento; i conteggi hanno dentro una data, e chi li legge dipende dalla copia delle tracce
-		'ignored_options'    => [ WMWP_DETAIL_REBUILT_AT, WMWP_DATA_TRACKS_AT_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION, WMWP_DETAIL_REJECTS_OPTION, WMWP_DETAIL_LEGACY_FAILED_OPTION, WMWP_DETAIL_PATHS_FAILED_OPTION, WMWP_TRACKS_COUNTS_OPTION ],
+		// aggiornamento; i conteggi hanno dentro una data, e chi li legge dipende dalla copia delle tracce. La durata delle copie vale
+		// per quelle che ci sono già, senza rifarle
+		'ignored_options'    => [ WMWP_PAGE_CACHE_MAX_AGE_OPTION, WMWP_DETAIL_REBUILT_AT, WMWP_DATA_TRACKS_AT_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION, WMWP_DETAIL_REJECTS_OPTION, WMWP_DETAIL_LEGACY_FAILED_OPTION, WMWP_DETAIL_PATHS_FAILED_OPTION, WMWP_TRACKS_COUNTS_OPTION ],
 		// Dati temporanei di cui la pagina dichiara la fonte: la loro scadenza non conta
 		'tracked_transients' => [],
 		// Dati temporanei usati da tutte le pagine: svuotano solo se riscritti con un altro valore
@@ -145,6 +166,7 @@ function wmwp_page_cache_config(): array {
 		'prefix'    => $wpdb->prefix,
 		'tables'    => array_values( array_filter( array_merge( WMWP_PAGE_CACHE_ROW_TABLES, WMWP_PAGE_CACHE_TABLES ), fn( string $table ): bool => in_array( $wpdb->prefix . $table, $tables, true ) ) ),
 		'timezone'  => wp_timezone_string(),
+		'max_age'   => wmwp_page_cache_chosen_max_age(),
 		'cron_path' => (string) wp_parse_url( site_url( 'wp-cron.php' ), PHP_URL_PATH ),
 	];
 }
@@ -157,16 +179,26 @@ function wmwp_page_cache_has_theme(): bool {
 	return ! wp_is_recovery_mode() && ! is_customize_preview() && empty( $_GET['wp_theme_preview'] ); // phpcs:ignore WordPress.Security.NonceVerification -- solo lettura
 }
 
+/** Scrive `advanced-cache.php` se manca o non è quello di questa versione. */
+function wmwp_page_cache_put_dropin(): void {
+	$content = wmwp_page_cache_dropin_content();
+	$file    = wmwp_page_cache_dropin_file();
+	if ( ! is_file( $file ) || file_get_contents( $file ) !== $content ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+		wmwp_page_cache_write( $file, $content );
+		wmwp_page_cache_forget_compiled( $file );
+	}
+}
+
 /**
  * Porta i file nello stato che dice l'interruttore. A ogni richiesta che arriva a WordPress costa la lettura di due file; la
- * configurazione si riscrive solo se da quando è stata fatta la cache è stata svuotata o i file del sito sono cambiati.
+ * configurazione si riscrive solo se da quando è stata fatta la cache è stata svuotata o sono cambiati i file del sito o la durata.
  */
 function wmwp_page_cache_sync(): void {
 	if ( wp_installing() ) {
 		return;
 	}
 	if ( ! wmwp_page_cache_is_enabled() ) {
-		if ( wmwp_page_cache_has_dropin() ) {
+		if ( wmwp_page_cache_has_dropin() && ! wmwp_page_cache_is_enabled_now() ) {
 			wmwp_page_cache_remove();
 		}
 		return;
@@ -181,21 +213,25 @@ function wmwp_page_cache_sync(): void {
 	}
 	$dir    = wmwp_page_cache_dir();
 	$is_new = ! is_file( $dir . '/conf.json' );
-	if ( $is_new && ! wmwp_page_cache_make_home() ) {
+	if ( $is_new && wmwp_page_cache_is_stopped() ) {
+		// Accesa mentre il server la tiene ferma: parte alla prima visita dopo che il file «off» è stato tolto
+		if ( wmwp_page_cache_has_dropin() || wmwp_page_cache_is_enabled_now() ) {
+			wmwp_page_cache_put_dropin();
+		}
+		return;
+	}
+	if ( $is_new && ( ! wmwp_page_cache_is_enabled_now() || ! wmwp_page_cache_make_home() ) ) {
 		return;
 	}
 	if ( ! wmwp_page_cache_is_stopped() ) {
 		wmwp_page_cache_write_config( $is_new );
 	}
 	if ( $is_new ) {
+		// Un'impostazione che non c'è si cerca nel database a ogni pagina calcolata; se c'è, arriva insieme alle altre
+		add_option( WMWP_PAGE_CACHE_MAX_AGE_OPTION, WMWP_PAGE_CACHE_MAX_AGE );
 		wmwp_page_cache_clear( 'start' );
 	}
-	$content = wmwp_page_cache_dropin_content();
-	$file    = wmwp_page_cache_dropin_file();
-	if ( ! is_file( $file ) || file_get_contents( $file ) !== $content ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
-		wmwp_page_cache_write( $file, $content );
-		wmwp_page_cache_forget_compiled( $file );
-	}
+	wmwp_page_cache_put_dropin();
 	if ( false === wp_next_scheduled( WMWP_PAGE_CACHE_SWEEP_HOOK ) ) {
 		wp_schedule_event( time() + WMWP_PAGE_CACHE_SWEEP_EVERY, wmwp_data_schedule_name( WMWP_PAGE_CACHE_SWEEP_EVERY ), WMWP_PAGE_CACHE_SWEEP_HOOK );
 	}
@@ -230,7 +266,7 @@ function wmwp_page_cache_make_home(): bool {
 function wmwp_page_cache_write_config( bool $force ): void {
 	$conf = wmwp_page_cache_conf( true );
 	// L'elenco dei filtri può venire dal config.json dell'app
-	$made = implode( '|', [ wmwp_page_cache_generation(), $force ? '' : wmwp_page_cache_code_state(), wmwp_page_cache_state( wmwp_server_url( wmwp_app_config_url() ) )['print'] ?? '' ] );
+	$made = implode( '|', [ wmwp_page_cache_chosen_max_age(), wmwp_page_cache_generation(), $force ? '' : wmwp_page_cache_code_state(), wmwp_page_cache_state( wmwp_server_url( wmwp_app_config_url() ) )['print'] ?? '' ] );
 	if ( ! $force && ( ( $conf['made'] ?? '' ) === $made || ! wmwp_page_cache_has_theme() ) ) {
 		return;
 	}
@@ -260,6 +296,16 @@ add_action( 'add_option_' . WMWP_PAGE_CACHE_OPTION, 'wmwp_page_cache_option_chan
 add_action( 'update_option_' . WMWP_PAGE_CACHE_OPTION, 'wmwp_page_cache_option_changed', 10, 0 );
 add_action( 'delete_option_' . WMWP_PAGE_CACHE_OPTION, 'wmwp_page_cache_option_changed', 10, 0 );
 
+/** La durata scelta vale da subito, anche per le copie che ci sono già. */
+function wmwp_page_cache_max_age_changed(): void {
+	if ( ( wmwp_page_cache_conf( true )['max_age'] ?? null ) !== wmwp_page_cache_chosen_max_age() ) {
+		wmwp_page_cache_sync();
+	}
+}
+add_action( 'add_option_' . WMWP_PAGE_CACHE_MAX_AGE_OPTION, 'wmwp_page_cache_max_age_changed', 10, 0 );
+add_action( 'update_option_' . WMWP_PAGE_CACHE_MAX_AGE_OPTION, 'wmwp_page_cache_max_age_changed', 10, 0 );
+add_action( 'delete_option_' . WMWP_PAGE_CACHE_MAX_AGE_OPTION, 'wmwp_page_cache_max_age_changed', 10, 0 );
+
 add_action(
 	WMWP_PAGE_CACHE_SWEEP_HOOK,
 	function () {
@@ -282,7 +328,7 @@ if ( wmwp_page_cache_is_enabled() && wmwp_page_cache_conf() ) {
 /**
  * Stato della cache. Le date sono null se quel controllo non è mai riuscito o non è mai fallito.
  *
- * @return array{pages: int, bytes: int, cleared_at: ?int, cleared_why: string, clears_today: int, clears_hour: int, shard_ok: ?int, shard_failed: ?int, db_ok: ?int, db_failed: ?int, db_changed: ?int, code_ok: ?int, code_failed: ?int, code_changed: ?int}
+ * @return array{max_age: int, pages: int, bytes: int, cleared_at: ?int, cleared_why: string, clears_today: int, clears_hour: int, shard_ok: ?int, shard_failed: ?int, db_ok: ?int, db_failed: ?int, db_changed: ?int, code_ok: ?int, code_failed: ?int, code_changed: ?int}
  */
 function wmwp_page_cache_status(): array {
 	$dir    = wmwp_page_cache_dir();
@@ -313,6 +359,7 @@ function wmwp_page_cache_status(): array {
 	$code     = wmwp_page_cache_state( 'code' );
 	$cleared  = wmwp_page_cache_read_json( $dir . '/cleared.json' );
 	return [
+		'max_age'      => wmwp_page_cache_chosen_max_age(),
 		'pages'        => $pages,
 		'bytes'        => $bytes,
 		'cleared_at'   => (int) ( $cleared['at'] ?? 0 ) ?: null,
@@ -393,13 +440,34 @@ function wmwp_page_cache_why_label( string $why ): string {
 }
 
 /**
- * Azione chiesta dal riquadro: `on`, `off` o `clear`. Null se l'utente non può gestire le impostazioni o il nonce non vale.
+ * Azione chiesta dal riquadro: `on`, `off`, `clear` o `duration`. Null se l'utente non può gestire le impostazioni o il nonce non vale.
  *
+ * @param int $max_age Durata massima scelta, in secondi: solo per `duration`.
  * @return array{status: string, message: string}|null
  */
-function wmwp_page_cache_action( string $action, string $nonce ): ?array {
-	if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'clear' === $action ? 'wmwp_page_cache_clear' : 'wmwp_page_cache_switch' ) ) {
+function wmwp_page_cache_action( string $action, string $nonce, int $max_age = 0 ): ?array {
+	if ( ! current_user_can( 'manage_options' ) || ! wp_verify_nonce( $nonce, 'wmwp_page_cache_' . ( in_array( $action, [ 'clear', 'duration' ], true ) ? $action : 'switch' ) ) ) {
 		return null;
+	}
+	if ( 'duration' === $action ) {
+		if ( ! in_array( $max_age, WMWP_PAGE_CACHE_MAX_AGES, true ) ) {
+			return [
+				'status'  => 'error',
+				'message' => __( 'This duration cannot be chosen: nothing has changed.', 'wp-package' ),
+			];
+		}
+		update_option( WMWP_PAGE_CACHE_MAX_AGE_OPTION, $max_age );
+		if ( wmwp_page_cache_chosen_max_age() !== $max_age ) {
+			return [
+				'status'  => 'error',
+				'message' => __( 'The duration has not been saved: nothing has changed.', 'wp-package' ),
+			];
+		}
+		return [
+			'status'  => 'ok',
+			/* translators: %s: duration, e.g. 8 hours */
+			'message' => sprintf( __( 'Duration saved: a page is kept for %s at most.', 'wp-package' ), wmwp_data_interval_label( $max_age ) ),
+		];
 	}
 	if ( 'clear' === $action && wmwp_page_cache_is_enabled() ) {
 		if ( ! wmwp_page_cache_clear( 'button' ) ) {
@@ -436,7 +504,8 @@ function wmwp_page_cache_action( string $action, string $nonce ): ?array {
 
 /** Risponde a un pulsante del riquadro e torna alla pagina delle impostazioni, sul messaggio con l'esito. */
 function wmwp_page_cache_answer( string $action ): void {
-	$result = wmwp_page_cache_action( $action, sanitize_text_field( wp_unslash( (string) ( $_POST['_wpnonce'] ?? '' ) ) ) ); // phpcs:ignore WordPress.Security.NonceVerification -- lo controlla wmwp_page_cache_action()
+	$max_age = is_scalar( $_POST['max_age'] ?? 0 ) ? (int) ( $_POST['max_age'] ?? 0 ) : 0; // phpcs:ignore WordPress.Security.NonceVerification -- lo controlla wmwp_page_cache_action()
+	$result  = wmwp_page_cache_action( $action, sanitize_text_field( wp_unslash( (string) ( $_POST['_wpnonce'] ?? '' ) ) ), $max_age ); // phpcs:ignore WordPress.Security.NonceVerification -- come sopra
 	if ( null === $result ) {
 		wp_die( esc_html__( 'You are not allowed to manage the page cache.', 'wp-package' ), '', [ 'response' => 403 ] );
 	}
@@ -446,6 +515,7 @@ function wmwp_page_cache_answer( string $action ): void {
 }
 add_action( 'admin_post_wmwp_page_cache_switch', fn() => wmwp_page_cache_answer( 'on' === ( $_POST['turn'] ?? '' ) ? 'on' : 'off' ) ); // phpcs:ignore WordPress.Security.NonceVerification -- come sopra
 add_action( 'admin_post_wmwp_page_cache_clear', fn() => wmwp_page_cache_answer( 'clear' ) );
+add_action( 'admin_post_wmwp_page_cache_duration', fn() => wmwp_page_cache_answer( 'duration' ) );
 
 /**
  * Messaggio con l'esito. Riceve il punto di partenza della tastiera e dello screen reader, perché l'indirizzo dopo un pulsante
@@ -491,7 +561,11 @@ function wmwp_page_cache_panel_html(): string {
 		/* translators: %s: path of a file */
 		$state .= '<p>' . sprintf( esc_html__( 'Stopped from the server: it starts again when this file is deleted: %s', 'wp-package' ), '<code>' . esc_html( str_replace( ABSPATH, '', wmwp_page_cache_dir() ) . '/off' ) . '</code>' ) . '</p>';
 	}
-	$rows = [ __( 'State', 'wp-package' ) => $state ];
+	$rows     = [ __( 'State', 'wp-package' ) => $state ];
+	$duration = __( 'Maximum duration', 'wp-package' );
+	if ( $enabled || ! $reasons ) {
+		$rows[ $duration ] = wmwp_page_cache_duration_html();
+	}
 	if ( $enabled && ! $reasons ) {
 		$status = wmwp_page_cache_status();
 		/* translators: 1: date of the last successful check, 2: date of the last failed check */
@@ -521,7 +595,9 @@ function wmwp_page_cache_panel_html(): string {
 	}
 	$html .= '<table class="form-table">';
 	foreach ( $rows as $label => $value ) {
-		$html .= '<tr><th scope="row">' . esc_html( $label ) . '</th><td>' . $value . '</td></tr>';
+		// Il titolo della riga con la tendina è la sua etichetta
+		$title = $label === $duration ? '<label for="wmwp-page-cache-max-age">' . esc_html( $label ) . '</label>' : esc_html( $label );
+		$html .= '<tr><th scope="row">' . $title . '</th><td>' . $value . '</td></tr>';
 	}
 	$html .= '</table>';
 	if ( $enabled || ! $reasons ) {
@@ -531,6 +607,19 @@ function wmwp_page_cache_panel_html(): string {
 		$html .= wmwp_page_cache_button_html( 'wmwp_page_cache_clear', __( 'Clear the cache', 'wp-package' ), [] );
 	}
 	return $html;
+}
+
+/** La scelta della durata massima di una copia, con il suo form. L'etichetta è il titolo della riga. */
+function wmwp_page_cache_duration_html(): string {
+	$action = 'wmwp_page_cache_duration';
+	$html   = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( $action ) . '">';
+	$html  .= str_replace( ' id="_wpnonce"', '', wp_nonce_field( $action, '_wpnonce', false, false ) );
+	$html  .= '<select name="max_age" id="wmwp-page-cache-max-age" aria-describedby="wmwp-page-cache-max-age-help">';
+	foreach ( WMWP_PAGE_CACHE_MAX_AGES as $seconds ) {
+		$html .= '<option value="' . esc_attr( (string) $seconds ) . '"' . selected( wmwp_page_cache_chosen_max_age(), $seconds, false ) . '>' . esc_html( wmwp_data_interval_label( $seconds ) ) . '</option>';
+	}
+	$html .= '</select> <button type="submit" class="button">' . esc_html__( 'Save the duration', 'wp-package' ) . '</button></form>';
+	return $html . '<p class="description" id="wmwp-page-cache-max-age-help">' . esc_html__( 'Even if nothing has changed, a saved page is computed again after this time, and always after midnight. Changes show up sooner, without waiting for it.', 'wp-package' ) . '</p>';
 }
 
 /** Un pulsante del riquadro, con il suo form. */

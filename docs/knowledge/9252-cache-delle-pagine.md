@@ -42,20 +42,33 @@
   riquadro del pannello dice quale scrittura ha svuotato la cache, e quante volte nell'ultima ora.
 - **Le visite non si contano nel plugin:** sarebbe una scrittura per ogni pagina servita. Le conta il registro del server web, con le
   intestazioni `X-WMWP-Cache` (README).
-- **Con lo shard fermo le copie restano:** il sito continua a rispondere, e aspetta una visita sola per host, 2 secondi al massimo.
+- **Con lo shard fermo le copie restano, fino alla loro durata massima:** aspetta una visita sola per host, 2 secondi al massimo. Dopo, le
+  pagine si ricalcolano con le copie dei dati che il sito tiene per conto suo: gli elenchi si salvano di nuovo; le schede di sentieri e POI
+  già aperte escono uguali ma si calcolano a ogni visita, finché dura la copia dei loro dati (da 1 a 6 ore dall'ultima lettura riuscita).
+  Poi danno 503, come quelle mai aperte e come senza cache.
 - **Una pagina a cui manca un dato non si salva:** altrimenti un errore di un momento resterebbe per tutti.
+- **Una durata massima, di base un'ora, anche se niente è cambiato:** è la rete sotto ai controlli. Se uno non vedesse una modifica, la
+  pagina vecchia durerebbe un'ora e non un giorno. Si sceglie nel riquadro perché dipende da quanto ci si fida dei controlli, e si può
+  allungare quando hanno dato prova di sé. Non la decide il tema: il pannello direbbe una cosa e il sito ne farebbe un'altra. Il prezzo è
+  qualche calcolo in più: su un giorno di visite vere di un sito con migliaia di indirizzi, quasi tutti aperti di rado, la stima è del 24%
+  di visite dalla copia, contro il 50% con 8 ore e il 52% con 24 (simulazione sul registro del server, senza gli svuotamenti). Chi arriva
+  durante il ricalcolo riceve la copia scaduta, e le pagine principali si rifanno da sole.
 - **Mezzanotte come limite:** ciò che dipende dalla data di oggi non lo dice nessuna scrittura.
 - **La copia di prima per 10 secondi e non di più:** oltre, o chi calcola si è interrotto o il server è lento, e un dato vecchio
   resterebbe in giro senza limite.
 - **Solo `ETag`, mai `Last-Modified`:** con una data i browser tengono la pagina per un po' senza chiedere, e una modifica non si vedrebbe.
 - **Poche pagine in anticipo e non tutto il sito:** ogni modifica della redazione svuota tutto, e ricalcolare centinaia di pagine ogni
   volta peserebbe più delle visite.
+- **L'interruttore si rilegge dal database prima di creare o togliere i file:** una visita partita prima che qualcuno accendesse o spegnesse
+  ha in memoria il valore vecchio, e cancellerebbe la cache appena accesa. Si rilegge solo lì, non a ogni visita.
 - **Un errore in un file della cache non ferma il sito:** il file fuori dal plugin gira a ogni richiesta, anche durante un rilascio.
 
 ## Come ci siamo arrivati
 
 - **Gli ETag confrontati così come arrivano** (superato durante oc:9252): un server che comprime cambia l'ETag dello stesso file, e le
   copie cadevano a ogni controllo. Ora si tolgono `W/` e `-gzip`.
+- **Copie valide fino a mezzanotte** (superato durante oc:9252): 24 ore al massimo erano troppe per una modifica sfuggita ai controlli.
+  Ora sono una scelta, e di base vale un'ora.
 - **Un nonce creato durante il calcolo** (scartato come segnale): il tema ne crea a ogni richiesta anche senza scriverli.
   Si cerca nell'HTML finito.
 - **Il `config.json` rinnovato solo da chi lo mostra** (superato durante oc:9252): dopo una modifica quasi tutte le pagine si

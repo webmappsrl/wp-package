@@ -30,7 +30,7 @@ $check    = function ( bool $ok, string $what ) use ( &$failures ) {
 require_once dirname( __DIR__, 2 ) . '/uninstall-cleanup.php';
 
 $options = wmwp_uninstall_options();
-foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_DATA_TRACKS_AT_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION, 'wmwp_page_cache_enabled' ] as $option ) {
+foreach ( [ WMWP_AREA_MAP_PATHS_OPTION, WMWP_TRACKS_COUNTS_OPTION, WMWP_POI_SELECTIONS_OPTION, WMWP_POI_SEARCH_OPTION, WMWP_TRACKS_COPY_OPTION, WMWP_APP_CONFIG_OPTION, WMWP_APP_OVERLAYS_OPTION, WMWP_APP_OVERLAY_LAYERS_OPTION, WMWP_POI_LAYERS_OPTION, WMWP_DATA_TRACKS_AT_OPTION, WMWP_DATA_TRACKS_RESULT_OPTION, 'wmwp_page_cache_enabled', 'wmwp_page_cache_max_age' ] as $option ) {
 	$check( in_array( $option, $options, true ), 'option cancellata all\'eliminazione: ' . $option );
 }
 $check( in_array( 'wmwp_area_map_missing_', wmwp_uninstall_transient_prefixes(), true ), 'transient della mappa senza overlay fra quelli cancellati' );

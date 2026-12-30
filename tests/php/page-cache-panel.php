@@ -36,6 +36,8 @@ foreach ( [ 'wmwp_page_cache_is_enabled', 'wmwp_page_cache_blockers', 'wmwp_page
 }
 
 const OPTION = 'wmwp_page_cache_enabled';
+$max_age     = get_option( 'wmwp_page_cache_max_age', null );
+delete_option( 'wmwp_page_cache_max_age' );
 $dropin      = WP_CONTENT_DIR . '/advanced-cache.php';
 $dir         = WP_CONTENT_DIR . '/cache/wp-package-pages';
 $enabled     = get_option( OPTION, null );
@@ -44,7 +46,8 @@ clearstatcache();
 $other   = is_file( $dropin ) ? file_get_contents( $dropin ) : null; // Di un altro plugin: il nostro se n'è andato con l'option
 $user    = get_current_user_id();
 $created = [];
-$restore = function () use ( $dropin, $dir, $enabled, $other, $user, &$created ) {
+$restore = function () use ( $dropin, $dir, $enabled, $max_age, $other, $user, &$created ) {
+	null === $max_age ? delete_option( 'wmwp_page_cache_max_age' ) : update_option( 'wmwp_page_cache_max_age', $max_age );
 	wp_set_current_user( $user );
 	require_once ABSPATH . 'wp-admin/includes/user.php';
 	array_map( 'wp_delete_user', $created );
@@ -96,6 +99,8 @@ $check( str_replace( '%SLUG%', dirname( plugin_basename( WMWP_PATH . 'index.php'
 $check( '' !== $gen() && is_file( $dir . '/.htaccess' ) && is_file( $dir . '/index.html' ), 'cartella delle copie, non leggibile dal web' );
 $check( fileowner( WP_CONTENT_DIR ) === fileowner( $dropin ) && fileowner( WP_CONTENT_DIR ) === fileowner( $dir ) && fileowner( WP_CONTENT_DIR ) === fileowner( $dir . '/conf.json' ), 'file del proprietario di wp-content anche se accende root' );
 $check( false !== wp_next_scheduled( 'wmwp_page_cache_sweep' ), 'pulizia programmata' );
+$check( 3600 === (int) ( wp_load_alloptions( true )['wmwp_page_cache_max_age'] ?? 0 ), 'la durata si carica insieme alle altre impostazioni: nessuna query in più a ogni pagina' );
+$check( 1 === wmwp_page_cache_status()['clears_hour'], 'accesa una volta sola: ' . wmwp_page_cache_status()['clears_hour'] );
 $check( false !== wp_next_scheduled( 'wmwp_page_cache_prepare' ), 'appena accesa si preparano le pagine principali' );
 $made = $conf();
 $check( [ LOGGED_IN_COOKIE, AUTH_COOKIE, SECURE_AUTH_COOKIE ] === ( $made['cookies'] ?? [] ), 'nomi dei cookie di accesso' );
@@ -194,10 +199,49 @@ if ( function_exists( 'posix_seteuid' ) && 0 === posix_geteuid() ) {
 $notice = wmwp_page_cache_notice_html( $result );
 $check( false !== strpos( $notice, 'role="status"' ), 'l\'esito si annuncia' );
 $check( false !== strpos( wmwp_page_cache_notice_html( [ 'status' => 'error', 'message' => 'x' ] ), 'role="alert"' ), 'un errore si annuncia subito' );
-foreach ( [ 'switch', 'clear' ] as $action ) {
-	exec( 'curl -s -o /dev/null -w "%{http_code} " -X POST -d action=wmwp_page_cache_' . $action . ' -H ' . escapeshellarg( 'Host: ' . preg_replace( '#^https?://#', '', home_url() ) ) . ' http://127.0.0.1/wp-admin/admin-post.php', $codes );
+
+// Durata massima di una copia: si sceglie nel riquadro, vale da subito e non butta le copie che vanno ancora bene
+$choice = function (): array {
+	preg_match_all( '/<option value="(\d+)"([^>]*)>([^<]+)</', wmwp_page_cache_panel_html(), $match, PREG_SET_ORDER );
+	return array_column( array_map( fn( $option ) => [ (int) $option[1], false !== strpos( $option[2], 'selected' ) ], $match ), 1, 0 );
+};
+$check( [ 3600 => true, 28800 => false, 86400 => false ] === $choice(), 'tre durate, di base un\'ora: ' . wp_json_encode( $choice() ) );
+$check( 3600 === ( $conf()['max_age'] ?? 0 ) && 3600 === wmwp_page_cache_status()['max_age'], 'durata di base nella configurazione: ' . wp_json_encode( $conf()['max_age'] ?? null ) );
+$check( 1 === preg_match( '/<label for="([^"]+)">.*<select name="max_age" id="\1" aria-describedby="([^"]+)">.*id="\2"/s', wmwp_page_cache_panel_html() ), 'la tendina ha etichetta e spiegazione' );
+$duration = wp_create_nonce( 'wmwp_page_cache_duration' );
+$before   = $gen();
+$result   = wmwp_page_cache_action( 'duration', $duration, 28800 );
+$check( 'ok' === ( $result['status'] ?? '' ) && [ 3600 => false, 28800 => true, 86400 => false ] === $choice(), 'scelte 8 ore: ' . wp_json_encode( $result ) );
+$check( 28800 === ( $conf()['max_age'] ?? 0 ) && 28800 === wmwp_page_cache_status()['max_age'], 'vale da subito: ' . wp_json_encode( $conf()['max_age'] ?? null ) );
+$check( $before === $gen(), 'cambiare la durata non svuota la cache' );
+foreach ( [ 0, 60, 604800 ] as $wrong ) {
+	$check( 'error' === ( wmwp_page_cache_action( 'duration', $duration, $wrong )['status'] ?? '' ) && 28800 === $conf()['max_age'], 'durata non prevista rifiutata: ' . $wrong );
 }
-$check( $gen() !== '' && wmwp_page_cache_is_enabled(), 'chi non è collegato non fa niente: ' . implode( ' ', $codes ) );
+$refuse = fn( $value, $old ) => $old; // Il database non accetta la scrittura
+add_filter( 'pre_update_option_wmwp_page_cache_max_age', $refuse, 10, 2 );
+$check( 'error' === ( wmwp_page_cache_action( 'duration', $duration, 86400 )['status'] ?? '' ), 'durata non salvata: il riquadro lo dice' );
+remove_filter( 'pre_update_option_wmwp_page_cache_max_age', $refuse );
+$check( 'ok' === ( wmwp_page_cache_action( 'duration', $duration, 28800 )['status'] ?? '' ), 'la stessa durata di prima non è un errore' );
+$check( null === wmwp_page_cache_action( 'duration', wp_create_nonce( 'wmwp_page_cache_clear' ), 3600 ), 'il nonce di un altro pulsante non vale' );
+wp_set_current_user( $staff );
+$check( null === wmwp_page_cache_action( 'duration', wp_create_nonce( 'wmwp_page_cache_duration' ), 3600 ), 'un redattore non cambia la durata' );
+wp_set_current_user( $admin );
+update_option( 'wmwp_page_cache_max_age', '12' ); // Scritto a mano, fuori dalle scelte
+$check( 3600 === $conf()['max_age'] && [ 3600 => true, 28800 => false, 86400 => false ] === $choice(), 'valore non previsto: si torna a un\'ora' );
+add_filter( 'wmwp_page_cache_config', $theme = fn( $config ) => [ 'max_age' => 5 ] + $config );
+$check( 3600 === wmwp_page_cache_config()['max_age'], 'la durata la decide solo il pannello' );
+remove_filter( 'wmwp_page_cache_config', $theme );
+delete_option( 'wmwp_page_cache_max_age' );
+$check( 3600 === $conf()['max_age'], 'tolta l\'impostazione: un\'ora' );
+
+$post = function ( string $action ): string {
+	return (string) exec( 'curl -s -o /dev/null -w "%{http_code}" -X POST -d max_age=28800 -d action=' . $action . ' -H ' . escapeshellarg( 'Host: ' . preg_replace( '#^https?://#', '', home_url() ) ) . ' http://127.0.0.1/wp-admin/admin-post.php' );
+};
+$post( 'none' ); // La prima richiesta al pannello può far riscrivere a un altro plugin i suoi dati, per esempio dopo un'attivazione
+$before = $gen();
+$codes  = array_map( $post, [ 'wmwp_page_cache_switch', 'wmwp_page_cache_clear', 'wmwp_page_cache_duration' ] );
+wp_cache_flush(); // Le richieste girano altrove: conta il database
+$check( $before === $gen() && wmwp_page_cache_is_enabled() && null === get_option( 'wmwp_page_cache_max_age', null ), 'chi non è collegato non fa niente: ' . implode( ' ', $codes ) );
 
 // Le pagine principali si preparano da sole: un evento solo dopo uno svuotamento, e non più di una volta al minuto
 $forget = function () { // Le richieste vere scrivono lo stesso elenco: quello in memoria può essere vecchio
@@ -348,7 +392,17 @@ $check( ! is_file( $dir . '/prepared' ), 'ferma dal server: WP-Cron non calcola 
 $result = wmwp_page_cache_action( 'off', wp_create_nonce( 'wmwp_page_cache_switch' ) );
 clearstatcache();
 $check( 'ok' === ( $result['status'] ?? '' ) && is_file( $dir . '/off' ) && ! is_file( $dir . '/gen' ), 'spegnendola il file del server resta' );
+$result = wmwp_page_cache_action( 'on', wp_create_nonce( 'wmwp_page_cache_switch' ) );
+wmwp_page_cache_sync();
+clearstatcache();
+$check( 'ok' === ( $result['status'] ?? '' ) && is_file( $dropin ), 'riaccesa con il file del server: ' . wp_json_encode( $result ) );
+$check( ! is_file( $dir . '/gen' ) && ! is_file( $dir . '/conf.json' ), 'ma resta ferma: nessuna visita rifà l\'accensione' );
 unlink( $dir . '/off' );
+wmwp_page_cache_sync();
+clearstatcache();
+$check( is_file( $dir . '/gen' ) && is_file( $dir . '/conf.json' ), 'tolto il file del server riparte da sola' );
+wmwp_page_cache_action( 'off', wp_create_nonce( 'wmwp_page_cache_switch' ) );
+clearstatcache();
 
 // Riaccesa e spenta dal pannello
 $result = wmwp_page_cache_action( 'on', wp_create_nonce( 'wmwp_page_cache_switch' ) );
@@ -384,6 +438,10 @@ $cli = function ( string $command ): string {
 	return $code . ' ' . implode( "\n", $lines );
 };
 $check( 0 === strpos( $cli( 'on' ), '0 ' ) && is_file( $dropin ), 'comando on' );
+$before = $gen();
+wmwp_page_cache_sync(); // Una visita partita prima dell'accensione: in memoria ha ancora «spenta»
+clearstatcache();
+$check( is_file( $dropin ) && '' !== $before && $before === $gen(), 'accesa mentre una visita era in corso: resta accesa' );
 wp_cache_delete( 'alloptions', 'options' );
 wp_cache_delete( 'notoptions', 'options' );
 $foreign = [];
@@ -409,9 +467,26 @@ clearstatcache();
 $check( ! is_file( $dropin ) && ! is_dir( $dir ) && false === wp_next_scheduled( 'wmwp_page_cache_sweep' ) && '1' === get_option( OPTION ), 'disattivato il plugin non resta niente' );
 wmwp_page_cache_sync();
 $check( is_file( $dropin ) && is_dir( $dir ), 'riattivato, riparte' );
+// Spenta mentre il server la tiene ferma e una visita era in corso
+touch( $dir . '/off' );
+$cli( 'off' );
+$check( wmwp_page_cache_is_enabled(), 'questa richiesta ha ancora «accesa» in memoria, da ferma' );
+wmwp_page_cache_sync();
+clearstatcache();
+$check( ! is_file( $dropin ) && is_file( $dir . '/off' ), 'spenta da ferma: il file fuori dal plugin non torna' );
+unlink( $dir . '/off' );
+$cli( 'on' );
+wp_cache_delete( 'alloptions', 'options' );
+clearstatcache();
+$check( wmwp_page_cache_is_enabled() && is_file( $dropin ) && is_file( $dir . '/conf.json' ), 'riaccesa da WP-CLI' );
+
 $check( 0 === strpos( $cli( 'off' ), '0 ' ), 'comando off' );
 clearstatcache();
 $check( ! is_file( $dropin ) && ! is_dir( $dir ), 'comando off: via tutto' );
+$check( wmwp_page_cache_is_enabled(), 'questa richiesta ha ancora «accesa» in memoria' );
+wmwp_page_cache_sync();
+clearstatcache();
+$check( ! is_file( $dropin ) && ! is_dir( $dir ), 'spenta mentre una visita era in corso: i file non tornano' );
 
 $restore();
 if ( $failures ) {

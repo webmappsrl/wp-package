@@ -46,6 +46,7 @@ if ( ! function_exists( 'wmwp_uninstall_options' ) ) {
 			'wmwp_live_lock',
 			'wmwp_detail_check_generation',
 			'wmwp_page_cache_enabled', // oc:9252: i suoi file li toglie già la disattivazione
+			'wmwp_page_cache_max_age',
 		];
 	}
 

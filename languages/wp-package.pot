@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-12-30T10:20:03+00:00\n"
+"POT-Creation-Date: 2026-12-30T11:23:30+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.12.0\n"
 "X-Domain: wp-package\n"
@@ -247,21 +247,21 @@ msgstr ""
 msgid "Detail not available"
 msgstr ""
 
-#: includes/grid.php:755
+#: includes/grid.php:807
 #: includes/search-pois.php:495
 msgid "Points of interest are not available right now."
 msgstr ""
 
-#: includes/grid.php:755
+#: includes/grid.php:807
 msgid "Trails are not available at the moment."
 msgstr ""
 
-#: includes/grid.php:856
+#: includes/grid.php:908
 #: assets/js/search.js:1433
 msgid "Previous page"
 msgstr ""
 
-#: includes/grid.php:866
+#: includes/grid.php:918
 #: assets/js/search.js:1442
 msgid "Next page"
 msgstr ""
@@ -280,196 +280,222 @@ msgid "Finish"
 msgstr ""
 
 #. translators: %s: line of code to add to wp-config.php
-#: includes/page-cache.php:46
+#: includes/page-cache.php:66
 #, php-format
 msgid "In wp-config.php this line is missing, before the one that loads wp-settings.php: %s"
 msgstr ""
 
-#: includes/page-cache.php:49
+#: includes/page-cache.php:69
 msgid "Another plugin already uses the file wp-content/advanced-cache.php."
 msgstr ""
 
-#: includes/page-cache.php:52
+#: includes/page-cache.php:72
 msgid "WordPress cannot write in the wp-content folder."
 msgstr ""
 
-#: includes/page-cache.php:55
+#: includes/page-cache.php:75
 msgid "It does not work with a network of sites."
 msgstr ""
 
-#: includes/page-cache.php:58
+#: includes/page-cache.php:78
 msgid "It does not work together with a persistent object cache (wp-content/object-cache.php)."
 msgstr ""
 
 #. translators: %s: name of a PHP extension
-#: includes/page-cache.php:63
+#: includes/page-cache.php:83
 #, php-format
 msgid "The PHP extension %s is missing."
 msgstr ""
 
 #. translators: %s: how many times are listed
-#: includes/page-cache.php:367
+#: includes/page-cache.php:395
 #, php-format
 msgid "Show the latest times, with the reason (%s)"
 msgstr ""
 
-#: includes/page-cache.php:374
+#: includes/page-cache.php:402
 msgid "cache turned on"
 msgstr ""
 
-#: includes/page-cache.php:375
+#: includes/page-cache.php:403
 msgid "button «Clear the cache»"
 msgstr ""
 
-#: includes/page-cache.php:376
+#: includes/page-cache.php:404
 msgid "command line"
 msgstr ""
 
-#: includes/page-cache.php:383
-#: includes/page-cache.php:384
+#: includes/page-cache.php:411
+#: includes/page-cache.php:412
 msgid "a content changed"
 msgstr ""
 
-#: includes/page-cache.php:385
+#: includes/page-cache.php:413
 msgid "a category or a tag changed"
 msgstr ""
 
-#: includes/page-cache.php:386
+#: includes/page-cache.php:414
 msgid "a translation changed"
 msgstr ""
 
-#: includes/page-cache.php:387
+#: includes/page-cache.php:415
 msgid "a user name changed"
 msgstr ""
 
-#: includes/page-cache.php:388
+#: includes/page-cache.php:416
 msgid "a setting changed"
 msgstr ""
 
-#: includes/page-cache.php:389
+#: includes/page-cache.php:417
 msgid "shared data changed"
 msgstr ""
 
-#: includes/page-cache.php:408
+#: includes/page-cache.php:437
+msgid "This duration cannot be chosen: nothing has changed."
+msgstr ""
+
+#: includes/page-cache.php:444
+msgid "The duration has not been saved: nothing has changed."
+msgstr ""
+
+#. translators: %s: duration, e.g. 8 hours
+#: includes/page-cache.php:450
+#, php-format
+msgid "Duration saved: a page is kept for %s at most."
+msgstr ""
+
+#: includes/page-cache.php:457
 msgid "The cache has not been cleared: WordPress cannot write in its folder."
 msgstr ""
 
-#: includes/page-cache.php:413
+#: includes/page-cache.php:462
 msgid "Cache cleared: every page is computed again at its next visit."
 msgstr ""
 
-#: includes/page-cache.php:421
+#: includes/page-cache.php:470
 msgid "The page cache cannot be turned on."
 msgstr ""
 
-#: includes/page-cache.php:427
+#: includes/page-cache.php:476
 msgid "Page cache turned on."
 msgstr ""
 
-#: includes/page-cache.php:427
+#: includes/page-cache.php:476
 msgid "The page cache is on, but its files could not be written in wp-content."
 msgstr ""
 
-#: includes/page-cache.php:433
+#: includes/page-cache.php:482
 msgid "Page cache turned off: the saved pages have been deleted."
 msgstr ""
 
-#: includes/page-cache.php:441
+#: includes/page-cache.php:491
 msgid "You are not allowed to manage the page cache."
 msgstr ""
 
-#: includes/page-cache.php:475
+#: includes/page-cache.php:526
 msgid "Page cache"
 msgstr ""
 
-#: includes/page-cache.php:480
+#: includes/page-cache.php:531
 msgid "The first visit computes a page and saves it; the next ones receive the saved page, much faster. When something changes on the site or in the shard, the page is computed again. Logged-in users always see the page computed at that moment."
 msgstr ""
 
-#: includes/page-cache.php:481
+#: includes/page-cache.php:532
 msgid "On"
 msgstr ""
 
-#: includes/page-cache.php:481
+#: includes/page-cache.php:532
 msgid "Off"
 msgstr ""
 
-#: includes/page-cache.php:483
+#: includes/page-cache.php:534
 msgid "On, but it is not working:"
 msgstr ""
 
-#: includes/page-cache.php:485
+#: includes/page-cache.php:536
 msgid "Off. It cannot be turned on:"
 msgstr ""
 
 #. translators: %s: path of a file
-#: includes/page-cache.php:492
+#: includes/page-cache.php:543
 #, php-format
 msgid "Stopped from the server: it starts again when this file is deleted: %s"
 msgstr ""
 
-#: includes/page-cache.php:494
+#: includes/page-cache.php:545
 msgid "State"
 msgstr ""
 
+#: includes/page-cache.php:546
+msgid "Maximum duration"
+msgstr ""
+
 #. translators: 1: date of the last successful check, 2: date of the last failed check
-#: includes/page-cache.php:498
+#: includes/page-cache.php:553
 #, php-format
 msgid "Last successful: %1$s. Last failed: %2$s."
 msgstr ""
 
 #. translators: %s: date
-#: includes/page-cache.php:500
+#: includes/page-cache.php:555
 #, php-format
 msgid "Last change found: %s."
 msgstr ""
 
 #. translators: %s: number of times
-#: includes/page-cache.php:511
+#: includes/page-cache.php:566
 #, php-format
 msgid "Today: %s time."
 msgid_plural "Today: %s times."
 msgstr[0] ""
 msgstr[1] ""
 
-#: includes/page-cache.php:513
+#: includes/page-cache.php:568
 msgid "Saved pages"
 msgstr ""
 
-#: includes/page-cache.php:514
+#: includes/page-cache.php:569
 msgid "Disk space"
 msgstr ""
 
-#: includes/page-cache.php:515
+#: includes/page-cache.php:570
 msgid "Last cleared"
 msgstr ""
 
-#: includes/page-cache.php:516
+#: includes/page-cache.php:571
 msgid "Times cleared in the last hour"
 msgstr ""
 
-#: includes/page-cache.php:517
+#: includes/page-cache.php:572
 msgid "Checks of the shard"
 msgstr ""
 
-#: includes/page-cache.php:518
+#: includes/page-cache.php:573
 msgid "Checks of the database"
 msgstr ""
 
-#: includes/page-cache.php:519
+#: includes/page-cache.php:574
 msgid "Checks of the site files"
 msgstr ""
 
-#: includes/page-cache.php:528
+#: includes/page-cache.php:585
 msgid "Turn off the page cache"
 msgstr ""
 
-#: includes/page-cache.php:528
+#: includes/page-cache.php:585
 msgid "Turn on the page cache"
 msgstr ""
 
-#: includes/page-cache.php:531
+#: includes/page-cache.php:588
 msgid "Clear the cache"
+msgstr ""
+
+#: includes/page-cache.php:602
+msgid "Save the duration"
+msgstr ""
+
+#: includes/page-cache.php:603
+msgid "Even if nothing has changed, a saved page is computed again after this time, and always after midnight. Changes show up sooner, without waiting for it."
 msgstr ""
 
 #: includes/photo-credits.php:39
