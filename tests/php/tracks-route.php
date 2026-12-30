@@ -137,6 +137,13 @@ foreach ( $parity['cases'] as $n => $case ) {
 		$check( $expected === $got, "caso condiviso {$n}: conteggi di {$key}" );
 	}
 }
+// Ordine per pertinenza (oc:9262): casi condivisi con tests/js/search-logic.test.js (tests/fixtures/rank-parity.json)
+$rank = json_decode( (string) file_get_contents( WMWP_PATH . 'tests/fixtures/rank-parity.json' ), true );
+$check( ! empty( $rank['cases'] ), 'ordine: casi condivisi letti' );
+foreach ( $rank['cases'] ?? [] as $case ) {
+	$got = array_column( wmwp_grid_rank_by_text( $rank['tracks'], $case['text'], $case['lang'] ?? 'it' ), 'id' );
+	$check( $case['ids'] === $got, "ordine per «{$case['text']}»: " . implode( ',', $got ) );
+}
 // Valore dello slider nella risposta: malformato → '' (nessun filtro attivo), rovesciato → in ordine
 $slider_value = function ( array $filters ) use ( $parity ) {
 	foreach ( wmwp_tracks_query( $parity['tracks'], 11, $parity['facets'], $filters, 'it', 1, 48 )['facets'] as $facet ) {

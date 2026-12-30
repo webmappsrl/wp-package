@@ -90,8 +90,9 @@ La source dei percorsi (`tracks`) chiede all'API Elasticsearch solo il testo: la
 percorsi trovati, e filtri, conteggi e pagine si calcolano nel browser (`assets/js/search-logic.js`). Un clic su
 un filtro non scarica niente. Funziona finché l'API restituisce tutti i risultati in una risposta: se un giorno
 la pagina, i conteggi devono tornare all'API. Senza testo cercato i percorsi sono in ordine alfabetico sul nome
-italiano senza spazi ai lati, con il confronto dello shard (`rankByText`); con un testo, prima quelli che lo hanno nel
-nome.
+italiano senza spazi ai lati, con il confronto dello shard (`rankByText`). Con un testo l'ordine è (oc:9262): il codice
+cercato, intero o solo il numero («G-100», «100»); lo stesso codice con una lettera in più (G-100A); tutto il testo nel
+nome; il codice scritto fra altre parole («sentiero 100»); tutte le parole nel nome; gli altri. Il codice è il campo `ref`.
 
 La source dei punti di interesse (`pois`, oc:9000) non scarica niente nel browser: chiede alla rotta REST
 `GET wmwp/v1/pois` del plugin (`includes/search-pois.php`, `assets/js/source-pois.js`), che cerca in una copia ridotta
@@ -393,7 +394,7 @@ valori vanno all'inizio della riga, es. i comuni), `meta_last_field` (campo del 
 riga solo l'ultimo valore, es. `taxonomyWheres`, che finisce con il comune: come la card delle app, oc:9018; vale se
 non c'è `meta_facet`), `term_labels` (identifier → nome, per tipo ed etichetta di stato
 nella lingua della pagina: l'API dà i nomi dei termini solo in italiano; senza, il nome dell'API). Con un testo
-cercato i percorsi che lo hanno nel nome vengono prima (l'API ordina per nome). `kind_field` (percorso nel risultato
+cercato vengono prima i percorsi con quel codice (`ref`), poi quelli che lo hanno nel nome (l'API ordina per nome). `kind_field` (percorso nel risultato
 della famiglia che dà il tipo sulla card, es. `terms.route-type`; calcolato dal filtro `wmwp_track_kind_taxonomy`,
 vuoto = nessun tipo) e `badge_exclude` (identifier del campo `badge_field` che non mostrano l'etichetta, es. lo stato
 «non lo sappiamo»).

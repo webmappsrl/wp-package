@@ -480,6 +480,14 @@ parity.cases.forEach((c, n) => {
   });
 });
 
+// Casi condivisi con tests/php/tracks-route.php (tests/fixtures/rank-parity.json, oc:9262): stesso ordine negli elenchi
+const rank = require('../fixtures/rank-parity.json');
+rank.cases.forEach((c) => {
+  test(`ordine per «${c.text}»: lo stesso di wmwp_grid_rank_by_text()`, () => {
+    assert.deepEqual(L.rankByText(rank.tracks, c.text, c.lang || 'it').map((t) => t.id), c.ids);
+  });
+});
+
 test('valore di uno slider: malformato → nessuno, rovesciato → in ordine', () => {
   assert.equal(L.sliderValue(DISTANCE, 'abc'), '');
   assert.equal(L.sliderValue(DISTANCE, '10-4'), '4-10');
