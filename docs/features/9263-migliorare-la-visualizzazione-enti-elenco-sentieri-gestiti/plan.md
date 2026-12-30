@@ -1,5 +1,5 @@
 > Ticket: oc:9263
-> Stato: approvato il 2026-12-30
+> Stato: seguito, con 5 divergenze annotate in notes.md · approvato il 2026-12-30
 
 # Piano — griglia dei percorsi su un elenco di tracce scelto dal tema
 
@@ -58,5 +58,5 @@ l'esecuzione: il primo lo fa il dev. Questo repo viene prima di `wp-forestas`, c
 - [x] Review di un agente senza contesto; si corregge e si ripete finché non restano problemi bloccanti.
 
 ## Task 4 — Rilascio
-- [ ] Riallineamento a `develop`, primo commit del dev, chiusura dei documenti, PR verso `develop` (squash), poi `main` con un
+- [x] Riallineamento a `develop`, primo commit del dev, chiusura dei documenti, PR verso `develop` (squash), poi `main` con un
   merge commit. L'hash di `main` serve al task 4 di `wp-forestas`.

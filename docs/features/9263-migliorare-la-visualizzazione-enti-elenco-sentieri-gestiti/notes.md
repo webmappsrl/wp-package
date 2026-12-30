@@ -3,6 +3,10 @@
 
 # Notes — Griglia dei percorsi su un elenco di tracce scelto dal tema
 
+## Modifiche ai requisiti
+
+Nessuna.
+
 ## Divergenze dal piano, task per task
 
 ### Task 1
@@ -16,8 +20,8 @@
 ### Task 2
 
 - L'indirizzo delle card non passa da `wmwp_detail_url()` ma da `wmwp_grid_detail_paths()`, che legge l'indice una volta per
-  griglia con `wmwp_detail_index_stored()`, nuova, e non lo ricostruisce mai. Con l'indice scaduto `wmwp_detail_url()` chiamava lo shard dentro la pagina e, fra due
-  tentativi, rileggeva l'ultimo indice per ogni card: 2 secondi per 776 percorsi; ora circa 0,1 (review, misure del
-  2026-12-30 sui dati di UAT).
+  griglia con `wmwp_detail_index_stored()`, nuova, e non lo ricostruisce mai. Con l'indice scaduto `wmwp_detail_url()`
+  chiamava lo shard dentro la pagina e, fra due tentativi, rileggeva l'ultimo indice per ogni card: 2 secondi per 776
+  percorsi; ora circa 0,1 (review, misure del 2026-12-30 sui dati di UAT).
 - «Link predefinito» vuol dire uguale a `wmwp_detail_link_template( 'track' )`, non «contiene `wmwp_detail=track`»: un tema
   che parte da quello e ci aggiunge qualcosa tiene il suo (review).

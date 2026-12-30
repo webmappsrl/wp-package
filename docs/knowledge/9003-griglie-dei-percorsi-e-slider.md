@@ -22,8 +22,6 @@
   `tests/fixtures/rank-parity.json` prova entrambe.
 - **Prima pagina dal server**: card riempite come `fill()` di `search.js` (`wmwp_grid_card_html()`, DOMDocument, link con
   `esc_url_raw()`), numero dei risultati e link alle pagine; il JS riceve il risultato in `config.initial`.
-- **Tracce della griglia** (oc:9263): `wmwp_grid_config_tracks()` le sceglie dalla copia, con `track_ids` se il tema lo dà,
-  altrimenti con `layer`. `wmwp_tracks_query()` le riceve già scelte (`$layer` null).
 - **Indirizzo delle card** (oc:9263): `wmwp_grid_detail_paths()` legge gli indirizzi dall'indice dei dettagli una volta per
   griglia, e `wmwp_grid_track_card()` sceglie quello della lingua con `wmwp_detail_language_code()`, perché la griglia ha
   la lingua corta (`en`) e l'indice quella di WPML (`en-us`).
