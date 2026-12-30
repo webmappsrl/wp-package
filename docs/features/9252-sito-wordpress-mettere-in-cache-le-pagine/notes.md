@@ -249,6 +249,9 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
 - **`page-cache-http` falliva a volte a plugin spento** (30/12/2026): la sua pagina finta sta in `advanced-cache.php`, che la prima visita
   toglie, e con il computer carico una visita tardiva riceveva il 404 di WordPress. Il comportamento è giusto; ora la prova ne fa
   apposta una che arriva dopo, e controlla che nessuno riceva un errore o una pagina a metà.
+- **Le ricerche a testo si ricalcolavano ogni minuto** (30/12/2026, trovato su un server di sviluppo): Elasticsearch scrive in ogni
+  risposta i millisecondi impiegati (`took`), e la cache lo leggeva come un risultato cambiato. Ora quel numero non conta; se cambiano i
+  risultati la pagina si ricalcola come prima. Nessuna pagina era sbagliata: si perdeva solo tempo. In `page-cache-sources`.
 
 ## Decisioni
 
@@ -321,6 +324,11 @@ una copia dei dati veri, che si può fermare, rallentare o modificare. I test `p
 - **Con uno shard di sviluppo vero**, modificato dal suo pannello: un avviso, un punto di interesse, un ente e il `config.json` si vedono da
   soli in 25-79 secondi, e dopo ogni modifica le pagine tornano dalla copia. Senza modifiche, un minuto di visite non svuota niente. Le
   pagine uscite incomplete perché lo shard non ha risposto per qualche secondo non si sono salvate.
+- **Su un server di sviluppo vero** (30/12/2026), con le modifiche fatte dal pannello mentre 24 visitatori finti ricaricavano le pagine:
+  - appena una pagina nuova è pronta, nessuno riceve più quella di prima; durante il calcolo le altre visite ricevono la copia di prima;
+  - 1.200 visite, 50 insieme, tutte dalla copia; 100 visite insieme alla stessa pagina servite in 0,14 secondi al massimo;
+  - i pulsanti del riquadro (svuota, durata, spegni, accendi) fanno quello che dicono; a cache spenta le risposte tornano senza le intestazioni della cache;
+  - senza modifiche la cache non si è svuotata, con 150 pagine pronte.
 
 ## Follow-up
 

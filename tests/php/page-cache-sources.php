@@ -139,6 +139,26 @@ $answer( 'b', 200, '{"generated_at":"10:02","data":[1,3]}' );
 $minute( $url( 'b' ) );
 $check( ! wmwp_page_cache_sources_ok( $sources ), 'cambia il dato' );
 
+// Le ricerche a testo vanno a Elasticsearch, che in ogni risposta scrive quanti millisecondi ha impiegato: non è un dato
+$answer( 'search', 200, '{"took":20,"timed_out":false,"hits":[{"id":470}]}' );
+$page();
+wp_remote_get( $url( 'search' ) );
+$sources = $state( 'sources' );
+$answer( 'search', 200, '{"took":27,"timed_out":false,"hits":[{"id":470}]}' );
+$minute( $url( 'search' ) );
+$check( wmwp_page_cache_sources_ok( $sources ), 'ricerca: cambia solo il tempo impiegato' );
+$answer( 'search', 200, '{"took":27,"timed_out":false,"hits":[{"id":471}]}' );
+$minute( $url( 'search' ) );
+$check( ! wmwp_page_cache_sources_ok( $sources ), 'ricerca: cambiano i risultati' );
+// «took» è il tempo solo nelle risposte di Elasticsearch, dove c'è anche «timed_out»
+$answer( 'other', 200, '{"took":1,"data":[1]}' );
+$page();
+wp_remote_get( $url( 'other' ) );
+$sources = $state( 'sources' );
+$answer( 'other', 200, '{"took":2,"data":[1]}' );
+$minute( $url( 'other' ) );
+$check( ! wmwp_page_cache_sources_ok( $sources ), 'un campo «took» di un altro dato conta' );
+
 // Un dato che non esiste è una risposta: se compare, la pagina si ricalcola
 $page();
 wp_remote_get( $url( 'later' ) );

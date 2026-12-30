@@ -101,13 +101,17 @@ function wmwp_page_cache_facet_params( array $facets ): array {
 }
 
 /**
- * Impronta di un dato senza ETag: conta il contenuto, non l'ora in cui lo shard l'ha generato.
+ * Impronta di un dato senza ETag: conta il contenuto, non l'ora in cui lo shard l'ha generato né i millisecondi che
+ * Elasticsearch ha impiegato a cercarlo (`took`), diversi a ogni risposta.
  *
  * @param mixed $data Dato già decodificato.
  */
 function wmwp_page_cache_data_print( $data ): string {
 	if ( is_array( $data ) && isset( $data['generated_at'] ) && array_key_exists( 'data', $data ) ) {
 		$data = $data['data'];
+	}
+	if ( is_array( $data ) && isset( $data['took'], $data['timed_out'] ) ) {
+		unset( $data['took'] );
 	}
 	return md5( is_string( $data ) ? $data : (string) json_encode( $data ) );
 }

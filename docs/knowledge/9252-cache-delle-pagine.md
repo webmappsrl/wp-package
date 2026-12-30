@@ -14,8 +14,9 @@
 - **Chi scrive fuori da WordPress si vede dal controllo**, al massimo una volta al minuto: una connessione propria confronta l'impronta
   delle sole tabelle e impostazioni da cui nascono le pagine. Le impostazioni che contano il plugin le impara da ciò che le pagine
   leggono.
-- **I dati dello shard si controllano per impronta**: l'ETag, o il contenuto se l'ETag manca. L'ora in cui una risposta è stata generata
-  non conta. Un 403, 404 o 410 è una risposta: la pagina vale finché lo shard risponde così.
+- **I dati dello shard si controllano per impronta**: l'ETag, o il contenuto se l'ETag manca. Non contano l'ora in cui una risposta
+  è stata generata né i millisecondi impiegati da Elasticsearch (`took`), diversi a ogni risposta. Un 403, 404 o 410 è una risposta: la
+  pagina vale finché lo shard risponde così.
 - **Chi legge un dato da una copia del sito deve dichiararlo** (`wmwp_page_cache_source()`): le richieste con `wp_remote_get()` si vedono
   da sole, una copia letta da un'impostazione no.
 - **Una copia del sito più vecchia di ciò che ha visto il controllo va rinnovata nella stessa pagina**, altrimenti la pagina nasce già
