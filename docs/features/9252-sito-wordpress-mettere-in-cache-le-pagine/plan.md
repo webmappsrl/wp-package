@@ -352,6 +352,8 @@ Requisiti: [R3](overview.md#r3), [R9](overview.md#r9), [R10](overview.md#r10), [
 
 ### Task 7: Documenti e versione
 
+> ⚠️ L'implementazione ha deviato da questo task: [notes.md](notes.md#task-7).
+
 Requisito: [R15](overview.md#r15).
 
 **Files:** Modify `README.md`, `CHANGELOG.md`, `index.php`.

@@ -624,10 +624,12 @@ $plain_dropin  = (string) file_get_contents( $dropin );
 $marked_dropin = '<?php // ' . WMWP_PAGE_CACHE_DROPIN_MARK . "\n" . preg_replace( '/^<\?php/', '', $plain_dropin );
 file_put_contents( $base . '/plugin', '' );
 file_put_contents( $dropin, $marked_dropin );
-$answers = $many( '/wmwp-test-remote/', 8 );
-$check( [ 200 ] === array_values( array_unique( array_column( $answers, 'status' ) ) ), 'plugin non attivo, visite insieme che tolgono la cache: ' . wp_json_encode( array_column( $answers, 'status' ) ) );
-$answer = $answers[0];
-$check( 200 === $answer['status'] && false !== strpos( $answer['body'], 'remote-ok' ) && false !== strpos( $answer['body'], '</html>' ), 'plugin non attivo: la pagina si calcola, ' . $answer['status'] );
+// La pagina finta sta in advanced-cache.php, e la prima visita lo toglie: chi arriva dopo, come la nona, riceve il 404 di WordPress
+$answers = [ ...$many( '/wmwp-test-remote/', 8 ), $get( '/wmwp-test-remote/' ) ];
+$whole   = array_filter( $answers, fn( array $answer ): bool => false !== strpos( $answer['body'], '</html>' ) && ( false !== strpos( $answer['body'], 'remote-ok' ) ? 200 : 404 ) === $answer['status'] );
+$check( 9 === count( $whole ), 'plugin non attivo, visite insieme che tolgono la cache: ' . wp_json_encode( array_column( $answers, 'status' ) ) );
+$check( in_array( 200, array_column( $answers, 'status' ), true ), 'plugin non attivo: la pagina si calcola' );
+$check( 404 === $answers[8]['status'], 'plugin non attivo: dopo resta solo WordPress, ' . $answers[8]['status'] );
 clearstatcache();
 $check( ! is_file( $dropin ) && ! is_dir( $cache ) && [] === glob( $cache . '-*' ), 'plugin non attivo: via advanced-cache.php e le copie' );
 $check( '' === $get( '/' )['cache'], 'plugin non attivo: la cache non risponde più' );

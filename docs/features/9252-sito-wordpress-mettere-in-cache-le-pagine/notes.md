@@ -131,6 +131,10 @@ La configurazione ha una chiave in più, `tables`: le tabelle dell'elenco che es
 - **Il riquadro non è stato provato con VoiceOver**, ma da tastiera, con l'albero di accessibilità e a 1280 e 390 px. Regola del dev
   del 21/12/2026: VoiceOver si usa solo sulle pagine pubbliche.
 
+### Task 7
+
+La versione è la 0.18.0 e non la 0.17.0: quel numero, e la 0.17.1, sono andati a oc:9263 e oc:9266, entrati prima in `develop`.
+
 ### Task 8
 
 Tre test del plugin non passano: `detail-aws`, `detail-print` e `detail-render`. Danno gli stessi errori anche con il codice di
@@ -242,6 +246,9 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
   lucchetto le mette in fila.
 - **`wp wmwp page-cache status`** mostrava come numeri le date delle modifiche trovate dai controlli.
 - **`page-cache-panel` falliva a volte:** leggeva un elenco dei lavori programmati già cambiato da una richiesta vera.
+- **`page-cache-http` falliva a volte a plugin spento** (30/12/2026): la sua pagina finta sta in `advanced-cache.php`, che la prima visita
+  toglie, e con il computer carico una visita tardiva riceveva il 404 di WordPress. Il comportamento è giusto; ora la prova ne fa
+  apposta una che arriva dopo, e controlla che nessuno riceva un errore o una pagina a metà.
 
 ## Decisioni
 
@@ -282,7 +289,8 @@ Trovati dalla review del 30/12/2026, riprodotti con un test prima di correggerli
 
 Fatte in locale il 29 e il 30/12/2026, su una copia con le stesse versioni e gli stessi contenuti della produzione. Lo shard delle prove è
 una copia dei dati veri, che si può fermare, rallentare o modificare. I test `page-cache-*` e `uninstall` passano sul codice finale del
-30/12/2026; gli altri test PHP e i 176 JavaScript danno gli stessi esiti di prima (Task 8 in «Divergenze dal piano»).
+30/12/2026, unito a `develop` fino alla 0.17.1; i 185 JavaScript passano, e gli altri test PHP danno gli stessi esiti di prima (Task 8 in
+«Divergenze dal piano»).
 
 - **Velocità:** una pagina pronta arriva in 42 ms (mediana), senza avviare WordPress. 60 richieste insieme della stessa pagina fanno un
   calcolo solo e sono servite in 1 secondo; senza cache servono 60 calcoli e 7,8 secondi.
@@ -304,6 +312,8 @@ una copia dei dati veri, che si può fermare, rallentare o modificare. I test `p
 - **Copia di 61 minuti con 8 visite insieme:** una la ricalcola, le altre 7 ricevono la copia scaduta, poi tutti quella nuova. A 58 minuti
   la copia vale ancora. Nel riquadro le copie scadute non si contano.
 - **Durata cambiata a cache accesa** (30/12/2026): passando da 1 a 8 ore le copie già fatte restano e la visita dopo le riceve ancora.
+- **Griglia su un elenco di tracce del tema** (oc:9263, 30/12/2026): ricerca, seconda pagina e vista «Mappa» arrivano dalla copia, uguali a
+  quelle con la cache spenta. Il nome di una traccia cambiato nella copia, e il suo indirizzo nell'indice dei dettagli, si vedono subito.
 - **Pagine pronte in anticipo:** dopo una modifica home, news e sentieri, in italiano e in inglese, tornano pronte da sole in 30-70
   secondi, e la prima visita le riceve dalla copia in circa 0,04 secondi.
 - **Storico degli svuotamenti:** con un'impostazione riscritta cinque volte il riquadro dice «6 nell'ultima ora», 5 per quell'impostazione, e
