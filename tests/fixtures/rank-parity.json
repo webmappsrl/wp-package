@@ -1,0 +1,37 @@
+{
+  "_nota": "Ordine per pertinenza (oc:9262): casi comuni a rankByText() di search-logic.js (tests/js/search-logic.test.js) e a wmwp_grid_rank_by_text() (tests/php/tracks-route.php). I percorsi sono nell'ordine dell'API, per nome.",
+  "tracks": [
+    { "id": 12, "ref": "T-300", "name": { "it": "Anello 100 metri dal sentiero" }, "layers": [11] },
+    { "id": 1, "ref": "B-182A", "name": { "it": "Anello Or Murales" }, "layers": [11] },
+    { "id": 2, "ref": "", "name": { "it": "C100T - Via Catalana" }, "layers": [11] },
+    { "id": 3, "ref": null, "name": { "it": "Cammino, tappa 10" }, "layers": [11] },
+    { "id": 4, "ref": "B-100", "name": { "it": "Dorgali - S.S. 125" }, "layers": [11] },
+    { "id": 5, "ref": "G-100A", "name": { "it": "Iscala de Su Tassu" }, "layers": [11] },
+    { "id": 6, "ref": "D-109A", "name": { "it": "Incrocio 100 - Incrocio 109", "en": "Crossing 100 - Crossing 109" }, "layers": [11] },
+    { "id": 7, "ref": "D-100 ", "name": { "it": "Riu Cannisoni" }, "layers": [11] },
+    { "id": 8, "ref": "G-100", "name": { "it": "Sant'Anna Casa del Parco" }, "layers": [11] },
+    { "id": 9, "ref": "721", "name": { "it": "Sentiero del Tacco, 100 passi" }, "layers": [11] },
+    { "id": 10, "name": { "it": "Tacco del Sentiero" }, "layers": [11] },
+    { "id": 11, "ref": "B-700", "name": { "it": "Variante G-100 per il mare" }, "layers": [11] }
+  ],
+  "cases": [
+    { "text": "100", "ids": [4, 7, 8, 5, 12, 2, 6, 9, 11, 1, 3, 10] },
+    { "text": "G-100", "ids": [8, 5, 11, 4, 7, 12, 1, 2, 3, 6, 9, 10] },
+    { "text": "g100", "ids": [8, 5, 12, 1, 2, 3, 4, 6, 7, 9, 10, 11] },
+    { "text": "G-100A", "ids": [5, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11] },
+    { "text": "100a", "ids": [5, 12, 1, 2, 3, 4, 6, 7, 8, 9, 10, 11] },
+    { "text": "G 100 A", "ids": [5, 8, 4, 7, 11, 12, 1, 2, 3, 6, 9, 10] },
+    { "text": "1 00", "ids": [12, 2, 6, 9, 11, 1, 3, 4, 5, 7, 8, 10] },
+    { "text": "sentiero 1 00", "ids": [12, 9, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11] },
+    { "text": "sentiero 100", "ids": [4, 7, 8, 5, 12, 9, 1, 2, 3, 6, 10, 11] },
+    { "text": "sentiero G-100", "ids": [8, 5, 4, 7, 12, 1, 2, 3, 6, 9, 10, 11] },
+    { "text": "G-100 Sant'Anna", "ids": [8, 5, 4, 7, 12, 1, 2, 3, 6, 9, 10, 11] },
+    { "text": "721", "ids": [9, 12, 1, 2, 3, 4, 5, 6, 7, 8, 10, 11] },
+    { "text": "10", "ids": [12, 2, 3, 6, 9, 11, 1, 4, 5, 7, 8, 10] },
+    { "text": "tappa 10", "ids": [3, 12, 1, 2, 4, 5, 6, 7, 8, 9, 10, 11] },
+    { "text": "crossing 100", "lang": "en", "ids": [6, 4, 7, 8, 5, 12, 1, 2, 3, 9, 10, 11] },
+    { "text": "incrocio", "lang": "en", "ids": [6, 12, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11] },
+    { "text": "sentiero del tacco", "ids": [9, 10, 12, 1, 2, 3, 4, 5, 6, 7, 8, 11] },
+    { "text": "oliena", "ids": [12, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] }
+  ]
+}

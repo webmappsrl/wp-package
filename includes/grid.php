@@ -419,8 +419,40 @@ function wmwp_grid_text_ids( string $clean ): ?array {
 }
 
 /**
- * Pertinenza come rankByText() di search-logic.js: prima chi ha il testo nel nome, poi chi ne ha tutte le parole, poi
- * gli altri; a parità l'ordine della copia.
+ * Forme con cui si cerca il codice di un percorso, come codeForms() di search-logic.js (oc:9262), dalla più precisa: il
+ * codice intero e il solo numero, con e senza le lettere finali. «G-100A» → g100a, g100, 100a, 100. Vuoto se il codice
+ * manca o non ha un numero in fondo.
+ *
+ * @return list<string>
+ */
+function wmwp_grid_code_forms( string $ref ): array {
+	$code = str_replace( ' ', '', wmwp_grid_normalize( $ref ) );
+	if ( ! preg_match( '/^(.*?)(\d+)([a-z]*)$/', $code, $match ) ) {
+		return [];
+	}
+	return [ $code, $match[1] . $match[2], $match[2] . $match[3], $match[2] ];
+}
+
+/**
+ * Quanto uno dei testi dati indica quel codice, come codeRank() di search-logic.js: da 4, il codice intero, a 1, il numero
+ * senza lettere finali; 0 nessuno.
+ *
+ * @param list<string> $forms Forme di wmwp_grid_code_forms().
+ * @param list<string> $terms Testi da confrontare.
+ */
+function wmwp_grid_code_rank( array $forms, array $terms ): int {
+	foreach ( $forms as $index => $form ) {
+		if ( in_array( $form, $terms, true ) ) {
+			return 4 - $index;
+		}
+	}
+	return 0;
+}
+
+/**
+ * Pertinenza come rankByText() di search-logic.js (oc:9003, oc:9262): prima le tracce di cui il testo è il codice o il
+ * numero, poi chi ha il testo nel nome, poi chi ha il codice fra le parole del testo, poi chi ha tutte le parole nel nome,
+ * poi gli altri; a parità l'ordine della copia. I casi di tests/fixtures/rank-parity.json valgono per entrambe.
  *
  * @param list<array<string, mixed>> $tracks Tracce.
  * @return list<array<string, mixed>>
@@ -430,12 +462,32 @@ function wmwp_grid_rank_by_text( array $tracks, string $raw, string $lang ): arr
 	if ( '' === $phrase ) {
 		return $tracks;
 	}
-	$words  = explode( ' ', $phrase );
+	$words = explode( ' ', $phrase );
+	// «G-100» nel testo diventa due parole, «g» e «100»: le parole vicine valgono anche unite, ma non due numeri («1 10» non
+	// è il codice 110)
+	$pairs = [];
+	foreach ( array_slice( $words, 1 ) as $index => $word ) {
+		$pairs[] = preg_match( '/\d$/', $words[ $index ] ) && preg_match( '/^\d/', $word ) ? '' : $words[ $index ] . $word;
+	}
+	$whole  = in_array( '', $pairs, true ) ? [] : [ implode( '', $words ) ];
+	$terms  = array_merge( $words, $pairs );
 	$scored = [];
 	foreach ( array_values( $tracks ) as $index => $track ) {
-		$names    = $track['name'] ?? null;
-		$name     = wmwp_grid_normalize( wmwp_grid_localized( $names, $lang ) ) . ' ' . wmwp_grid_normalize( is_array( $names ) ? (string) ( $names['it'] ?? '' ) : (string) $names );
-		$score    = false !== strpos( $name, $phrase ) ? 2 : ( count( array_filter( $words, fn( $word ) => false !== strpos( $name, $word ) ) ) === count( $words ) ? 1 : 0 );
+		$names = $track['name'] ?? null;
+		$name  = wmwp_grid_normalize( wmwp_grid_localized( $names, $lang ) ) . ' ' . wmwp_grid_normalize( is_array( $names ) ? (string) ( $names['it'] ?? '' ) : (string) $names );
+		$forms = wmwp_grid_code_forms( is_scalar( $track['ref'] ?? null ) ? (string) $track['ref'] : '' );
+		$exact = wmwp_grid_code_rank( $forms, $whole );
+		$among = wmwp_grid_code_rank( $forms, $terms );
+		// 21-24 il testo è il codice, 10 tutto il testo nel nome, 2-5 il codice fra le parole, 1 tutte le parole nel nome
+		if ( $exact ) {
+			$score = 20 + $exact;
+		} elseif ( false !== strpos( $name, $phrase ) ) {
+			$score = 10;
+		} elseif ( $among ) {
+			$score = 1 + $among;
+		} else {
+			$score = count( array_filter( $words, fn( $word ) => false !== strpos( $name, $word ) ) ) === count( $words ) ? 1 : 0;
+		}
 		$scored[] = [ $score, $index, $track ];
 	}
 	usort( $scored, fn( array $a, array $b ): int => $b[0] <=> $a[0] ?: $a[1] <=> $b[1] );
